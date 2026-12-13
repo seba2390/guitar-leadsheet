@@ -9,3 +9,6 @@ work/
 *.m4a
 *.wav
 *.mp3
+
+# Rust app build output
+app/target/

@@ -53,6 +53,25 @@ so recordings and transcriptions of other people's music never get committed.
 `--device mps` or `--device cuda` runs Demucs on a GPU. On a short clip it
 barely matters.
 
+## Desktop app
+
+`app/` is a small native UI built on [GPUI](https://gpui.rs) via `gpui-kit`
+(the same stack as Pistachio). It runs on macOS, Linux and Windows and has a
+light and a dark mode. Drop a song onto the window, or choose a file. You get
+the tonality, tempo and meter, the chord diagrams, the right-hand pattern, a
+bar-by-bar chart, and a button that opens the PDF.
+
+```bash
+cd app
+cargo build --profile local
+./target/local/leadsheet                    # or: ./target/local/leadsheet song.mp3
+script/bundle-macos.sh local && open target/local/Leadsheet.app   # macOS .app
+```
+
+The app runs the Python pipeline from this repository's `.venv`. Set
+`LEADSHEET_HOME` (repository root) or `LEADSHEET_PYTHON` to run it from
+somewhere else.
+
 ## How accurate is it? (first test: a 73-second bossa clip of *Mas Que Nada*)
 
 - **Tempo, meter, tonality**: right. 158 BPM in 4/4 (equally 2/2 at 79), G Dorian.

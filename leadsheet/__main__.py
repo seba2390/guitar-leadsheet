@@ -151,6 +151,7 @@ def main():
     segments = quantize_to_grid(segments, first_down, grid=max(1, bpb // 2))
     for s in segments:
         s["bar"] = (s["b0"] - first_down) // bpb + 1
+        s["beat_in_bar"] = (s["b0"] - first_down) % bpb + 1
 
     tonal = harmony.tonality(segments, key)
     flats = tonal["flats"]
