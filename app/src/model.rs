@@ -17,13 +17,6 @@ pub struct Meta {
     pub key: String,
     pub bpm: f64,
     pub beats_per_bar: u32,
-    pub tonality: Tonality,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Tonality {
-    /// The scale madmom detected, i.e. the key signature ("F major").
-    pub madmom_key: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -30,6 +30,12 @@ pub fn repo_root() -> PathBuf {
     )
 }
 
+/// The checkout this app runs from, when it does (a development build).
+pub fn checkout() -> Option<PathBuf> {
+    let root = repo_root();
+    (root.join(".git").exists() && root.join("leadsheet").join("__main__.py").exists()).then_some(root)
+}
+
 /// The pipeline's Python: `LEADSHEET_PYTHON`, or the repository's `.venv`.
 fn python(root: &Path) -> PathBuf {
     if let Some(p) = std::env::var_os("LEADSHEET_PYTHON") {
@@ -72,7 +78,7 @@ pub fn run(input: PathBuf, tx: async_channel::Sender<Event>) {
 
 fn run_blocking(input: &Path, tx: &async_channel::Sender<Event>) -> anyhow::Result<PathBuf> {
     let root = repo_root();
-    let work = root.join("work");
+    let work = crate::paths::library_dir();
     let stem = input
         .file_stem()
         .ok_or_else(|| anyhow::anyhow!("not a file: {}", input.display()))?

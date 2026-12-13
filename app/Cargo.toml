@@ -16,6 +16,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-channel = "2"
 anyhow = "1"
+# The built-in PDF viewer (ported from Pistachio): pure-Rust page renderer.
+hayro = "0.9"
+image = { version = "0.25", default-features = false }
+smallvec = "1"
 
 [profile.dev]
 debug = "line-tables-only"

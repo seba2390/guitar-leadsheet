@@ -93,7 +93,7 @@ pub fn chord_diagram(shape: &Shape, p: &Palette) -> impl IntoElement {
                         .top(px(TOP + (row + 0.5) * FRET_GAP - DOT / 2.0))
                         .size(px(DOT))
                         .rounded_full()
-                        .bg(p.accent),
+                        .bg(p.ink),
                 );
             }
         }

@@ -1,38 +1,153 @@
-//! The one window: drop a song → progress → lead sheet.
+//! The window: a sidebar (new transcription, library, settings, recent songs)
+//! and the page it opens.
+//!
+//! Design rules: neutral greys carry everything; the green is only for the one
+//! primary action on a page and the brand mark. No tinted icon boxes, badges
+//! or cards in cards: hierarchy comes from type size, weight and space.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, TitleBar};
+use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::diagram::{chord_diagram, fingering};
+use crate::library::{self, Song};
 use crate::model::Analysis;
 use crate::palette::{self, Palette};
+use crate::pdf::PdfViewer;
+use crate::pdf::viewer::Close;
 use crate::pipeline::{self, Event, STAGES};
+use crate::settings::{Appearance, Settings};
 
-const FORMATS: [&str; 6] = ["MP3", "WAV", "FLAC", "M4A", "MP4", "MOV"];
+const SIDEBAR: f32 = 232.;
 const BARS_PER_LINE: usize = 4;
+const RECENT: usize = 12;
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHTS: f32 = 80.;
+#[cfg(not(target_os = "macos"))]
+const TRAFFIC_LIGHTS: f32 = 12.;
 
-enum State {
-    Empty { error: Option<String> },
-    Running { file: String, stage: usize, started: Instant },
-    Done { analysis: Box<Analysis>, dir: PathBuf },
+#[derive(Clone, PartialEq)]
+enum Page {
+    New,
+    Library,
+    Settings,
+    Song(PathBuf),
+    Sheet(PathBuf),
+}
+
+struct Job {
+    file: String,
+    stage: usize,
+    started: Instant,
 }
 
 pub struct AppView {
-    state: State,
+    page: Page,
+    job: Option<Job>,
+    error: Option<String>,
+    songs: Vec<Song>,
+    /// The song on the Song page, loaded.
+    open: Option<(PathBuf, Box<Analysis>)>,
+    viewer: Option<Entity<PdfViewer>>,
+    settings: Settings,
     _task: Option<Task<()>>,
     _ticker: Option<Task<()>>,
+    _viewer_events: Option<Subscription>,
+    _appearance: Subscription,
 }
 
 impl AppView {
-    pub fn new() -> Self {
-        Self { state: State::Empty { error: None }, _task: None, _ticker: None }
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let appearance = cx.observe_window_appearance(window, |this, window, cx| {
+            if this.settings.appearance == Appearance::System {
+                this.apply_appearance(window, cx);
+            }
+        });
+        let mut view = Self {
+            page: Page::New,
+            job: None,
+            error: None,
+            songs: library::scan(&crate::paths::library_dir()),
+            open: None,
+            viewer: None,
+            settings: Settings::load(),
+            _task: None,
+            _ticker: None,
+            _viewer_events: None,
+            _appearance: appearance,
+        };
+        view.apply_appearance(window, cx);
+        view
+    }
+
+    fn apply_appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let dark = match self.settings.appearance {
+            Appearance::System => matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark),
+            Appearance::Light => false,
+            Appearance::Dark => true,
+        };
+        palette::apply(dark, window, cx);
+        cx.notify();
+    }
+
+    fn set_appearance(&mut self, appearance: Appearance, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.appearance = appearance;
+        self.settings.save();
+        self.apply_appearance(window, cx);
+    }
+
+    // ------------------------------------------------------------- navigation
+
+    fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        match &page {
+            Page::Song(dir) => {
+                if self.open.as_ref().is_none_or(|(open, _)| open != dir) {
+                    match Analysis::load(&dir.join("analysis.json")) {
+                        Ok(a) => self.open = Some((dir.clone(), Box::new(a))),
+                        Err(e) => {
+                            self.error = Some(format!("Couldn't read {}: {e}", dir.display()));
+                            self.page = Page::New;
+                            cx.notify();
+                            return;
+                        }
+                    }
+                }
+            }
+            Page::Sheet(dir) => self.open_sheet(dir.clone(), window, cx),
+            Page::Library => self.songs = library::scan(&crate::paths::library_dir()),
+            _ => {}
+        }
+        if !matches!(page, Page::Sheet(_)) {
+            self.viewer = None;
+            self._viewer_events = None;
+        }
+        self.page = page;
+        cx.notify();
+    }
+
+    fn open_sheet(&mut self, dir: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let title = self
+            .songs
+            .iter()
+            .find(|s| s.dir == dir)
+            .map_or_else(|| "Lead sheet".to_string(), |s| s.title.clone());
+        let pdf = dir.join("leadsheet.pdf");
+        let viewer = cx.new(|cx| {
+            let mut viewer = PdfViewer::new(pdf, title.into(), cx);
+            viewer.chrome = size(px(SIDEBAR), TITLE_BAR_HEIGHT);
+            viewer
+        });
+        self._viewer_events = Some(cx.subscribe_in(&viewer, window, move |this, _, _: &Close, window, cx| {
+            this.go(Page::Song(dir.clone()), window, cx);
+        }));
+        viewer.read(cx).focus_handle().focus(window, cx);
+        self.viewer = Some(viewer);
     }
 
     fn pick_file(&mut self, cx: &mut Context<Self>) {
@@ -43,23 +158,42 @@ impl AppView {
             prompt: Some("Transcribe".into()),
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = paths.await {
-                if let Some(path) = paths.into_iter().next() {
-                    let _ = this.update(cx, |this, cx| this.start(path, cx));
-                }
+            if let Ok(Ok(Some(paths))) = paths.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| this.start(path, cx));
             }
         })
         .detach();
     }
 
+    fn export(&self, dir: &Path, title: &str, cx: &mut Context<Self>) {
+        let pdf = dir.join("leadsheet.pdf");
+        let home = std::env::home_dir().unwrap_or_default();
+        let downloads = home.join("Downloads");
+        let start = if downloads.is_dir() { downloads } else { home };
+        let chosen = cx.prompt_for_new_path(&start, Some(&format!("{title}.pdf")));
+        cx.spawn(async move |_, _| {
+            if let Ok(Ok(Some(path))) = chosen.await {
+                let _ = std::fs::copy(&pdf, path);
+            }
+        })
+        .detach();
+    }
+
+    // ----------------------------------------------------------- transcribing
+
     pub fn start(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if matches!(self.state, State::Running { .. }) {
+        if self.job.is_some() {
             return;
         }
         let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let (tx, rx) = async_channel::unbounded();
         pipeline::run(path, tx);
-        self.state = State::Running { file, stage: 0, started: Instant::now() };
+        self.job = Some(Job { file, stage: 0, started: Instant::now() });
+        self.error = None;
+        self.page = Page::New;
+        self.viewer = None;
         self._task = Some(cx.spawn(async move |this, cx| {
             while let Ok(event) = rx.recv().await {
                 if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
@@ -67,14 +201,14 @@ impl AppView {
                 }
             }
         }));
-        // Repaint twice a second while running, for the elapsed-time label.
+        // Repaint twice a second while running, for the elapsed time.
         self._ticker = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
                 let running = this
                     .update(cx, |this, cx| {
                         cx.notify();
-                        matches!(this.state, State::Running { .. })
+                        this.job.is_some()
                     })
                     .unwrap_or(false);
                 if !running {
@@ -88,302 +222,310 @@ impl AppView {
     fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Stage(n) => {
-                if let State::Running { stage, .. } = &mut self.state {
-                    *stage = n.min(STAGES.len() - 1);
+                if let Some(job) = &mut self.job {
+                    job.stage = n.min(STAGES.len() - 1);
                 }
             }
             Event::Done(dir) => {
-                self.state = match Analysis::load(&dir.join("analysis.json")) {
-                    Ok(analysis) => State::Done { analysis: Box::new(analysis), dir },
-                    Err(e) => State::Empty { error: Some(format!("Couldn't read the result: {e}")) },
-                };
+                self.job = None;
+                self.songs = library::scan(&crate::paths::library_dir());
+                if self.page == Page::New {
+                    match Analysis::load(&dir.join("analysis.json")) {
+                        Ok(a) => {
+                            self.open = Some((dir.clone(), Box::new(a)));
+                            self.page = Page::Song(dir);
+                        }
+                        Err(e) => self.error = Some(format!("Couldn't read the result: {e}")),
+                    }
+                }
             }
-            Event::Failed(msg) => self.state = State::Empty { error: Some(msg) },
+            Event::Failed(msg) => {
+                self.job = None;
+                self.error = Some(msg);
+            }
         }
         cx.notify();
     }
 
-    fn toggle_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dark = cx.theme().mode.is_dark();
-        palette::apply(!dark, window, cx);
-        cx.notify();
-    }
+    // ---------------------------------------------------------------- chrome
 
-    // ------------------------------------------------------------------ header
-
-    fn header(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let dark = cx.theme().mode.is_dark();
-        TitleBar::new().child(
+    fn title_bar(&self, p: &Palette) -> impl IntoElement {
+        TitleBar::new().bg(transparent_black()).child(
             div()
                 .flex()
-                .flex_1()
                 .items_center()
-                .justify_between()
-                .pr_2()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(20.))
-                                .rounded(px(6.))
-                                .bg(p.accent)
-                                .child(Icon::new(IconName::AudioLines).size(px(13.)).text_color(p.on_accent)),
-                        )
-                        .child(div().text_sm().font_semibold().text_color(p.ink).child("Leadsheet")),
-                )
-                .child(
-                    Button::new("theme")
-                        .ghost()
-                        .small()
-                        .icon(if dark { IconName::Sun } else { IconName::Moon })
-                        .tooltip(if dark { "Light mode" } else { "Dark mode" })
-                        .on_click(cx.listener(|this, _, window, cx| this.toggle_theme(window, cx))),
-                ),
+                .gap_2()
+                .w(px(SIDEBAR - TRAFFIC_LIGHTS))
+                .pl_1()
+                .child(logo(p, 18.))
+                .child(div().text_sm().font_semibold().text_color(p.ink).child("Leadsheet")),
         )
     }
 
-    // ------------------------------------------------------------------- empty
+    fn sidebar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let nav = |id: &'static str, icon: IconName, label: &'static str, page: Page, cx: &mut Context<Self>| {
+            let on = self.page == page;
+            nav_row(id, p, on)
+                .child(Icon::new(icon).size(px(15.)).text_color(if on { p.ink } else { p.muted }))
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| this.go(page.clone(), window, cx)))
+        };
+        let job = self.job.as_ref().map(|job| {
+            nav_row("recent-job", p, self.page == Page::New)
+                .h(px(44.))
+                .child(Spinner::new().xsmall().color(p.muted))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .child(div().truncate().text_color(p.ink).child(job.file.clone()))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(p.faint)
+                                .child(format!("Step {} of {}", job.stage + 1, STAGES.len())),
+                        ),
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.go(Page::New, window, cx)))
+        });
+        let songs: Vec<_> = self
+            .songs
+            .iter()
+            .take(RECENT)
+            .enumerate()
+            .map(|(i, song)| {
+                let on = matches!(&self.page, Page::Song(d) | Page::Sheet(d) if *d == song.dir);
+                let dir = song.dir.clone();
+                nav_row(("recent", i), p, on)
+                    .h(px(44.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .child(div().truncate().text_color(p.ink).child(song.title.clone()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_normal()
+                                    .text_color(if on { p.muted } else { p.faint })
+                                    .child(song.summary()),
+                            ),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| this.go(Page::Song(dir.clone()), window, cx)))
+            })
+            .collect();
+        let has_recent = job.is_some() || !songs.is_empty();
+        div()
+            .w(px(SIDEBAR))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .px_2()
+            .pt_2()
+            .gap_px()
+            .child(nav("nav-new", IconName::Plus, "New transcription", Page::New, cx))
+            .child(nav("nav-library", IconName::Library, "Library", Page::Library, cx))
+            .child(nav("nav-settings", IconName::Settings, "Settings", Page::Settings, cx))
+            .when(has_recent, |d| {
+                d.child(div().px_2().pt_6().pb_1().text_xs().font_medium().text_color(p.faint).child("Recent"))
+            })
+            .child(
+                div()
+                    .id("recent")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .pb_3()
+                    .flex()
+                    .flex_col()
+                    .gap_px()
+                    .children(job)
+                    .children(songs),
+            )
+    }
 
-    fn empty(&self, error: Option<&String>, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let drop_zone = div()
+    // ------------------------------------------------------------------ pages
+
+    fn new_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(job) = &self.job {
+            return self.progress(job, p).into_any_element();
+        }
+        let drop = div()
             .id("drop")
             .flex()
             .flex_col()
             .items_center()
-            .gap_5()
-            .px_10()
-            .py_12()
-            .rounded(px(20.))
-            .border_2()
+            .justify_center()
+            .gap_4()
+            .h(px(320.))
+            .rounded(px(10.))
+            .border_1()
             .border_dashed()
-            .border_color(p.border)
+            .border_color(p.faint.opacity(0.6))
             .bg(p.surface)
-            .shadow(p.card_shadow())
             .drag_over::<ExternalPaths>({
                 let p = *p;
-                move |style, _, _, _| style.border_color(p.accent).bg(p.accent_soft)
+                move |style, _, _, _| style.border_color(p.accent).bg(p.hover)
             })
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 if let Some(path) = paths.paths().first() {
                     this.start(path.clone(), cx);
                 }
             }))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(72.))
-                    .rounded(px(20.))
-                    .bg(p.accent_soft)
-                    .child(Icon::new(IconName::AudioLines).size(px(34.)).text_color(p.accent)),
-            )
+            .child(Icon::new(IconName::FileMusic).size(px(28.)).text_color(p.faint))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .items_center()
-                    .gap_2()
+                    .gap_1()
+                    .child(div().text_base().font_medium().text_color(p.ink).child("Drop a recording here"))
                     .child(
                         div()
-                            .text_size(px(26.))
-                            .font_bold()
-                            .text_color(p.ink)
-                            .child("Turn a recording into a lead sheet"),
-                    )
-                    .child(
-                        div()
-                            .max_w(px(460.))
-                            .text_center()
+                            .text_sm()
                             .text_color(p.muted)
-                            .line_height(px(22.))
-                            .child(
-                                "Drop a song here. You get its key, tempo, chords with \
-                                 voicings and the strumming pattern, ready to play.",
-                            ),
+                            .child("MP3, WAV, FLAC, M4A, MP4 or MOV. Only the sound is used."),
                     ),
             )
             .child(
-                Button::new("pick")
-                    .primary()
-                    .large()
-                    .icon(IconName::FolderOpen)
-                    .label("Choose a file")
-                    .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx))),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1p5()
-                    .text_xs()
-                    .text_color(p.faint)
-                    .child("Audio or video, only the sound is used:")
-                    .children(FORMATS.iter().map(|f| {
-                        div()
-                            .px_1p5()
-                            .py_0p5()
-                            .rounded(px(4.))
-                            .bg(p.surface_alt)
-                            .text_color(p.muted)
-                            .font_family("monospace")
-                            .child(*f)
-                    })),
+                div().pt_2().child(
+                    Button::new("pick")
+                        .primary()
+                        .label("Choose file…")
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx))),
+                ),
             );
-
         div()
             .flex()
             .flex_col()
-            .gap_4()
-            .pt(px(48.))
-            .child(drop_zone)
-            .children(error.map(|e| {
+            .gap_6()
+            .child(page_header(
+                "New transcription",
+                Some("Get the key, tempo, chords with voicings and the strumming pattern of a recording."),
+                p,
+            ))
+            .child(drop)
+            .children(self.error.as_ref().map(|e| {
                 div()
                     .flex()
-                    .gap_3()
+                    .flex_col()
+                    .gap_1()
                     .p_4()
-                    .rounded(px(12.))
-                    .bg(p.danger.opacity(0.08))
+                    .rounded(px(8.))
                     .border_1()
                     .border_color(p.danger.opacity(0.35))
-                    .child(Icon::new(IconName::CircleAlert).size_4().text_color(p.danger))
+                    .child(div().text_sm().font_medium().text_color(p.danger).child("Transcription failed"))
+                    .child(div().font_family("monospace").text_xs().text_color(p.muted).child(e.clone()))
+            }))
+            .into_any_element()
+    }
+
+    fn progress(&self, job: &Job, p: &Palette) -> impl IntoElement {
+        let progress = (job.stage as f32 + 0.5) / STAGES.len() as f32;
+        let secs = job.started.elapsed().as_secs();
+        let steps = STAGES.iter().enumerate().map(|(i, label)| {
+            let (done, now) = (i < job.stage, i == job.stage);
+            let mark = div().flex().flex_none().items_center().justify_center().size(px(16.)).map(|d| {
+                if done {
+                    d.child(Icon::new(IconName::Check).size(px(14.)).text_color(p.muted))
+                } else if now {
+                    d.child(div().size(px(7.)).rounded_full().bg(p.accent))
+                } else {
+                    d.child(div().size(px(7.)).rounded_full().border_1().border_color(p.faint))
+                }
+            });
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .h(px(30.))
+                .child(mark)
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(if now {
+                            p.ink
+                        } else if done {
+                            p.muted
+                        } else {
+                            p.faint
+                        })
+                        .when(now, |d| d.font_medium())
+                        .child(*label),
+                )
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(page_header("Transcribing", Some(&job.file), p))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_5()
+                    .p_6()
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.surface)
                     .child(
                         div()
                             .flex()
-                            .flex_col()
-                            .gap_1()
-                            .min_w_0()
-                            .child(div().text_sm().font_semibold().text_color(p.danger).child(
-                                "Transcription failed",
-                            ))
-                            .child(
-                                div()
-                                    .font_family("monospace")
-                                    .text_xs()
-                                    .text_color(p.muted)
-                                    .child(e.clone()),
-                            ),
-                    )
-            }))
-    }
-
-    // ----------------------------------------------------------------- running
-
-    fn running(&self, file: &str, stage: usize, started: Instant, p: &Palette) -> impl IntoElement {
-        let progress = (stage as f32 + 0.5) / STAGES.len() as f32;
-        let secs = started.elapsed().as_secs();
-        div().pt(px(48.)).child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_6()
-                .p_8()
-                .rounded(px(20.))
-                .border_1()
-                .border_color(p.border)
-                .bg(p.surface)
-                .shadow(p.card_shadow())
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_4()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(48.))
-                                .rounded(px(14.))
-                                .bg(p.accent_soft)
-                                .child(Spinner::new().color(p.accent)),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_0p5()
-                                .min_w_0()
-                                .child(div().text_xs().text_color(p.muted).child(format!(
-                                    "Listening… {}:{:02}",
-                                    secs / 60,
-                                    secs % 60
-                                )))
-                                .child(div().text_lg().font_semibold().text_color(p.ink).child(file.to_string())),
-                        ),
-                )
-                .child(
-                    div()
-                        .h(px(6.))
-                        .w_full()
-                        .rounded_full()
-                        .bg(p.surface_alt)
-                        .child(div().h_full().rounded_full().bg(p.accent).w(relative(progress))),
-                )
-                .child(div().flex().flex_col().gap_1().children(STAGES.iter().enumerate().map(
-                    |(i, label)| {
-                        let done = i < stage;
-                        let current = i == stage;
-                        div()
-                            .flex()
                             .items_center()
-                            .gap_3()
-                            .px_3()
-                            .py_2()
-                            .rounded(px(10.))
-                            .when(current, |d| d.bg(p.surface_alt))
+                            .justify_between()
+                            .text_sm()
                             .child(
                                 div()
                                     .flex()
                                     .items_center()
-                                    .justify_center()
-                                    .size(px(22.))
-                                    .rounded_full()
-                                    .text_xs()
-                                    .font_semibold()
-                                    .map(|d| {
-                                        if done {
-                                            d.bg(p.success.opacity(0.15)).child(
-                                                Icon::new(IconName::Check).size(px(13.)).text_color(p.success),
-                                            )
-                                        } else if current {
-                                            d.bg(p.accent).text_color(p.on_accent).child(format!("{}", i + 1))
-                                        } else {
-                                            d.border_1().border_color(p.border).text_color(p.faint).child(
-                                                format!("{}", i + 1),
-                                            )
-                                        }
-                                    }),
+                                    .gap_2()
+                                    .text_color(p.ink)
+                                    .child(Spinner::new().small().color(p.muted))
+                                    .child(format!("Step {} of {}", job.stage + 1, STAGES.len())),
                             )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(if done || current { p.ink } else { p.faint })
-                                    .when(current, |d| d.font_semibold())
-                                    .child(*label),
-                            )
-                    },
-                ))),
-        )
+                            .child(div().text_color(p.faint).child(format!("{}:{:02}", secs / 60, secs % 60))),
+                    )
+                    .child(
+                        div()
+                            .h(px(3.))
+                            .w_full()
+                            .rounded_full()
+                            .bg(p.hover)
+                            .child(div().h_full().rounded_full().bg(p.accent).w(relative(progress))),
+                    )
+                    .child(div().flex().flex_col().children(steps)),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(p.faint)
+                    .child("Usually one to two minutes. Everything runs on this computer."),
+            )
     }
 
-    // ------------------------------------------------------------------ result
-
-    fn result(&self, a: &Analysis, dir: &PathBuf, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let pdf = dir.join("leadsheet.pdf");
+    fn song_page(&self, dir: &Path, a: &Analysis, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let bars = a.bars();
-        let (sure, once): (Vec<_>, Vec<_>) = a.vocab.iter().partition(|c| c.count > 1);
-
-        // title row
-        let title = div()
+        let (common, once): (Vec<_>, Vec<_>) = a.vocab.iter().partition(|c| c.count > 1);
+        let dot = || div().text_color(p.faint).child("·");
+        let meta = div()
             .flex()
-            .items_end()
+            .flex_wrap()
+            .gap_2()
+            .text_color(p.muted)
+            .child(a.meta.key.clone())
+            .child(dot())
+            .child(format!("{:.0} BPM", a.meta.bpm))
+            .child(dot())
+            .child(format!("{}/4", a.meta.beats_per_bar))
+            .child(dot())
+            .child(format!("{} bars", bars.len()));
+        let header = div()
+            .flex()
+            .items_start()
             .justify_between()
             .gap_6()
             .child(
@@ -392,292 +534,483 @@ impl AppView {
                     .flex_col()
                     .gap_1()
                     .min_w_0()
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_semibold()
-                            .text_color(p.accent)
-                            .child("LEAD SHEET"),
-                    )
-                    .child(div().text_size(px(30.)).font_bold().text_color(p.ink).child(a.meta.title.clone()))
-                    .child(div().text_sm().text_color(p.muted).child(format!(
-                        "{} bars · {} chord changes · {} chords",
-                        bars.len(),
-                        a.segments.len(),
-                        sure.len()
-                    ))),
+                    .child(div().text_size(px(26.)).font_semibold().text_color(p.ink).child(a.meta.title.clone()))
+                    .child(meta),
             )
             .child(
                 div()
                     .flex()
-                    .flex_shrink_0()
+                    .flex_none()
                     .gap_2()
-                    .child(
-                        Button::new("new")
-                            .outline()
-                            .icon(IconName::Plus)
-                            .label("New song")
-                            .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx))),
-                    )
-                    .child(
-                        Button::new("pdf")
-                            .primary()
-                            .icon(IconName::FileText)
-                            .label("Open PDF")
-                            .on_click(move |_, _, cx| cx.open_with_system(&pdf)),
-                    ),
+                    .pt_1()
+                    .child(Button::new("export").outline().label("Export PDF").on_click({
+                        let (dir, title) = (dir.to_path_buf(), a.meta.title.clone());
+                        cx.listener(move |this, _, _, cx| this.export(&dir, &title, cx))
+                    }))
+                    .child(Button::new("view").primary().label("View sheet").on_click({
+                        let dir = dir.to_path_buf();
+                        cx.listener(move |this, _, window, cx| this.go(Page::Sheet(dir.clone()), window, cx))
+                    })),
             );
 
-        // key facts
-        let fact = |icon: IconName, label: &'static str, value: String, note: String| {
-            div()
-                .flex()
-                .flex_1()
-                .items_center()
-                .gap_4()
-                .px_5()
-                .py_4()
-                .child(
-                    div()
-                        .flex()
-                        .flex_shrink_0()
-                        .items_center()
-                        .justify_center()
-                        .size(px(40.))
-                        .rounded(px(12.))
-                        .bg(p.accent_soft)
-                        .child(Icon::new(icon).size(px(19.)).text_color(p.accent)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .min_w_0()
-                        .child(div().text_xs().text_color(p.muted).child(label))
-                        .child(div().text_xl().font_bold().text_color(p.ink).child(value))
-                        .child(div().text_xs().text_color(p.faint).child(note)),
-                )
-        };
-        let divider = || div().w(px(1.)).my_4().bg(p.border);
-        let facts = card(p)
-            .flex()
-            .child(fact(
-                IconName::Music,
-                "Tonality",
-                a.meta.key.clone(),
-                format!("Key signature of {}", a.meta.tonality.madmom_key),
-            ))
-            .child(divider())
-            .child(fact(
-                IconName::Gauge,
-                "Tempo",
-                format!("{:.0} BPM", a.meta.bpm),
-                format!("{:.0} in cut time", a.meta.bpm / 2.0),
-            ))
-            .child(divider())
-            .child(fact(
-                IconName::Hash,
-                "Meter",
-                format!("{}/4", a.meta.beats_per_bar),
-                format!("{} bars", bars.len()),
-            ));
-
         // chords
-        let chord_card = |c: &crate::model::ChordShape| {
+        let chord = |c: &crate::model::ChordShape| {
             div()
-                .relative()
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap_2()
-                .w(px(132.))
-                .pt_4()
-                .pb_3()
-                .rounded(px(14.))
-                .bg(p.surface)
-                .border_1()
-                .border_color(p.border)
-                .shadow(p.card_shadow())
-                .child(div().text_lg().font_bold().text_color(p.ink).child(c.chord.clone()))
-                .child(chord_diagram(&c.shape, p))
-                .child(div().text_xs().font_family("monospace").text_color(p.muted).child(fingering(&c.shape)))
+                .gap_1p5()
+                .w(px(112.))
                 .child(
                     div()
-                        .absolute()
-                        .top(px(8.))
-                        .right(px(8.))
-                        .px_1p5()
-                        .rounded(px(6.))
-                        .bg(p.accent_soft)
-                        .text_xs()
-                        .font_semibold()
-                        .text_color(p.accent)
-                        .child(format!("×{}", c.count)),
+                        .flex()
+                        .items_baseline()
+                        .gap_1p5()
+                        .child(div().text_base().font_semibold().text_color(p.ink).child(c.chord.clone()))
+                        .child(div().text_xs().text_color(p.faint).child(format!("×{}", c.count))),
                 )
+                .child(chord_diagram(&c.shape, p))
+                .child(div().text_xs().font_family("monospace").text_color(p.muted).child(fingering(&c.shape)))
         };
-        let chords = div().flex().flex_wrap().gap_3().children(sure.iter().map(|c| chord_card(c)));
+        let chords = div().flex().flex_wrap().gap_x_4().gap_y_6().children(common.iter().map(|c| chord(c)));
         let heard_once = (!once.is_empty()).then(|| {
             div()
                 .flex()
                 .flex_wrap()
-                .items_center()
-                .gap_2()
-                .child(div().text_xs().text_color(p.faint).mr_1().child("Heard once, possibly noise:"))
+                .items_baseline()
+                .gap_x_5()
+                .gap_y_1()
+                .text_sm()
+                .child(div().text_xs().text_color(p.faint).child("Heard once"))
                 .children(once.iter().map(|c| {
                     div()
                         .flex()
-                        .items_center()
+                        .items_baseline()
                         .gap_2()
-                        .px_2p5()
-                        .py_1()
-                        .rounded(px(8.))
-                        .border_1()
-                        .border_color(p.border)
-                        .child(div().text_sm().font_semibold().text_color(p.muted).child(c.chord.clone()))
-                        .child(
-                            div().text_xs().font_family("monospace").text_color(p.faint).child(fingering(&c.shape)),
-                        )
+                        .child(div().font_medium().text_color(p.muted).child(c.chord.clone()))
+                        .child(div().text_xs().font_family("monospace").text_color(p.faint).child(fingering(&c.shape)))
                 }))
         });
 
         // right hand
         let pattern = a.pattern.as_ref().map(|pat| {
             let beats = pat.treble.len() / 4;
-            let cell = |hit: bool, color: Hsla| {
-                div()
-                    .flex_1()
-                    .h(px(26.))
-                    .rounded(px(6.))
-                    .bg(if hit { color } else { p.surface_alt })
-            };
-            let group_row = |hits: &[bool], color: Hsla| {
+            let row = |hits: &[bool], color: Hsla| {
                 div().flex().flex_1().gap_3().children((0..beats).map(|b| {
-                    div().flex().flex_1().gap_1().children((0..4).map(|k| cell(hits[b * 4 + k], color)))
+                    div().flex().flex_1().gap_1().children((0..4).map(|k| {
+                        div().flex_1().h(px(16.)).rounded(px(3.)).bg(if hits[b * 4 + k] { color } else { p.hover })
+                    }))
                 }))
             };
-            let label = |t: &'static str| div().w(px(64.)).flex_shrink_0().text_xs().text_color(p.muted).child(t);
-            card(p)
+            let label = |t: &'static str| div().w(px(64.)).flex_none().text_xs().text_color(p.muted).child(t);
+            div()
                 .flex()
                 .flex_col()
                 .gap_2()
-                .p_5()
                 .child(
-                    div().flex().child(label("")).child(div().flex().flex_1().gap_3().children((0..beats).map(|b| {
+                    div().flex().child(label("")).child(
                         div()
-                            .flex_1()
-                            .text_xs()
-                            .font_semibold()
-                            .text_color(p.faint)
-                            .child(format!("{}", b + 1))
-                    }))),
-                )
-                .child(div().flex().items_center().child(label("Fingers")).child(group_row(&pat.treble, p.accent)))
-                .child(div().flex().items_center().child(label("Thumb")).child(group_row(&pat.bass, p.muted)))
-        });
-
-        // progression chart
-        let chart = card(p).flex().flex_col().px_5().py_3().children(bars.chunks(BARS_PER_LINE).enumerate().map(
-            |(line, row)| {
-                let last_line = (line + 1) * BARS_PER_LINE >= bars.len();
-                div()
-                    .flex()
-                    .when(line > 0, |d| d.border_t_1().border_color(p.border.opacity(0.6)))
-                    .children(row.iter().enumerate().map(|(i, bar)| {
-                        let end = last_line && i + 1 == row.len();
-                        div()
-                            .relative()
                             .flex()
                             .flex_1()
-                            .max_w(relative(1.0 / BARS_PER_LINE as f32))
-                            .h(px(58.))
-                            .items_center()
-                            .border_l_1()
-                            .border_color(p.ink.opacity(0.45))
-                            .when(end, |d| d.border_r_4().border_color(p.ink.opacity(0.75)))
-                            .pl_3()
-                            .child(
+                            .gap_3()
+                            .children((0..beats).map(|b| div().flex_1().text_xs().text_color(p.faint).child(format!("{}", b + 1)))),
+                    ),
+                )
+                .child(div().flex().items_center().child(label("Fingers")).child(row(&pat.treble, p.ink)))
+                .child(div().flex().items_center().child(label("Thumb")).child(row(&pat.bass, p.faint)))
+        });
+
+        // progression
+        let barline = p.ink.opacity(0.35);
+        let chart = div().flex().flex_col().border_t_1().border_color(p.border).children(
+            bars.chunks(BARS_PER_LINE).enumerate().map(|(line, row)| {
+                let last_line = (line + 1) * BARS_PER_LINE >= bars.len();
+                div().flex().border_b_1().border_color(p.border).children(row.iter().enumerate().map(|(i, bar)| {
+                    let end = last_line && i + 1 == row.len();
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_1()
+                        .max_w(relative(1.0 / BARS_PER_LINE as f32))
+                        .h(px(52.))
+                        .items_end()
+                        .pb_2()
+                        .pl_3()
+                        .border_l_1()
+                        .border_color(barline)
+                        .when(end, |d| d.border_r_2())
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(4.))
+                                .left(px(6.))
+                                .text_size(px(10.))
+                                .text_color(p.faint)
+                                .child(format!("{}", bar.number)),
+                        )
+                        .child(if bar.chords.is_empty() {
+                            div().text_base().text_color(p.faint).child("%")
+                        } else {
+                            div().flex().gap_4().children(bar.chords.iter().map(|(_, name, unsure)| {
                                 div()
-                                    .absolute()
-                                    .top(px(5.))
-                                    .left(px(6.))
-                                    .text_size(px(10.))
-                                    .text_color(p.faint)
-                                    .child(format!("{}", bar.number)),
-                            )
-                            .child(if bar.chords.is_empty() {
-                                div().pl_2().text_lg().text_color(p.faint).child("%")
-                            } else {
-                                div().flex().flex_1().gap_4().pt_2().children(bar.chords.iter().map(
-                                    |(_, name, unsure)| {
-                                        div()
-                                            .text_lg()
-                                            .font_bold()
-                                            .text_color(if *unsure { p.faint } else { p.ink })
-                                            .child(name.clone())
-                                    },
-                                ))
-                            })
-                    }))
-            },
-        ));
+                                    .text_base()
+                                    .font_semibold()
+                                    .text_color(if *unsure { p.faint } else { p.ink })
+                                    .child(name.clone())
+                            }))
+                        })
+                }))
+            }),
+        );
 
         div()
             .flex()
             .flex_col()
-            .gap_6()
-            .child(title)
-            .child(facts)
-            .child(section("Chords", "How to play each one, low E string on the left", p))
-            .child(div().flex().flex_col().gap_3().child(chords).children(heard_once))
+            .child(header)
+            .child(div().h(px(1.)).bg(p.border).mt_6().mb_8())
+            .child(label("Chords", Some("Low E string on the left"), p))
+            .child(div().flex().flex_col().gap_6().mt_4().child(chords).children(heard_once))
             .children(pattern.map(|pat| {
                 div()
                     .flex()
                     .flex_col()
-                    .gap_3()
-                    .child(section("Right hand", "The most common bar, in sixteenth notes", p))
-                    .child(pat)
+                    .mt_10()
+                    .child(label("Right hand", Some("The most common bar, in sixteenths"), p))
+                    .child(div().mt_4().child(pat))
             }))
-            .child(section("Progression", "% means the previous chord continues", p))
-            .child(chart)
-            .child(div().h(px(24.)))
+            .child(div().mt_10().child(label("Progression", Some("% repeats the previous bar"), p)))
+            .child(div().mt_3().child(chart))
+            .into_any_element()
+    }
+
+    fn library_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let dir = crate::paths::library_dir();
+        let count = self.songs.len();
+        let subtitle = match count {
+            0 => "Nothing yet".to_string(),
+            1 => "1 song".to_string(),
+            n => format!("{n} songs, newest first"),
+        };
+        let cell = |w: f32| div().w(px(w)).flex_none();
+        let head = div()
+            .flex()
+            .px_3()
+            .pb_2()
+            .text_xs()
+            .text_color(p.faint)
+            .border_b_1()
+            .border_color(p.border)
+            .child(div().flex_1().child("Title"))
+            .child(cell(120.).child("Key"))
+            .child(cell(80.).child("Tempo"))
+            .child(cell(60.).child("Meter"))
+            .child(cell(60.).child("Bars"))
+            .child(cell(100.).text_right().child("Added"));
+        let rows: Vec<_> = self
+            .songs
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let dir = s.dir.clone();
+                let hover = p.hover;
+                div()
+                    .id(("song", i))
+                    .flex()
+                    .items_center()
+                    .h(px(44.))
+                    .px_3()
+                    .text_sm()
+                    .text_color(p.muted)
+                    .border_b_1()
+                    .border_color(p.border)
+                    .cursor_pointer()
+                    .hover(move |d| d.bg(hover))
+                    .child(div().flex_1().min_w_0().truncate().font_medium().text_color(p.ink).child(s.title.clone()))
+                    .child(cell(120.).child(s.key.clone()))
+                    .child(cell(80.).child(format!("{:.0} BPM", s.bpm)))
+                    .child(cell(60.).child(format!("{}/4", s.meter)))
+                    .child(cell(60.).child(format!("{}", s.bars)))
+                    .child(cell(100.).text_right().child(library::ago(s.added)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.go(Page::Song(dir.clone()), window, cx)))
+            })
+            .collect();
+        let body = if count == 0 {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_3()
+                .text_sm()
+                .text_color(p.muted)
+                .child("Songs you transcribe are kept here.")
+                .child(
+                    Button::new("lib-new")
+                        .primary()
+                        .label("New transcription")
+                        .on_click(cx.listener(|this, _, window, cx| this.go(Page::New, window, cx))),
+                )
+        } else {
+            div().flex().flex_col().child(head).children(rows)
+        };
+        let shown = dir.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(page_header("Library", Some(&subtitle), p))
+            .child(body)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .text_xs()
+                    .text_color(p.faint)
+                    .child(format!("Stored in {}", dir.display()))
+                    .child(
+                        Button::new("lib-folder")
+                            .ghost()
+                            .xsmall()
+                            .label("Show")
+                            .on_click(move |_, _, cx| cx.open_with_system(&shown)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn settings_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let current = self.settings.appearance;
+        let choice = |id: &'static str, label: &'static str, value: Appearance, cx: &mut Context<Self>| {
+            let on = current == value;
+            let ink = p.ink;
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .h(px(26.))
+                .px_3()
+                .rounded(px(5.))
+                .text_sm()
+                .cursor_pointer()
+                .map(|d| {
+                    if on {
+                        d.bg(p.chip).text_color(p.ink).font_medium().shadow_xs()
+                    } else {
+                        d.text_color(p.muted).hover(move |d| d.text_color(ink))
+                    }
+                })
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| this.set_appearance(value, window, cx)))
+        };
+        let segmented = div()
+            .flex()
+            .gap_0p5()
+            .p_0p5()
+            .rounded(px(7.))
+            .bg(p.sunken)
+            .child(choice("theme-system", "System", Appearance::System, cx))
+            .child(choice("theme-light", "Light", Appearance::Light, cx))
+            .child(choice("theme-dark", "Dark", Appearance::Dark, cx));
+        let library = crate::paths::library_dir();
+        let shown = library.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap_8()
+            .child(page_header("Settings", None, p))
+            .child(group(
+                "Appearance",
+                vec![setting_row("Theme", "Follow the system, or always light or dark.", segmented, p).into_any_element()],
+                p,
+            ))
+            .child(group(
+                "Library",
+                vec![
+                    setting_row(
+                        "Location",
+                        &library.display().to_string(),
+                        Button::new("show-library")
+                            .outline()
+                            .small()
+                            .label("Show folder")
+                            .on_click(move |_, _, cx| cx.open_with_system(&shown)),
+                        p,
+                    )
+                    .into_any_element(),
+                ],
+                p,
+            ))
+            .child(group(
+                "About",
+                vec![
+                    setting_row(
+                        concat!("Leadsheet ", env!("CARGO_PKG_VERSION")),
+                        "Demucs separates the guitar, madmom finds beats, key and chords, \
+                         Basic Pitch transcribes the notes and LilyPond engraves the sheet.",
+                        div(),
+                        p,
+                    )
+                    .into_any_element(),
+                ],
+                p,
+            ))
+            .into_any_element()
     }
 }
 
-fn card(p: &Palette) -> Div {
-    div().rounded(px(16.)).bg(p.surface).border_1().border_color(p.border).shadow(p.card_shadow())
+// ---------------------------------------------------------------- pieces
+
+/// The brand mark: the app icon in miniature.
+pub fn logo(p: &Palette, size: f32) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(size))
+        .rounded(px(size * 0.28))
+        .bg(p.accent)
+        .child(Icon::new(IconName::AudioLines).size(px(size * 0.66)).text_color(p.on_accent))
 }
 
-fn section(title: &'static str, hint: &'static str, p: &Palette) -> impl IntoElement {
+fn nav_row(id: impl Into<ElementId>, p: &Palette, on: bool) -> Stateful<Div> {
+    let hover = p.hover;
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap_2p5()
+        .h(px(30.))
+        .px_2()
+        .rounded(px(6.))
+        .text_sm()
+        .cursor_pointer()
+        .map(|d| {
+            if on {
+                d.bg(p.selected).text_color(p.ink).font_medium()
+            } else {
+                d.text_color(p.muted).hover(move |d| d.bg(hover))
+            }
+        })
+}
+
+fn page_header(title: &str, subtitle: Option<&str>, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(div().text_size(px(26.)).font_semibold().text_color(p.ink).child(title.to_string()))
+        .children(subtitle.map(|s| div().text_color(p.muted).child(s.to_string())))
+}
+
+fn label(title: &'static str, hint: Option<&'static str>, p: &Palette) -> impl IntoElement {
     div()
         .flex()
         .items_baseline()
-        .gap_3()
-        .pt_2()
-        .child(div().text_base().font_bold().text_color(p.ink).child(title))
-        .child(div().text_xs().text_color(p.faint).child(hint))
+        .gap_2()
+        .child(div().text_sm().font_semibold().text_color(p.ink).child(title))
+        .children(hint.map(|h| div().text_xs().text_color(p.faint).child(h)))
+}
+
+fn group(title: &'static str, rows: Vec<AnyElement>, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(div().text_sm().font_semibold().text_color(p.ink).child(title))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .rounded(px(10.))
+                .border_1()
+                .border_color(p.border)
+                .bg(p.surface)
+                .children(
+                    rows.into_iter()
+                        .enumerate()
+                        .map(|(i, row)| div().when(i > 0, |d| d.border_t_1().border_color(p.border)).child(row)),
+                ),
+        )
+}
+
+fn setting_row(title: &str, description: &str, control: impl IntoElement, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_6()
+        .px_4()
+        .py_3()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .min_w_0()
+                .child(div().text_sm().font_medium().text_color(p.ink).child(title.to_string()))
+                .child(div().text_xs().text_color(p.muted).child(description.to_string())),
+        )
+        .child(div().flex_none().child(control))
+}
+
+fn scroll_page(id: &'static str, content: AnyElement) -> AnyElement {
+    div()
+        .id(id)
+        .size_full()
+        .overflow_y_scroll()
+        .child(div().w_full().max_w(px(900.)).mx_auto().px_10().pt_8().pb_16().child(content))
+        .into_any_element()
 }
 
 impl Render for AppView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::current(cx);
-        let body: AnyElement = match &self.state {
-            State::Empty { error } => self.empty(error.as_ref(), &p, cx).into_any_element(),
-            State::Running { file, stage, started } => self.running(file, *stage, *started, &p).into_any_element(),
-            State::Done { analysis, dir } => self.result(analysis, dir, &p, cx).into_any_element(),
+        let main: AnyElement = match self.page.clone() {
+            Page::New => scroll_page("page-new", self.new_page(&p, cx)),
+            Page::Library => scroll_page("page-library", self.library_page(&p, cx)),
+            Page::Settings => scroll_page("page-settings", self.settings_page(&p, cx)),
+            Page::Song(dir) => match &self.open {
+                Some((open, a)) if *open == dir => {
+                    let a = a.clone();
+                    scroll_page("page-song", self.song_page(&dir, &a, &p, cx))
+                }
+                _ => div().into_any_element(),
+            },
+            Page::Sheet(_) => self.viewer.clone().map_or_else(|| div().into_any_element(), |v| v.into_any_element()),
         };
         div()
             .size_full()
-            .flex()
-            .flex_col()
+            .relative()
             .bg(p.bg)
             .text_color(p.ink)
-            .child(self.header(&p, cx))
+            // The sidebar's color reaches up under the title bar, as in Pistachio.
             .child(
                 div()
-                    .id("scroll")
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .child(div().max_w(px(1000.)).mx_auto().px_10().pt_6().pb_10().child(body)),
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .bottom_0()
+                    .w(px(SIDEBAR))
+                    .bg(p.sidebar)
+                    .border_r_1()
+                    .border_color(p.border),
+            )
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(self.title_bar(&p))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_h_0()
+                            .child(self.sidebar(&p, cx))
+                            .child(div().flex_1().min_w_0().h_full().child(main)),
+                    ),
             )
     }
 }

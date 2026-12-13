@@ -7,9 +7,13 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod diagram;
+mod library;
 mod model;
 mod palette;
+mod paths;
+mod pdf;
 mod pipeline;
+mod settings;
 mod view;
 
 use gpui_kit::component::TitleBar;
@@ -26,19 +30,13 @@ fn main() {
             ..TitleBar::window_options()
         };
         let opened = gpui_kit::open_window(options, cx, |window, cx| {
-            // Start in the system's light or dark mode; the header toggles it.
-            let dark = matches!(
-                window.appearance(),
-                WindowAppearance::Dark | WindowAppearance::VibrantDark
-            );
-            palette::apply(dark, window, cx);
             if cfg!(target_os = "linux") {
                 window.set_window_title("Leadsheet");
             }
             // `leadsheet song.mp3` starts on that file right away.
             let arg = std::env::args_os().nth(1).map(std::path::PathBuf::from);
             cx.new(|cx| {
-                let mut view = view::AppView::new();
+                let mut view = view::AppView::new(window, cx);
                 if let Some(path) = arg {
                     view.start(path, cx);
                 }
