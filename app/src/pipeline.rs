@@ -31,21 +31,211 @@ pub fn repo_root() -> PathBuf {
 }
 
 /// The checkout this app runs from, when it does (a development build).
+/// Release builds (`LEADSHEET_RELEASE` set at build time) never use one.
 pub fn checkout() -> Option<PathBuf> {
-    let root = repo_root();
-    (root.join(".git").exists() && root.join("leadsheet").join("__main__.py").exists()).then_some(root)
+    source().filter(|root| root.join(".venv").exists())
 }
 
-/// The pipeline's Python: `LEADSHEET_PYTHON`, or the repository's `.venv`.
-fn python(root: &Path) -> PathBuf {
+/// The source tree this app was built from (or `LEADSHEET_HOME`), with or
+/// without a `.venv`.
+fn source() -> Option<PathBuf> {
+    if option_env!("LEADSHEET_RELEASE").is_some() && std::env::var_os("LEADSHEET_HOME").is_none() {
+        return None;
+    }
+    let root = repo_root();
+    root.join("leadsheet").join("__main__.py").exists().then_some(root)
+}
+
+/// The pipeline's code (`leadsheet/` and `requirements.txt`): the checkout, or
+/// the copy inside the app (`Contents/Resources/engine` on macOS, `engine/`
+/// beside the executable elsewhere).
+pub fn code_dir() -> Option<PathBuf> {
+    if let Some(root) = source() {
+        return Some(root);
+    }
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    [dir.join("../Resources/engine"), dir.join("engine"), dir.join("../share/leadsheet/engine")]
+        .into_iter()
+        .find(|d| d.join("leadsheet").join("__main__.py").exists())
+}
+
+fn venv_python(venv: &Path) -> PathBuf {
+    if cfg!(windows) { venv.join("Scripts").join("python.exe") } else { venv.join("bin").join("python") }
+}
+
+/// The engine the app installs on first run.
+fn engine_dir() -> PathBuf {
+    crate::paths::data_dir().join("engine")
+}
+
+const READY: &str = "leadsheet-ready";
+
+/// The pipeline's Python: `LEADSHEET_PYTHON`, the checkout's `.venv`, or the
+/// installed engine. `None` until the engine is set up.
+pub fn python() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("LEADSHEET_PYTHON") {
-        return PathBuf::from(p);
+        return Some(PathBuf::from(p));
     }
-    if cfg!(windows) {
-        root.join(".venv").join("Scripts").join("python.exe")
-    } else {
-        root.join(".venv").join("bin").join("python")
+    if let Some(root) = checkout() {
+        return Some(venv_python(&root.join(".venv")));
     }
+    let engine = engine_dir();
+    let py = venv_python(&engine);
+    (py.exists() && engine.join(READY).exists()).then_some(py)
+}
+
+pub fn engine_ready() -> bool {
+    code_dir().is_some() && python().is_some()
+}
+
+/// `PATH` for the pipeline: apps started from the Dock or Finder do not get the
+/// shell's, so Homebrew's folders (ffmpeg, LilyPond) are added.
+fn child_path() -> std::ffi::OsString {
+    let mut dirs: Vec<PathBuf> = ["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"]
+        .iter()
+        .map(PathBuf::from)
+        .filter(|d| d.is_dir())
+        .collect();
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    std::env::join_paths(dirs).unwrap_or_default()
+}
+
+// ------------------------------------------------------------------ setup
+
+pub const SETUP_STEPS: [&str; 4] = [
+    "Creating a private Python environment",
+    "Installing build tools",
+    "Downloading the listening models",
+    "Checking the installation",
+];
+
+pub enum SetupEvent {
+    Step(usize),
+    /// The latest line pip printed that says what it's doing.
+    Line(String),
+    Done,
+    Failed(String),
+}
+
+/// A Python the engine can be built on: 3.11 works with every pinned package.
+fn base_python() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("LEADSHEET_BASE_PYTHON") {
+        return Some(PathBuf::from(p));
+    }
+    let fixed = [
+        "/opt/homebrew/opt/python@3.11/bin/python3.11",
+        "/usr/local/opt/python@3.11/bin/python3.11",
+        "/home/linuxbrew/.linuxbrew/opt/python@3.11/bin/python3.11",
+    ];
+    if let Some(p) = fixed.iter().map(PathBuf::from).find(|p| p.exists()) {
+        return Some(p);
+    }
+    let path = child_path();
+    for name in ["python3.11", "python3.12", "python3.10"] {
+        for dir in std::env::split_paths(&path) {
+            let candidate = dir.join(if cfg!(windows) { format!("{name}.exe") } else { name.to_string() });
+            if candidate.exists() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+/// Installs the engine in the data folder, on a background thread.
+pub fn setup(tx: async_channel::Sender<SetupEvent>) {
+    std::thread::spawn(move || {
+        let event = match setup_blocking(&tx) {
+            Ok(()) => SetupEvent::Done,
+            Err(e) => SetupEvent::Failed(format!("{e:#}")),
+        };
+        let _ = tx.send_blocking(event);
+    });
+}
+
+fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> {
+    let code = code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
+    let base = base_python().ok_or_else(|| {
+        anyhow::anyhow!("Python 3.11 was not found. Install it with `brew install python@3.11` and try again.")
+    })?;
+    let engine = engine_dir();
+    let _ = std::fs::remove_dir_all(&engine);
+    if let Some(parent) = engine.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let step = |n| {
+        let _ = tx.send_blocking(SetupEvent::Step(n));
+    };
+    step(0);
+    stream(Command::new(&base).arg("-m").arg("venv").arg(&engine), tx)?;
+    let py = venv_python(&engine);
+    step(1);
+    stream(Command::new(&py).args(["-m", "pip", "install", "--upgrade", "pip"]), tx)?;
+    stream(Command::new(&py).args(["-m", "pip", "install", "cython", "numpy<2", "setuptools<81", "wheel"]), tx)?;
+    step(2);
+    stream(Command::new(&py).args(["-m", "pip", "install", "-r"]).arg(code.join("requirements.txt")), tx)?;
+    // madmom builds against the numpy and cython installed above.
+    stream(
+        Command::new(&py)
+            .args(["-m", "pip", "install", "--no-build-isolation", "-r"])
+            .arg(code.join("requirements-madmom.txt")),
+        tx,
+    )?;
+    step(3);
+    stream(
+        Command::new(&py)
+            .args(["-c", "import demucs, madmom, basic_pitch, soundfile; print('ok')"])
+            .current_dir(&code),
+        tx,
+    )?;
+    std::fs::write(engine.join(READY), env!("CARGO_PKG_VERSION"))?;
+    Ok(())
+}
+
+/// Runs `cmd`, passing on what it is doing; fails with its last lines.
+fn stream(cmd: &mut Command, tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> {
+    let mut child = cmd
+        .env("PATH", child_path())
+        .env("PIP_DISABLE_PIP_VERSION_CHECK", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
+    let stderr = child.stderr.take();
+    let tail_writer = Arc::clone(&tail);
+    let err_thread = std::thread::spawn(move || {
+        if let Some(stderr) = stderr {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                let mut t = tail_writer.lock().unwrap_or_else(|e| e.into_inner());
+                t.push_back(line);
+                if t.len() > 12 {
+                    t.pop_front();
+                }
+            }
+        }
+    });
+    if let Some(stdout) = child.stdout.take() {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let line = line.trim();
+            let shown = ["Collecting ", "Downloading ", "Building wheel", "Installing collected", "Successfully"]
+                .iter()
+                .any(|p| line.starts_with(p));
+            if shown {
+                let short: String = line.chars().take(90).collect();
+                let _ = tx.send_blocking(SetupEvent::Line(short));
+            }
+        }
+    }
+    let status = child.wait()?;
+    let _ = err_thread.join();
+    if !status.success() {
+        let t = tail.lock().unwrap_or_else(|e| e.into_inner());
+        anyhow::bail!("{}", t.iter().cloned().collect::<Vec<_>>().join("\n"));
+    }
+    Ok(())
 }
 
 /// "mas-que-nada" -> "Mas Que Nada"; names that already have capitals are kept.
@@ -77,14 +267,14 @@ pub fn run(input: PathBuf, tx: async_channel::Sender<Event>) {
 }
 
 fn run_blocking(input: &Path, tx: &async_channel::Sender<Event>) -> anyhow::Result<PathBuf> {
-    let root = repo_root();
+    let root = code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
+    let py = python().ok_or_else(|| anyhow::anyhow!("the engine is not set up yet"))?;
     let work = crate::paths::library_dir();
     let stem = input
         .file_stem()
         .ok_or_else(|| anyhow::anyhow!("not a file: {}", input.display()))?
         .to_string_lossy()
         .into_owned();
-    let py = python(&root);
     let mut child = Command::new(&py)
         .args(["-u", "-m", "leadsheet"])
         .arg(input)
@@ -93,6 +283,7 @@ fn run_blocking(input: &Path, tx: &async_channel::Sender<Event>) -> anyhow::Resu
         .arg("--work")
         .arg(&work)
         .current_dir(&root)
+        .env("PATH", child_path())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

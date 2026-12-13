@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Wrap the built binary in a minimal macOS app bundle.
-#   cargo build --profile local && script/bundle-macos.sh local
+# Wrap a built binary in a macOS app bundle, with the pipeline's code inside.
+#   cargo build --profile local && script/bundle-macos.sh target/local/leadsheet
 set -euo pipefail
-profile="${1:-local}"
 cd "$(dirname "$0")/.."
-app="target/$profile/Leadsheet.app"
+bin="${1:-target/local/leadsheet}"
+app="$(dirname "$bin")/Leadsheet.app"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "target/$profile/leadsheet" "$app/Contents/MacOS/leadsheet"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/engine/leadsheet"
+cp "$bin" "$app/Contents/MacOS/leadsheet"
 cp assets/icon.icns "$app/Contents/Resources/Leadsheet.icns"
-cat > "$app/Contents/Info.plist" <<EOF
+cp ../leadsheet/*.py "$app/Contents/Resources/engine/leadsheet/"
+cp ../requirements.txt ../requirements-madmom.txt "$app/Contents/Resources/engine/"
+cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -19,9 +22,12 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundleExecutable</key><string>leadsheet</string>
   <key>CFBundleIconFile</key><string>Leadsheet</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
 </dict></plist>
-EOF
+PLIST
+codesign --force --deep --sign - "$app" 2>/dev/null || true
 echo "$app"

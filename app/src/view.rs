@@ -11,7 +11,7 @@ use std::time::Instant;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar};
+use gpui_kit::component::{Disableable as _, Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -21,7 +21,7 @@ use crate::model::Analysis;
 use crate::palette::{self, Palette};
 use crate::pdf::PdfViewer;
 use crate::pdf::viewer::Close;
-use crate::pipeline::{self, Event, STAGES};
+use crate::pipeline::{self, Event, SETUP_STEPS, STAGES, SetupEvent};
 use crate::settings::{Appearance, Settings};
 
 const SIDEBAR: f32 = 232.;
@@ -41,6 +41,11 @@ enum Page {
     Sheet(PathBuf),
 }
 
+struct Setup {
+    step: usize,
+    line: String,
+}
+
 struct Job {
     file: String,
     stage: usize,
@@ -56,6 +61,10 @@ pub struct AppView {
     open: Option<(PathBuf, Box<Analysis>)>,
     viewer: Option<Entity<PdfViewer>>,
     settings: Settings,
+    engine_ready: bool,
+    setup: Option<Setup>,
+    setup_error: Option<String>,
+    _setup_task: Option<Task<()>>,
     _task: Option<Task<()>>,
     _ticker: Option<Task<()>>,
     _viewer_events: Option<Subscription>,
@@ -77,6 +86,10 @@ impl AppView {
             open: None,
             viewer: None,
             settings: Settings::load(),
+            engine_ready: pipeline::engine_ready(),
+            setup: None,
+            setup_error: None,
+            _setup_task: None,
             _task: None,
             _ticker: None,
             _viewer_events: None,
@@ -179,6 +192,103 @@ impl AppView {
             }
         })
         .detach();
+    }
+
+    // ------------------------------------------------------------ engine setup
+
+    fn start_setup(&mut self, cx: &mut Context<Self>) {
+        if self.setup.is_some() {
+            return;
+        }
+        let (tx, rx) = async_channel::unbounded();
+        pipeline::setup(tx);
+        self.setup = Some(Setup { step: 0, line: String::new() });
+        self.setup_error = None;
+        self.engine_ready = false;
+        self.page = Page::New;
+        self._setup_task = Some(cx.spawn(async move |this, cx| {
+            while let Ok(event) = rx.recv().await {
+                let done = matches!(event, SetupEvent::Done | SetupEvent::Failed(_));
+                let _ = this.update(cx, |this, cx| {
+                    match event {
+                        SetupEvent::Step(n) => {
+                            if let Some(s) = &mut this.setup {
+                                s.step = n;
+                            }
+                        }
+                        SetupEvent::Line(line) => {
+                            if let Some(s) = &mut this.setup {
+                                s.line = line;
+                            }
+                        }
+                        SetupEvent::Done => {
+                            this.setup = None;
+                            this.engine_ready = pipeline::engine_ready();
+                        }
+                        SetupEvent::Failed(e) => {
+                            this.setup = None;
+                            this.setup_error = Some(e);
+                        }
+                    }
+                    cx.notify();
+                });
+                if done {
+                    break;
+                }
+            }
+        }));
+        cx.notify();
+    }
+
+    fn setup_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let body = if let Some(setup) = &self.setup {
+            let steps = SETUP_STEPS.iter().enumerate().map(|(i, label)| step_row(i, setup.step, label, p));
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .text_sm()
+                        .text_color(p.ink)
+                        .child(Spinner::new().small().color(p.muted))
+                        .child("Setting up. This takes a few minutes, once."),
+                )
+                .child(div().flex().flex_col().children(steps))
+                .child(div().h(px(16.)).text_xs().font_family("monospace").text_color(p.faint).truncate().child(setup.line.clone()))
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_4()
+                .child(
+                    div().text_sm().text_color(p.muted).line_height(px(21.)).child(
+                        "Leadsheet listens with open-source models: Demucs, madmom and Basic Pitch. \
+                         They are downloaded once (about 2 GB) into a private Python environment \
+                         and everything runs on this computer.",
+                    ),
+                )
+                .child(
+                    Button::new("setup")
+                        .primary()
+                        .label(if self.setup_error.is_some() { "Try again" } else { "Set up" })
+                        .on_click(cx.listener(|this, _, _, cx| this.start_setup(cx))),
+                )
+                .into_any_element()
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(page_header("Set up Leadsheet", Some("One step before your first transcription."), p))
+            .child(div().p_6().rounded(px(10.)).border_1().border_color(p.border).bg(p.surface).child(body))
+            .children(self.setup_error.as_ref().map(|e| error_box("Setup failed", e, p)))
+            .into_any_element()
     }
 
     // ----------------------------------------------------------- transcribing
@@ -353,6 +463,9 @@ impl AppView {
         if let Some(job) = &self.job {
             return self.progress(job, p).into_any_element();
         }
+        if !self.engine_ready {
+            return self.setup_page(p, cx);
+        }
         let drop = div()
             .id("drop")
             .flex()
@@ -408,55 +521,14 @@ impl AppView {
                 p,
             ))
             .child(drop)
-            .children(self.error.as_ref().map(|e| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .p_4()
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(p.danger.opacity(0.35))
-                    .child(div().text_sm().font_medium().text_color(p.danger).child("Transcription failed"))
-                    .child(div().font_family("monospace").text_xs().text_color(p.muted).child(e.clone()))
-            }))
+            .children(self.error.as_ref().map(|e| error_box("Transcription failed", e, p)))
             .into_any_element()
     }
 
     fn progress(&self, job: &Job, p: &Palette) -> impl IntoElement {
         let progress = (job.stage as f32 + 0.5) / STAGES.len() as f32;
         let secs = job.started.elapsed().as_secs();
-        let steps = STAGES.iter().enumerate().map(|(i, label)| {
-            let (done, now) = (i < job.stage, i == job.stage);
-            let mark = div().flex().flex_none().items_center().justify_center().size(px(16.)).map(|d| {
-                if done {
-                    d.child(Icon::new(IconName::Check).size(px(14.)).text_color(p.muted))
-                } else if now {
-                    d.child(div().size(px(7.)).rounded_full().bg(p.accent))
-                } else {
-                    d.child(div().size(px(7.)).rounded_full().border_1().border_color(p.faint))
-                }
-            });
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .h(px(30.))
-                .child(mark)
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(if now {
-                            p.ink
-                        } else if done {
-                            p.muted
-                        } else {
-                            p.faint
-                        })
-                        .when(now, |d| d.font_medium())
-                        .child(*label),
-                )
-        });
+        let steps = STAGES.iter().enumerate().map(|(i, label)| step_row(i, job.stage, label, p));
         div()
             .flex()
             .flex_col()
@@ -841,6 +913,27 @@ impl AppView {
                 p,
             ))
             .child(group(
+                "Engine",
+                vec![
+                    setting_row(
+                        if self.engine_ready { "Ready" } else { "Not set up" },
+                        &pipeline::python().map_or_else(
+                            || "The listening models are downloaded on first use.".to_string(),
+                            |py| py.display().to_string(),
+                        ),
+                        Button::new("reinstall")
+                            .outline()
+                            .small()
+                            .label(if self.engine_ready { "Reinstall" } else { "Set up" })
+                            .disabled(self.setup.is_some() || self.job.is_some() || pipeline::checkout().is_some())
+                            .on_click(cx.listener(|this, _, _, cx| this.start_setup(cx))),
+                        p,
+                    )
+                    .into_any_element(),
+                ],
+                p,
+            ))
+            .child(group(
                 "About",
                 vec![
                     setting_row(
@@ -871,6 +964,51 @@ pub fn logo(p: &Palette, size: f32) -> impl IntoElement {
         .rounded(px(size * 0.28))
         .bg(p.accent)
         .child(Icon::new(IconName::AudioLines).size(px(size * 0.66)).text_color(p.on_accent))
+}
+
+fn step_row(i: usize, current: usize, label: &'static str, p: &Palette) -> impl IntoElement {
+    let (done, now) = (i < current, i == current);
+    let mark = div().flex().flex_none().items_center().justify_center().size(px(16.)).map(|d| {
+        if done {
+            d.child(Icon::new(IconName::Check).size(px(14.)).text_color(p.muted))
+        } else if now {
+            d.child(div().size(px(7.)).rounded_full().bg(p.accent))
+        } else {
+            d.child(div().size(px(7.)).rounded_full().border_1().border_color(p.faint))
+        }
+    });
+    div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .h(px(30.))
+        .child(mark)
+        .child(
+            div()
+                .text_sm()
+                .text_color(if now {
+                    p.ink
+                } else if done {
+                    p.muted
+                } else {
+                    p.faint
+                })
+                .when(now, |d| d.font_medium())
+                .child(label),
+        )
+}
+
+fn error_box(title: &'static str, message: &str, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .p_4()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(p.danger.opacity(0.35))
+        .child(div().text_sm().font_medium().text_color(p.danger).child(title))
+        .child(div().font_family("monospace").text_xs().text_color(p.muted).child(message.to_string()))
 }
 
 fn nav_row(id: impl Into<ElementId>, p: &Palette, on: bool) -> Stateful<Div> {

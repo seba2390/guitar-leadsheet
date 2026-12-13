@@ -1,4 +1,3 @@
-# build helpers madmom needs at install time (install these first, see README)
 cython
 numpy<2
 mido
@@ -8,5 +7,3 @@ wheel
 demucs==4.1.0
 basic-pitch==0.4.0
 soundfile
-# PyPI madmom 0.16.1 doesn't build on Python 3.10+; pinned commit of upstream main
-madmom @ git+https://github.com/CPJKU/madmom.git@27f032e8947204902c675e5e341a3faf5dc86dae

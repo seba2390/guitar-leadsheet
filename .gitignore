@@ -12,3 +12,4 @@ work/
 
 # Rust app build output
 app/target/
+app/dist/
