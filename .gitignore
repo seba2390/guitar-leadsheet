@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+# media and generated results stay local (copyrighted recordings / derived files)
+input/
+work/
+*.mp4
+*.m4a
+*.wav
+*.mp3
