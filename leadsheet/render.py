@@ -1,4 +1,5 @@
 """Write the lead sheet as LilyPond (-> PDF + MIDI) and a Markdown summary."""
+import re
 import subprocess
 from pathlib import Path
 
@@ -44,48 +45,144 @@ def chord_event(shape, flats):
     return "<" + " ".join(notes) + ">"
 
 
-def lily_source(meta, segments, vocab, pattern, flats) -> str:
+GREY = "#(rgb-color 0.45 0.46 0.44)"
+CELLS_PER_ROW = 8
+BARS_PER_LINE = 4
+
+
+def _accidental(acc: str) -> str:
+    glyph = "\\flat" if acc == "b" else "\\sharp"
+    return f"\\raise #0.5 \\fontsize #-3 {glyph}"
+
+
+def _extension(text: str) -> str:
+    """'7(b13)' -> concat of text and flat/sharp glyphs."""
+    parts = []
+    for piece in re.split(r"([b#])(?=\d)", text):
+        if piece in ("b", "#"):
+            parts.append(_accidental(piece))
+        elif piece:
+            parts.append('"' + piece + '"')
+    return "\\concat { " + " ".join(parts) + " }"
+
+
+def chord_markup(name: str) -> str:
+    """A jazz-style chord symbol: root, accidental glyph, raised extensions, slash bass."""
+    m = re.match(r"^([A-G])([b#]?)(.*)$", name)
+    if not m:
+        return '"' + name + '"'
+    root, acc, rest = m.groups()
+    bass = ""
+    if "/" in rest:
+        rest, bass = rest.split("/", 1)
+    parts = ['"' + root + '"']
+    if acc:
+        parts.append(_accidental(acc))
+    if rest.startswith("m") and not rest.startswith("maj"):
+        parts.append('"m"')
+        rest = rest[1:]
+    if rest:
+        parts.append("\\super " + _extension(rest))
+    if bass:
+        bm = re.match(r"^([A-G])([b#]?)$", bass)
+        parts.append('"/"')
+        if bm:
+            parts.append('"' + bm.group(1) + '"')
+            if bm.group(2):
+                parts.append(_accidental(bm.group(2)))
+        else:
+            parts.append('"' + bass + '"')
+    return "\\concat { " + " ".join(parts) + " }"
+
+
+def _shape_text(shape) -> str:
+    return " ".join("x" if f is None else str(f) for f in shape)
+
+
+FRET_DETAILS = (
+    "\\override #'(size . 1.25) "
+    "\\override #'(fret-diagram-details . ((finger-code . none) (dot-radius . 0.36) "
+    "(top-fret-thickness . 3.5) (string-thickness-factor . 0) (xo-font-magnification . 0.42) "
+    "(fret-label-font-mag . 0.42) (label-dir . -1) (number-type . custom) "
+    "(fret-label-custom-format . \"~afr\") (fret-count . 4)))"
+)
+
+
+def _chord_cell(c) -> str:
+    return (
+        "\\hcenter-in #12.5 \\center-column { "
+        f"\\sans \\fontsize #1.5 {chord_markup(c['chord'])} \\vspace #0.35 "
+        f"{FRET_DETAILS} \\fret-diagram-terse \"{terse(c['shape'])}\" \\vspace #0.25 "
+        f"\\sans \\fontsize #-3.5 \\with-color {GREY} \"{_shape_text(c['shape'])}\" }}"
+    )
+
+
+def _heading(title: str, hint: str = "") -> str:
+    hint_m = f" \\hspace #1.5 \\sans \\fontsize #-2 \\with-color {GREY} \"{hint}\"" if hint else ""
+    return f"\\markup \\line {{ \\sans \\bold \\fontsize #0.5 \"{title}\"{hint_m} }}"
+
+
+def _chart(meta, segments, key_name, mode) -> str:
+    """Slash notation, one slash per beat, the chord symbol where it changes."""
     bpb = meta["beats_per_bar"]
-    bar16 = bpb * 4
-    tonal = meta["tonality"]
-    key_name = (LY_FLAT if flats else LY_SHARP)[tonal["tonic"]]
-    mode = tonal["ly_mode"]
-
-    seen = set()
-    body = []
-    pickup16 = meta["pickup_beats"] * 4
-    pos = -pickup16
+    pickup = meta.get("pickup_beats", 0)
+    beats = []  # (name markup or None, uncertain)
     for seg in segments:
-        length16 = seg["beats"] * 4
-        # Python's modulo makes negative (pickup) positions split correctly too
-        pieces = _split_at_bars(pos, length16, bar16)
-        ev = chord_event(seg["shape"], flats)
-        name = seg["chord"].replace('"', "") + (" (?)" if seg.get("uncertain") else "")
-        mark = f'^\\markup {{ \\bold "{name}" }}'
-        if name not in seen:
-            seen.add(name)
-            mark = (f'^\\markup {{ \\center-column {{ \\bold "{name}" '
-                    f'\\fret-diagram-terse "{terse(seg["shape"])}" }} }}')
-        tokens = []
-        for i, piece in enumerate(pieces):
-            for j, d in enumerate(ly_durations(piece)):
-                tokens.append(ev + d + (mark if not tokens else ""))
-        body.append(" ~ ".join(tokens))
-        pos += length16
+        mark = chord_markup(seg["chord"])
+        beats.append((mark, seg.get("uncertain", False)))
+        beats.extend([(None, False)] * (seg["beats"] - 1))
+    # Fill the last bar.
+    while (len(beats) - pickup) % bpb:
+        beats.append((None, False))
+    tokens, bar_count = [], 0
+    current, line_start = None, True
+    for i, (mark, unsure) in enumerate(beats):
+        tok = "b'4"
+        if mark:
+            current = (mark, unsure)
+            color = f"\\with-color {GREY} " if unsure else ""
+            tok += f"^\\markup {{ \\sans \\fontsize #2.5 {color}{mark} }}"
+        elif line_start and current:
+            # A chord carried over a line break is shown again, in parentheses.
+            tok += (f"^\\markup {{ \\sans \\fontsize #2.5 \\with-color {GREY} "
+                    f"\\concat {{ \"(\" {current[0]} \")\" }} }}")
+        line_start = False
+        tokens.append(tok)
+        pos = i + 1 - pickup
+        if pos > 0 and pos % bpb == 0:
+            bar_count += 1
+            tokens.append("|")
+            if bar_count % BARS_PER_LINE == 0 and i + 1 < len(beats):
+                tokens.append("\\break")
+                line_start = True
+    partial = f"\\partial 4*{pickup} " if pickup else ""
+    lines = " ".join(tokens)
+    return (
+        "\\score {\n"
+        "  \\new Staff {\n"
+        f"    \\clef treble \\key {key_name} \\{mode} \\time {bpb}/4 {partial}\n"
+        "    \\improvisationOn\n"
+        f"    {lines}\n"
+        "    \\bar \"|.\"\n"
+        "  }\n"
+        "  \\layout {\n"
+        "    indent = 0\n"
+        "    \\context { \\Score\n"
+        "      \\override NonMusicalPaperColumn.line-break-permission = ##f\n"
+        "      \\override BarNumber.break-visibility = ##(#f #f #t)\n"
+        "      \\override BarNumber.font-size = #-3\n"
+        f"      \\override BarNumber.color = {GREY}\n"
+        "      \\override BarNumber.font-family = #'sans\n"
+        "      \\override SpacingSpanner.uniform-stretching = ##t\n"
+        "      \\override TextScript.staff-padding = #2.2\n"
+        "      \\override TextScript.self-alignment-X = #LEFT\n"
+        "    }\n"
+        "  }\n"
+        "}\n"
+    )
 
-    partial = f"\\partial 16*{pickup16}" if pickup16 else ""
-    music = (f'\\clef "treble_8" \\key {key_name} \\{mode} \\time {bpb}/4 '
-             f'\\tempo 4 = {round(meta["bpm"])} {partial}\n  ' + "\n  ".join(body) + ' \\bar "|."')
 
-    # chord vocabulary chart: one diagram per distinct chord name
-    cells = [
-        f'\\center-column {{ \\bold "{c["chord"]}{" (?)" if c["count"] == 1 else ""}" '
-        f'\\fret-diagram-terse "{terse(c["shape"])}" '
-        f'\\small "{tab_text(c["shape"])}" }}'
-        for c in vocab
-    ]
-    rows = ["\\markup \\fill-line { " + " ".join(cells[i:i + 6]) + " }" for i in range(0, len(cells), 6)]
-
+def _pattern_score(pattern, bpb) -> str:
     def voice(slots, pitch):
         """Each hit lasts until the next one: readable rhythm instead of 16th rests."""
         hits = [i for i, s in enumerate(slots) if s]
@@ -93,41 +190,114 @@ def lily_source(meta, segments, vocab, pattern, flats) -> str:
             return " ".join(f"r{d}" for d in ly_durations(len(slots)))
         out = [f"r{d}" for d in ly_durations(hits[0])]
         for a, b in zip(hits, hits[1:] + [len(slots)]):
-            durs = ly_durations(b - a)
-            out.append(" ~ ".join(f"{pitch}{d}" for d in durs))
+            out.append(" ~ ".join(f"{pitch}{d}" for d in ly_durations(b - a)))
         return " ".join(out)
 
-    pat = ""
-    if pattern:
-        pat = (
-            f"\\markup \\bold \"Right-hand pattern — most common bar of {pattern['bars']} "
-            "(top line: fingers / chord, bottom line: thumb / bass)\"\n"
-            "\\score { << "
-            f"\\new RhythmicStaff {{ \\time {bpb}/4 {voice(pattern['treble'], 'c')} }} "
-            f"\\new RhythmicStaff {{ {voice(pattern['bass'], 'c')} }} >> \\layout {{ indent = 0 }} }}"
+    return (
+        "\\score {\n"
+        f"  \\new RhythmicStaff {{ \\time {bpb}/4 << \\new Voice {{ \\voiceOne {voice(pattern['treble'], 'c')} }}"
+        f" \\new Voice {{ \\voiceTwo {voice(pattern['bass'], 'c')} }} >> \\bar \"|.\" }}\n"
+        "  \\layout { indent = 0 ragged-right = ##t line-width = 72\\mm }\n"
+        "}\n"
+    )
+
+
+def _midi_music(meta, segments, flats) -> str:
+    """The voicings, as played, for listening back."""
+    bar16 = meta["beats_per_bar"] * 4
+    pickup16 = meta.get("pickup_beats", 0) * 4
+    pos, body = -pickup16, []
+    for seg in segments:
+        length16 = seg["beats"] * 4
+        ev = chord_event(seg["shape"], flats)
+        tokens = [ev + d for piece in _split_at_bars(pos, length16, bar16) for d in ly_durations(piece)]
+        body.append(" ~ ".join(tokens))
+        pos += length16
+    partial = f"\\partial 16*{pickup16} " if pickup16 else ""
+    return (f"\\time {meta['beats_per_bar']}/4 \\tempo 4 = {round(meta['bpm'])} {partial}"
+            + " ".join(body))
+
+
+def lily_source(meta, segments, vocab, pattern, flats) -> str:
+    bpb = meta["beats_per_bar"]
+    tonal = meta["tonality"]
+    key_name = (LY_FLAT if flats else LY_SHARP)[tonal["tonic"]]
+    mode = tonal["ly_mode"]
+    bpm = round(meta["bpm"])
+    title = meta["title"].replace('"', "'")
+
+    common = [c for c in vocab if c["count"] > 1] or vocab
+    once = [c for c in vocab if c["count"] == 1 and c not in common]
+    rows = []
+    for i in range(0, len(common), CELLS_PER_ROW):
+        cells = " ".join(_chord_cell(c) for c in common[i:i + CELLS_PER_ROW])
+        rows.append(f"\\markup \\override #'(word-space . 0) \\line {{ {cells} }}")
+    heard_once = ""
+    if once:
+        items = " \\hspace #2.5 ".join(
+            f"\\concat {{ {chord_markup(c['chord'])} \\hspace #0.8 \\fontsize #-1.5 \"{_shape_text(c['shape'])}\" }}"
+            for c in once
+        )
+        heard_once = (
+            "\\markup \\vspace #0.6\n"
+            f"\\markup \\override #'(line-width . 100) \\sans \\fontsize #-1.5 \\with-color {GREY} "
+            f"\\wordwrap {{ \"Heard once, possibly noise:\" \\hspace #1 {items} }}\n"
         )
 
+    pattern_part = ""
+    if pattern:
+        pattern_part = (
+            "\\markup \\vspace #1.2\n"
+            + _heading("Right hand", f"The most common bar, {pattern['bars']} of them. "
+                       "Stems up: fingers on the chord. Stems down: thumb on the bass.") + "\n"
+            + _pattern_score(pattern, bpb)
+        )
+
+    info = (
+        f"\\line {{ \\sans \\fontsize #-0.5 {{ \\with-color {GREY} \"Key\" \"{meta['key']}\" "
+        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{bpb}/4\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
+        f"\\concat {{ \\fontsize #-2 \\raise #0.6 \\note-by-number #2 #0 #UP \" = {bpm}\" }} }} }}"
+    )
     return f"""\\version "2.24.0"
 \\header {{
-  title = "{meta['title']}"
-  subtitle = "Tonality: {meta['key']}  ·  ♩ = {round(meta['bpm'])}  ·  {bpb}/4"
-  subsubtitle = "Scale/key signature as detected by madmom: {tonal['madmom_key']}"
-  tagline = "Auto-transcribed with guitar-leadsheet — check by ear"
+  title = "{title}"
+  tagline = \\markup \\sans \\fontsize #-3 \\with-color {GREY} "Transcribed automatically by Leadsheet from a recording. Check it by ear."
 }}
-\\paper {{ #(set-paper-size "a4") }}
-\\markup \\bold "Chords used (as detected; low E → high E)"
+\\paper {{
+  #(set-paper-size "a4")
+  top-margin = 16\\mm
+  bottom-margin = 14\\mm
+  left-margin = 17\\mm
+  right-margin = 17\\mm
+  property-defaults.fonts.serif = "C059"
+  property-defaults.fonts.sans = "Nimbus Sans"
+  markup-markup-spacing = #'((basic-distance . 3) (padding . 0.8))
+  markup-system-spacing = #'((basic-distance . 9) (padding . 2))
+  score-markup-spacing = #'((basic-distance . 9) (padding . 2.5))
+  system-system-spacing = #'((basic-distance . 15) (minimum-distance . 11) (padding . 2) (stretchability . 3))
+  ragged-bottom = ##t
+  ragged-last-bottom = ##t
+  bookTitleMarkup = \\markup \\column {{
+    \\fill-line {{ \\override #'(font-name . "C059 Bold") \\fontsize #7 \\fromproperty #'header:title }}
+    \\vspace #0.6
+    \\fill-line {{ {info} }}
+    \\vspace #0.5
+    \\override #'(span-factor . 1) \\override #'(thickness . 0.6) \\draw-hline
+    \\vspace #0.8
+  }}
+  oddHeaderMarkup = \\markup \\fill-line {{
+    \\unless \\on-first-page \\sans \\fontsize #-2 \\with-color {GREY} \\fromproperty #'header:title
+    \\unless \\on-first-page \\sans \\fontsize #-2 \\with-color {GREY} \\fromproperty #'page:page-number-string
+  }}
+  evenHeaderMarkup = \\oddHeaderMarkup
+}}
+{_heading("Chords", "Low E string on the left")}
+\\markup \\vspace #0.4
 {chr(10).join(rows)}
-\\markup \\vspace #1
-{pat}
-music = {{ {music} }}
-\\score {{
-  <<
-    \\new Staff \\with {{ instrumentName = "Gtr" \\override StringNumber.stencil = ##f }} \\music
-    \\new TabStaff \\with {{ \\override TextScript.stencil = ##f }} \\music
-  >>
-  \\layout {{ }}
-}}
-\\score {{ \\unfoldRepeats \\new Staff \\music \\midi {{ }} }}
+{heard_once}{pattern_part}\\markup \\vspace #0.8
+{_heading("Chart", "Grey chords were heard only once and may be wrong." if any(s.get("uncertain") for s in segments) else "")}
+{_chart(meta, segments, key_name, mode)}
+\\score {{ \\new Staff {{ {_midi_music(meta, segments, flats)} }} \\midi {{ }} }}
 """
 
 
