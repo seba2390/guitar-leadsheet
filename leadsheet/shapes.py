@@ -191,12 +191,14 @@ def evidence_vector(sal88, deharm=0.0):
 
 
 def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=None,
-               tau=0.22, miss=0.9, q_bonus=None):
+               tau=0.35, miss=0.9, q_bonus=None, free=None, heard=None, heard_bonus=0.0):
     """The best `top` shapes for a segment: indices and scores.
 
     Each sounding note scores (evidence - tau); every strong pitch heard that the
     shape leaves out costs `miss` times its evidence. Only shapes whose pitch
-    classes spell a chord on `root` are considered."""
+    classes spell a chord on `root` are considered, unless `free` is given: then
+    any shape may win, those that don't spell one (rootless and partial voicings)
+    at a cost of `free`."""
     f, pitches = library()
     pcmask, lowest, qual, prior = shape_tables()
     q = qual[root]
@@ -220,13 +222,42 @@ def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=
         score -= 0.5 * (lowest != bass_pitch) + 0.06 * np.abs(lowest - bass_pitch).clip(0, 12)
     if q_bonus is not None:
         score += q_bonus[np.clip(q, 0, NQ - 1)]
-    score = np.where(ok, score, -1e9)
+    if heard and heard_bonus:
+        # shapes that play exactly the pitches picked out of the note events
+        exact = (np.isin(pitches, heard) | ~sounding).all(1)
+        for p in heard:
+            exact &= (pitches == p).any(1)
+        score = score + heard_bonus * exact
+    if free is None:
+        score = np.where(ok, score, -1e9)
+    else:
+        score = np.where(ok, score, score - free)
+        ok = np.ones(len(f), bool)
     k = min(top, int(ok.sum()))
     if k == 0:
         return np.array([], int), np.array([])
     best = np.argpartition(-score, k - 1)[:k]
     best = best[np.argsort(-score[best])]
     return best, score[best]
+
+
+def heard_pitches(notes, start, end, max_notes=5, min_share=0.07):
+    """The distinct pitches that carry a chord in [start, end): the salient note
+    events (overlap x loudness), plus the lowest one."""
+    by_pitch = {}
+    for n in notes:
+        ov = min(n["end"], end) - max(n["start"], start)
+        if ov > 0.02:
+            by_pitch[n["pitch"]] = by_pitch.get(n["pitch"], 0.0) + ov * n["amp"]
+    total = sum(by_pitch.values())
+    if not total:
+        return []
+    ranked = sorted(by_pitch, key=lambda p: -by_pitch[p])
+    keep = [p for p in ranked if by_pitch[p] / total >= min_share][:max_notes]
+    lowest = min(by_pitch)
+    if by_pitch[lowest] / total >= min_share / 2 and lowest not in keep:
+        keep.append(lowest)
+    return sorted(set(keep))
 
 
 def position(shape_idx):

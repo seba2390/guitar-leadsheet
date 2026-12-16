@@ -60,7 +60,7 @@ def main():
     opts = dict(a.split("=", 1) for a in sys.argv[1:])
     how = opts.get("how", "mean")
     deharm = float(opts.get("deharm", 0))
-    tau = float(opts.get("tau", 0.22))
+    tau = float(opts.get("tau", 0.35))
     miss = float(opts.get("miss", 0.9))
     smooth = opts.get("smooth", "1") == "1"
     split = opts.get("split", "dev")
@@ -97,7 +97,10 @@ def main():
                     cands.append(sh)
                     segs.append((s, e, lab, shape))
                 continue
-            idx, sc = shapes.candidates(ev, root, tau=tau, miss=miss, bass_pitch=bass)
+            idx, sc = shapes.candidates(ev, root, tau=tau, miss=miss, bass_pitch=bass,
+                                        free=float(opts["free"]) if "free" in opts else None,
+                                        heard=shapes.heard_pitches(bp["notes"], s, e) if bp else None,
+                                        heard_bonus=float(opts.get("heard", 0)))
             if len(idx):
                 cands.append((idx, sc))
                 segs.append((s, e, lab, shape))

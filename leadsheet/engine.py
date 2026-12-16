@@ -92,6 +92,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                                     float(options.get("deharm", 0.0)))
         s["evidence"] = ev
         lowp = _bass_note(bp["notes"], s["start"], s["end"])
+        # the pitches the note events pick out: a shape playing exactly these wins ties
+        heard = shapes.heard_pitches(bp["notes"], s["start"], s["end"])
         # roots to try: the decoder's, plus the two the segment's notes like best
         tmpl = chords.template_scores(pc, params) + params["w_prior"] * chords.PRIOR[None, :]
         tmpl[:, ~allowed] = -1e9
@@ -108,8 +110,9 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             else:
                 bonus += 0.6 * (by_root[r] - by_root[s["root"]]) - 0.2
             idx, sc = shapes.candidates(ev, r, allowed_q=allowed, q_bonus=bonus, bass_pitch=lowp,
-                                        tau=float(options.get("tau", 0.22)),
-                                        miss=float(options.get("miss", 0.9)), top=15)
+                                        tau=float(options.get("tau", 0.35)),
+                                        miss=float(options.get("miss", 0.9)), top=15,
+                                        heard=heard, heard_bonus=float(options.get("heard", 0.6)))
             ids.append(idx); scs.append(sc); roots += [r] * len(idx)
         idx, sc = np.concatenate(ids).astype(int), np.concatenate(scs)
         order = np.argsort(-sc)[:25]
