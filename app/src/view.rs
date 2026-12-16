@@ -25,6 +25,13 @@ use crate::pipeline::{self, Event, SETUP_STEPS, STAGES, SetupEvent, Source};
 use crate::settings::{Appearance, Settings};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 
+/// A fixed-width font that exists: gpui does not resolve the generic
+/// "monospace" on macOS, and tab only lines up in fixed width.
+#[cfg(target_os = "macos")]
+const MONO: &str = "Menlo";
+#[cfg(not(target_os = "macos"))]
+const MONO: &str = "DejaVu Sans Mono";
+
 mod settings_page;
 
 const SIDEBAR: f32 = 232.;
@@ -310,7 +317,7 @@ impl AppView {
                     div()
                         .h(px(16.))
                         .text_xs()
-                        .font_family("monospace")
+                        .font_family(MONO)
                         .text_color(p.faint)
                         .truncate()
                         .child(setup.line.clone()),
@@ -937,7 +944,7 @@ impl AppView {
                 .child(
                     div()
                         .text_xs()
-                        .font_family("monospace")
+                        .font_family(MONO)
                         .text_color(p.muted)
                         .child(fingering(&c.shape)),
                 )
@@ -971,7 +978,7 @@ impl AppView {
                         .child(
                             div()
                                 .text_xs()
-                                .font_family("monospace")
+                                .font_family(MONO)
                                 .text_color(p.faint)
                                 .child(fingering(&c.shape)),
                         )
@@ -1358,17 +1365,13 @@ impl AppView {
 
 /// Plain-text tab, in blocks of six lines, scrolling sideways when wide.
 fn tab_view(text: &str, p: &Palette) -> impl IntoElement {
-    let blocks: Vec<Vec<String>> = text
-        .split("\n\n")
-        .map(|b| b.lines().map(str::to_string).collect())
-        .filter(|b: &Vec<String>| !b.is_empty())
-        .collect();
+    let blocks = rewrap_tab(text, 3);
     div().id("tab").mt_4().overflow_x_scroll().child(
         div()
             .flex()
             .flex_col()
             .gap_5()
-            .font_family("monospace")
+            .font_family(MONO)
             .text_size(px(12.))
             .line_height(px(16.))
             .text_color(p.ink)
@@ -1380,6 +1383,51 @@ fn tab_view(text: &str, p: &Palette) -> impl IntoElement {
                 )
             })),
     )
+}
+
+/// The tab text in systems of `per_line` bars, so a line fits the page: each
+/// system is six lines ("e|bar|bar|...|"), split at the bar lines and regrouped.
+fn rewrap_tab(text: &str, per_line: usize) -> Vec<Vec<String>> {
+    let mut strings: Vec<(String, Vec<String>)> = Vec::new();
+    for block in text.split("\n\n") {
+        let lines: Vec<&str> = block.lines().filter(|l| l.contains('|')).collect();
+        if lines.len() != 6 {
+            continue;
+        }
+        for (k, line) in lines.iter().enumerate() {
+            let mut parts = line.split('|');
+            let name = parts.next().unwrap_or("").to_string();
+            let bars: Vec<String> = parts
+                .filter(|b| !b.is_empty())
+                .map(str::to_string)
+                .collect();
+            if strings.len() < 6 {
+                strings.push((name, Vec::new()));
+            }
+            strings[k].1.extend(bars);
+        }
+    }
+    if strings.len() != 6 {
+        // not the layout this expects: show it as it is
+        return text
+            .split("\n\n")
+            .map(|b| b.lines().map(str::to_string).collect())
+            .filter(|b: &Vec<String>| !b.is_empty())
+            .collect();
+    }
+    let n = strings[0].1.len();
+    (0..n)
+        .step_by(per_line.max(1))
+        .map(|a| {
+            strings
+                .iter()
+                .map(|(name, bars)| {
+                    let end = (a + per_line).min(bars.len());
+                    format!("{name}|{}|", bars[a.min(end)..end].join("|"))
+                })
+                .collect()
+        })
+        .collect()
 }
 
 /// The brand mark: the app icon in miniature.
@@ -1461,7 +1509,7 @@ fn error_box(title: &'static str, message: &str, p: &Palette) -> impl IntoElemen
         )
         .child(
             div()
-                .font_family("monospace")
+                .font_family(MONO)
                 .text_xs()
                 .text_color(p.muted)
                 .child(message.to_string()),
