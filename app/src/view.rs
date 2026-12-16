@@ -1585,6 +1585,18 @@ impl Render for AppView {
             .relative()
             .bg(p.bg)
             .text_color(p.ink)
+            .on_action(cx.listener(|this, _: &crate::menu::OpenSettings, _, cx| {
+                this.page = Page::Settings;
+                cx.notify();
+            }))
+            .on_action(
+                cx.listener(|_, _: &crate::menu::CheckForUpdates, window, cx| {
+                    check_for_updates(window, cx);
+                }),
+            )
+            .on_action(|_: &crate::menu::Minimize, window, _| window.minimize_window())
+            .on_action(|_: &crate::menu::Zoom, window, _| window.zoom_window())
+            .on_action(|_: &crate::menu::CloseWindow, window, _| window.remove_window())
             // The sidebar's color reaches up under the title bar, as in Pistachio.
             .child(
                 div()
@@ -1683,4 +1695,45 @@ fn site_chip(site: Site, on: bool, p: &Palette) -> impl IntoElement {
             site.icon(p).text_color(p.muted)
         })
         .child(site.name())
+}
+
+/// Asks GitHub for the newest release and says whether this copy is up to date.
+fn check_for_updates(window: &mut Window, cx: &mut Context<AppView>) {
+    let latest = cx.background_spawn(async { crate::menu::latest_version() });
+    cx.spawn_in(window, async move |_, cx| {
+        let current = env!("CARGO_PKG_VERSION");
+        let (message, detail, newer) = match latest.await {
+            Ok(v) if crate::menu::newer(&v, current) => (
+                format!("Leadsheet {v} is available"),
+                format!(
+                    "You have {current}. With Homebrew, update with: brew upgrade --cask leadsheet"
+                ),
+                true,
+            ),
+            Ok(_) => (
+                "Leadsheet is up to date".to_string(),
+                format!("You have the newest version, {current}."),
+                false,
+            ),
+            Err(e) => (
+                "Couldn't check for updates".to_string(),
+                format!("{e:#}"),
+                false,
+            ),
+        };
+        let buttons: &[&str] = if newer {
+            &["Open download page", "Later"]
+        } else {
+            &["OK"]
+        };
+        let Ok(answer) = cx.update(|window, cx| {
+            window.prompt(PromptLevel::Info, &message, Some(&detail), buttons, cx)
+        }) else {
+            return;
+        };
+        if newer && answer.await == Ok(0) {
+            let _ = cx.update(|_, cx| cx.open_url(crate::menu::RELEASES));
+        }
+    })
+    .detach();
 }
