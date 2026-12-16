@@ -21,3 +21,4 @@ bench/results/tmp-*
 bench/results/tune-*
 bench/results/tempo_lab.json
 bench/results/key_lab.pkl
+bench/results/rhythm_lab.pkl

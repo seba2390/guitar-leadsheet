@@ -59,24 +59,51 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
 
     # ---- rhythm
     progress("4/5 naming chords and finding voicings")
-    rh = meter.track(act, options)
-    beats = np.asarray(rh["beats"])
     params = chord_params(options)
-    intervals = chords.beat_intervals(beats, duration)
-    scores, nscore, feats = chords.beat_evidence(intervals, crf, chroma, bp, params)
 
-    # downbeat phase: the tracker's, unless the harmony clearly says otherwise
-    bpb = rh["beats_per_bar"]
-    best = None
-    for phase in range(bpb):
-        pos = [((i - phase) % bpb) + 1 for i in range(len(beats))]
-        path, total = chords.viterbi(scores, nscore, pos, bpb, params, return_score=True)
-        db = rh["downbeat_strength"]
-        beat_term = float(np.mean([db[i] for i in range(len(beats)) if pos[i] == 1])) if len(beats) else 0
-        s = total + float((options or {}).get("w_downbeat", 0.0)) * beat_term * len(beats) / bpb / 4
-        if best is None or s > best[0]:
-            best = (s, phase, pos, path)
-    _, phase, beat_pos, path = best
+    def decode(rh):
+        """Chords on a beat grid in each bar phase; the tracker's phase unless the
+        harmony says otherwise. -> (best, per-phase (total, changes, share on bar))."""
+        beats = np.asarray(rh["beats"])
+        intervals = chords.beat_intervals(beats, duration)
+        scores, nscore, feats = chords.beat_evidence(intervals, crf, chroma, bp, params)
+        bpb = rh["beats_per_bar"]
+        best, phases = None, []
+        for phase in range(bpb):
+            pos = [((i - phase) % bpb) + 1 for i in range(len(beats))]
+            path, total = chords.viterbi(scores, nscore, pos, bpb, params, return_score=True)
+            db = rh["downbeat_strength"]
+            beat_term = float(np.mean([db[i] for i in range(len(beats)) if pos[i] == 1])) if len(beats) else 0
+            s = total + float((options or {}).get("w_downbeat", 0.0)) * beat_term * len(beats) / bpb / 4
+            changes = [i for i in range(1, len(path)) if path[i] != path[i - 1]]
+            phases.append((float(total), len(changes),
+                           float(np.mean([pos[i] == 1 for i in changes])) if changes else 0.0))
+            if best is None or s > best[0]:
+                best = (s, phase, pos, path)
+        return (rh, beats, intervals, feats, bpb) + best[1:], phases
+
+    rh = meter.track(act, options)
+    grid, phases = decode(rh)
+    # the beat level: the tracker locks on to half, double or 2:3 of the beat a
+    # reader counts; a fitted chooser weighs those grids against each other
+    model = meter.tempo_model()
+    if (model is not None and options.get("tempo_choice", "auto") != "off"
+            and "min_bpm" not in options and "max_bpm" not in options and len(rh["beats"]) >= 8):
+        def x_of(g, ph, ratio):
+            return meter.grid_features(act, g[1], bp["notes"], ph, g[4], g[0]["bpm"], ratio)
+        best_s = meter.grid_score(model, x_of(grid, phases, 1.0))
+        for ratio in meter.TEMPO_RATIOS:
+            target = rh["bpm"] * ratio
+            if not 30 <= target <= 320:
+                continue
+            rh2 = meter.track(act, {**options, "min_bpm": target * 0.9, "max_bpm": target * 1.1})
+            if len(rh2["beats"]) < 8:
+                continue
+            g2, ph2 = decode(rh2)
+            s2 = meter.grid_score(model, x_of(g2, ph2, ratio))
+            if s2 > best_s:
+                best_s, grid = s2, g2
+    rh, beats, intervals, feats, bpb, phase, beat_pos, path = grid
     timings["chords"] = time.time() - t; t = time.time()
 
     segs = chords.segments_from_path(path, intervals)
@@ -147,6 +174,22 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     keep = [i for i, c in enumerate(cand_list) if len(c[0])]
     segs = [segs[i] for i in keep]
     smooth_in = [cand_list[i] for i in keep]
+    pool = float(options.get("pool", 0.0))
+    if pool > 0:
+        # a player keeps to one voicing for a chord: each shape also earns the
+        # support it has wherever else the same chord root sounds
+        support = defaultdict(lambda: defaultdict(float))
+        for s, (idx, sc) in zip(segs, smooth_in):
+            w = np.exp(sc - sc.max())
+            w = w / w.sum() * min(s["end"] - s["start"], 8.0)
+            for i, x in zip(idx, w):
+                support[s["root"]][int(i)] += float(x)
+        pooled = []
+        for s, (idx, sc) in zip(segs, smooth_in):
+            sup = support[s["root"]]
+            tot = sum(sup.values()) or 1.0
+            pooled.append((idx, sc + pool * np.log(np.array([sup.get(int(i), 0.0) for i in idx]) / tot + 0.02)))
+        smooth_in = pooled
     chosen = shapes.smooth(smooth_in)
     for s, idx, (cidx, _) in zip(segs, chosen, smooth_in):
         s["root"] = s.pop("_roots")[int(np.nonzero(cidx == idx)[0][0])]

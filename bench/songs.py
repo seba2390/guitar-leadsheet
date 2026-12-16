@@ -253,6 +253,41 @@ def sheet_chords(sheet):
     return out
 
 
+MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
+
+
+def sounding_key(truth):
+    """The sheet's key at sounding pitch: (tonic pitch class, 'major'/'minor'), or None.
+    Ultimate Guitar's tonality names the key of the chord shapes on some sheets
+    (as played with the capo, or in a lowered tuning) and the sounding key on
+    others; whichever of the two the sheet's chords fit is the one meant."""
+    p = parse_chord(truth.get("tonality") or "")
+    if not p:
+        return None
+    r, q, _ = p
+    minor = family(q) == "min"
+    shift = truth.get("capo", 0) + tuning_offset(truth.get("tuning"))
+    if truth.get("key_is_shape"):
+        return (r + shift) % 12, "minor" if minor else "major"
+    if shift % 12 == 0:
+        return r, "minor" if minor else "major"
+    chords = truth.get("chords") or []  # sounding
+
+    def fit(tonic):  # chords whose root and third the scale has
+        major = (tonic + 3) % 12 if minor else tonic
+        n = 0.0
+        for r, q, _ in chords:
+            deg = (r - major) % 12
+            if deg in MAJOR_SCALE:
+                fam = family(q)
+                want = "min" if deg in (2, 4, 9) else "other" if deg == 11 else "maj"
+                n += 1.0 if fam == want or fam == "other" else 0.4
+        return n
+
+    best = max((r, (r + shift) % 12), key=fit)
+    return best, "minor" if minor else "major"
+
+
 def family(q):
     """Quality text (UG or ours) -> 'maj' / 'min' / 'other' (majmin reduction)."""
     q = q.replace("(", "").replace(")", "")
@@ -326,12 +361,11 @@ def score_song(truth, res):
           "time_on_sheet_chords_any_key": shift_cov[best_t],
           "pitched_away": float(best_t != 0 and shift_cov[best_t] > shift_cov[0] + 0.3)}
     # key: the sheet's tonality (sounding), compared on tonic + major/minor
-    ton = truth.get("tonality") or ""
-    p = parse_chord(ton) if ton else None
-    if p:
-        r, q, _ = p
-        r = (r + truth.get("capo", 0)) % 12 if truth.get("key_is_shape", False) else r
-        mode = "minor" if family(q) == "min" else "major"
+    sk = sounding_key(truth)
+    if sk:
+        r, mode = sk
+        if sc["pitched_away"]:  # the recording's key is the sheet's, moved as its chords are
+            r = (r - best_t) % 12
         PCN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
         from . import metrics
         sc.update(metrics.key_scores(f"{PCN[r]} {mode}", res["key"]))

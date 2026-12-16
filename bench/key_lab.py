@@ -5,6 +5,8 @@
     .venv/bin/python -m bench.key_lab score key=value ...
 """
 import json
+
+import numpy as np
 import pickle
 import sys
 from multiprocessing import Pool
@@ -27,16 +29,22 @@ def _items():
             yield ("songs", t)
 
 
-def _truth_key(group, track):
+def _truth_key(group, track, segs=None):
     truth = json.loads((track / "truth.json").read_text())
     if group.startswith("gs"):
         return truth.get("key")
-    from bench.songs import family, parse_chord
-    p = parse_chord(truth.get("tonality") or "")
-    if not p:
+    from bench.songs import score_song, sounding_key
+    sk = sounding_key(truth)
+    if not sk:
         return None
-    r, q, _ = p
-    return f"{PC[r]} {'minor' if family(q) == 'min' else 'major'}"
+    r = sk[0]
+    if segs:  # a recording pitched away from the sheet: as bench.songs scores it
+        sc = score_song(truth, {"segments": segs, "key": "C major", "bpm": 0})
+        if sc["pitched_away"]:
+            shifts = [score_song({**truth, "chords": [[(c[0] - t) % 12, c[1], c[2]] for c in truth["chords"]]},
+                                 {"segments": segs, "key": "C major", "bpm": 0})["time_on_sheet_chords"] for t in range(12)]
+            r = (r - int(np.argmax(shifts))) % 12
+    return f"{PC[r]} {sk[1]}"
 
 
 def _dump_one(item):
@@ -71,6 +79,8 @@ def score(opts):
     rows = pickle.load(open(OUT, "rb"))
     by = {}
     for group, name, truth, segs, keyp in rows:
+        if group == "songs":  # the truth as bench.songs reads it now
+            truth = _truth_key(group, SONGS / name, segs)
         if not truth or not segs:
             continue
         t = harmony.tonality_v2(segs, keyp, **opts)

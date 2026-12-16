@@ -8,6 +8,7 @@ their string and fret, so the tab and the chord shapes no longer have to be
 guessed from pitches alone.
 """
 from functools import lru_cache
+import functools
 import os
 from pathlib import Path
 
@@ -91,9 +92,18 @@ def build(hidden=192, ch=48):
 def _model(device):
     import torch
 
-    net = build()
-    net.load_state_dict(torch.load(WEIGHTS, map_location="cpu"))
+    state = torch.load(WEIGHTS, map_location="cpu")
+    # the sizes the weights were trained at
+    net = build(hidden=state["rnn.weight_hh_l0"].shape[1], ch=state["conv.0.0.weight"].shape[0])
+    net.load_state_dict(state)
     return net.to(device).eval()
+
+
+@functools.lru_cache(maxsize=None)
+def weights_id():
+    """A short fingerprint of the weights file, for naming cached output."""
+    import hashlib
+    return hashlib.sha1(WEIGHTS.read_bytes()).hexdigest()[:10]
 
 
 def available():

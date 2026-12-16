@@ -97,3 +97,55 @@ def subdivision(act, beats):
     swing = float(prof[8] / (prof[6] + prof[8] + 1e-6))
     return {"triplet": float(trip / (trip + dup + 1e-6)), "swing": swing,
             "even": float(prof[4] / (prof[8] + 1e-6))}
+
+
+# ---- choosing the beat level: the tracker's tempo or a related one
+
+# tempos to try against the tracker's: half and double, and the 2:3 / 3:4
+# relations it falls into when strumming divides the beat unevenly
+TEMPO_RATIOS = (0.5, 2 / 3, 0.75, 4 / 3, 1.5, 2.0)
+
+
+def grid_features(act, beats, notes, phases, bpb, bpm, ratio):
+    """What tells a right beat grid from a too-fast or too-slow one: tempo, how
+    many strums fall per beat and where, the beat activation on and between the
+    beats, how the beat divides, and how well the chords fit the grid's bars.
+    `phases`: per bar phase, (Viterbi total, chord changes, share on a downbeat)."""
+    beats = np.asarray(beats, float)
+    a = act[:, 0] + act[:, 1]
+    idx = np.clip(np.round(beats * 100).astype(int), 0, len(a) - 1)
+    peak = float(np.mean([a[max(i - 3, 0): i + 4].max() for i in idx]))
+    mids = np.clip(((beats[:-1] + beats[1:]) / 2 * 100).astype(int), 0, len(a) - 1)
+    mid = float(np.mean([a[max(i - 3, 0): i + 4].max() for i in mids]))
+    on = np.sort([n["start"] for n in notes])
+    strums = on[np.insert(np.diff(on) > 0.04, 0, True)] if len(on) else on
+    per_beat = len(strums[(strums >= beats[0]) & (strums <= beats[-1])]) / max(len(beats) - 1, 1)
+    frac = []
+    for t in strums:
+        j = np.searchsorted(beats, t) - 1
+        if 0 <= j < len(beats) - 1:
+            frac.append((t - beats[j]) / (beats[j + 1] - beats[j]))
+    frac = np.asarray(frac)
+    half = float(np.mean(np.abs(frac - 0.5) < 0.1)) if len(frac) else 0.0
+    on_beat = float(np.mean((frac < 0.1) | (frac > 0.9))) if len(frac) else 0.0
+    sub = subdivision(act, beats)
+    n = len(beats)
+    best = max(phases, key=lambda p: p[0])
+    lb = np.log2(bpm / 120)
+    return [lb, lb * lb, float(ratio == 1.0), np.log2(ratio), np.log2(max(per_beat, 0.2)), half, on_beat,
+            mid, peak, sub["triplet"], min(sub["even"], 5), best[0] / n, best[2],
+            best[1] / max(n / bpb, 1), float(bpb == 3)]
+
+
+def tempo_model():
+    """The fitted grid chooser (bench/rhythm_lab.py fit), or None."""
+    import json
+    from pathlib import Path
+    f = Path(__file__).with_name("data") / "tempo_choice.json"
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+def grid_score(model, x):
+    z = (np.asarray(x) - np.asarray(model["mu"])) / np.asarray(model["sd"])
+    return float(z @ np.asarray(model["coef"]) + model["intercept"])
+

@@ -71,7 +71,8 @@ def fretnet(wav: Path, out: Path, fresh=False, device=None):
     from . import fretnet as fn
     if not fn.available():
         return None
-    npz = out / "feat_fretnet.npz"
+    # named after the weights, so a new model never reads an old model's output
+    npz = out / f"feat_fretnet_{fn.weights_id()}.npz"
     if npz.exists() and not fresh:
         d = np.load(npz)
         return {"frets": d["frets"].astype(np.float32), "onsets": d["onsets"].astype(np.float32)}

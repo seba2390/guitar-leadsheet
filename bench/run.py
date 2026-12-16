@@ -130,6 +130,8 @@ def main():
         tracks = tracks[: args.limit]
     tag = args.tag or args.engine
     outroot = BENCH / "runs" / args.engine
+    if opts.get("separation", "htdemucs") != "htdemucs":  # the guitar features differ
+        outroot = BENCH / "runs" / f"{args.engine}-{opts['separation']}"
     jobs = [(args.engine, t, outroot, opts) for t in tracks]
     rows = {}
     t0 = time.time()

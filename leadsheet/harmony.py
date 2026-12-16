@@ -51,8 +51,8 @@ def _third(q):
     return None
 
 
-def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.12,
-                quality_check=1.0, cadence=0.5, last=0.15, first=0.10) -> dict:
+def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.06,
+                quality_check=0.6, cadence=0.5, last=0.15, first=0.25) -> dict:
     """Key from madmom's key network and the chords' fit to each major scale,
     then the mode from the chord the music rests on (as in `tonality`)."""
     dur = np.zeros(12)       # beats per root
