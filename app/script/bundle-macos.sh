@@ -11,7 +11,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/engine/leadsheet/data"
 cp "$bin" "$app/Contents/MacOS/leadsheet"
 cp assets/icon.icns "$app/Contents/Resources/Leadsheet.icns"
 cp ../leadsheet/*.py "$app/Contents/Resources/engine/leadsheet/"
-cp ../leadsheet/data/*.json "$app/Contents/Resources/engine/leadsheet/data/"
+cp ../leadsheet/data/*.json ../leadsheet/data/*.pt "$app/Contents/Resources/engine/leadsheet/data/"
 cp ../requirements.txt ../requirements-madmom.txt "$app/Contents/Resources/engine/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

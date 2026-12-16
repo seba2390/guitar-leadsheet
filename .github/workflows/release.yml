@@ -83,7 +83,7 @@ jobs:
           cp target/release/leadsheet packaging/linux/leadsheet.desktop packaging/linux/install.sh "$dir/"
           cp assets/icon.png "$dir/leadsheet.png"
           cp ../leadsheet/*.py "$dir/engine/leadsheet/"
-          cp ../leadsheet/data/*.json "$dir/engine/leadsheet/data/"
+          cp ../leadsheet/data/*.json ../leadsheet/data/*.pt "$dir/engine/leadsheet/data/"
           cp ../requirements.txt ../requirements-madmom.txt "$dir/engine/"
           cp ../README.md ../LICENSE "$dir/"
           tar -czf "dist/$dir.tar.gz" "$dir"

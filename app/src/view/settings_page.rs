@@ -10,7 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{AppView, error_box, group, page_header, setting_row};
-use crate::components::{self, ENGINE, Part, SEPARATIONS, SYSTEM, Separation, size_label};
+use crate::components::{self, BUNDLED, ENGINE, Part, SEPARATIONS, SYSTEM, Separation, size_label};
 use crate::palette::Palette;
 use crate::pipeline;
 use crate::settings::Appearance;
@@ -503,6 +503,7 @@ impl AppView {
             );
         }
         rows.push(parts_list("engine-part", &ENGINE, "What it installs", p).into_any_element());
+        rows.push(parts_list("bundled-part", &BUNDLED, "Comes with the app", p).into_any_element());
         rows.push(
             parts_list(
                 "system-part",

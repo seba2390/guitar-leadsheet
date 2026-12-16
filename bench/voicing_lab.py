@@ -70,7 +70,26 @@ def main():
     global MIXW
     MIXW = opts.get("mixw", 0.7)
     tot = {"pitchset": 0, "pcset": 0, "shape_exact": 0, "string_acc": 0, "pitch_jaccard": 0, "n": 0}
-    for track in gs_tracks(split, "comp"):
+    net = None
+    if "fn" in opts:  # FretNet weights: its per-string hearing joins the shape score
+        import torch
+        from leadsheet import fretnet
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        net = fretnet.build().to(dev)
+        net.load_state_dict(torch.load(opts["fn"], map_location=dev))
+        net.eval()
+    w_fret = float(opts.get("w_fret", 1.0))
+    played = float(opts.get("played", 0.2))
+    tracks = gs_tracks(split, "comp")
+    if "players" in opts:
+        tracks = [t for t in tracks if t.name.split("_")[0] in opts["players"].split(",")]
+    for track in tracks:
+        frets = None
+        if net is not None:
+            x = np.load(Path("bench/data/guitarset/cqt") / f"{track.name}.npy")
+            with torch.no_grad():
+                fo, _ = net(torch.from_numpy(x).unsqueeze(0).to(dev))
+                frets = torch.softmax(fo, -1)[0].cpu().numpy()
         truth = json.loads((track / "truth.json").read_text())
         run = Path("bench/runs/v2") / track.name
         bp = features.basic_pitch(Path("x"), run) if how != "gt" else None
@@ -97,7 +116,11 @@ def main():
                     cands.append(sh)
                     segs.append((s, e, lab, shape))
                 continue
-            idx, sc = shapes.candidates(ev, root, tau=tau, miss=miss, bass_pitch=bass,
+            fll = None
+            if frets is not None:
+                pr = fretnet.shape_probs(frets, s, e)
+                fll = shapes.fret_loglik(pr, played) if pr is not None else None
+            idx, sc = shapes.candidates(ev, root, tau=tau, miss=miss, bass_pitch=bass, fret_ll=fll, w_fret=w_fret,
                                         free=float(opts["free"]) if "free" in opts else None,
                                         heard=shapes.heard_pitches(bp["notes"], s, e) if bp else None,
                                         heard_bonus=float(opts.get("heard", 0)))

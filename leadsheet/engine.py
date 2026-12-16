@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import chords, features, harmony, meter, shapes, tab
+from . import chords, features, fretnet, harmony, meter, shapes, tab
 
 PC = harmony.PC_SHARP
 
@@ -52,6 +52,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     timings["harmony_nets"] = time.time() - t; t = time.time()
     progress("3/5 transcribing guitar notes (Basic Pitch)")
     bp = features.basic_pitch(guitar, out, fresh)
+    use_fn = options.get("fretnet", "on") != "off"
+    fnet = features.fretnet(guitar, out, fresh, options.get("fn_device")) if use_fn else None
     timings["notes_net"] = time.time() - t; t = time.time()
     duration = float(len(act) / 100.0)
 
@@ -94,6 +96,11 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         lowp = _bass_note(bp["notes"], s["start"], s["end"])
         # the pitches the note events pick out: a shape playing exactly these wins ties
         heard = shapes.heard_pitches(bp["notes"], s["start"], s["end"])
+        fll = None
+        if fnet is not None:  # which fret FretNet hears on each string
+            pr = fretnet.shape_probs(fnet["frets"], s["start"], s["end"])
+            if pr is not None:
+                fll = shapes.fret_loglik(pr, float(options.get("fn_played", 0.2)))
         # roots to try: the decoder's, plus the two the segment's notes like best
         tmpl = chords.template_scores(pc, params) + params["w_prior"] * chords.PRIOR[None, :]
         tmpl[:, ~allowed] = -1e9
@@ -112,7 +119,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             idx, sc = shapes.candidates(ev, r, allowed_q=allowed, q_bonus=bonus, bass_pitch=lowp,
                                         tau=float(options.get("tau", 0.35)),
                                         miss=float(options.get("miss", 0.9)), top=15,
-                                        heard=heard, heard_bonus=float(options.get("heard", 0.6)))
+                                        heard=heard, heard_bonus=float(options.get("heard", 0.6)),
+                                        fret_ll=fll, w_fret=float(options.get("w_fret", 0.15)))
             ids.append(idx); scs.append(sc); roots += [r] * len(idx)
         idx, sc = np.concatenate(ids).astype(int), np.concatenate(scs)
         order = np.argsort(-sc)[:25]
@@ -160,7 +168,18 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     # ---- tablature (every note, on a string)
     notes = bp["notes"]
     tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
-    tab_notes = tab.assign(notes, segs, beats, tab_params) if notes else []
+    source = options.get("tab_source", "hybrid")
+    if fnet is not None and source == "fretnet":
+        # FretNet's own notes: string and fret heard together
+        tab_notes = fretnet.notes(fnet["frets"], fnet["onsets"],
+                                  onset_threshold=float(options.get("fn_onset", 0.5)),
+                                  min_prob=float(options.get("fn_min_prob", 0.4)))
+    elif fnet is not None and source == "hybrid":
+        # Basic Pitch's notes (it misses fewer), each on the string FretNet hears it on
+        tab_notes = fretnet.assign_strings(tab.clean(notes, lambda t: None, {**tab.PARAMS, **tab_params}),
+                                           fnet["frets"]) if notes else []
+    else:
+        tab_notes = tab.assign(notes, segs, beats, tab_params) if notes else []
     timings["tab"] = time.time() - t; t = time.time()
 
     pattern = right_hand_pattern(notes, list(beats), beat_pos, bpb,

@@ -191,7 +191,8 @@ def evidence_vector(sal88, deharm=0.0):
 
 
 def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=None,
-               tau=0.35, miss=0.9, q_bonus=None, free=None, heard=None, heard_bonus=0.0):
+               tau=0.35, miss=0.9, q_bonus=None, free=None, heard=None, heard_bonus=0.0,
+               fret_ll=None, w_fret=0.0):
     """The best `top` shapes for a segment: indices and scores.
 
     Each sounding note scores (evidence - tau); every strong pitch heard that the
@@ -222,6 +223,8 @@ def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=
         score -= 0.5 * (lowest != bass_pitch) + 0.06 * np.abs(lowest - bass_pitch).clip(0, 12)
     if q_bonus is not None:
         score += q_bonus[np.clip(q, 0, NQ - 1)]
+    if fret_ll is not None and w_fret:
+        score = score + w_fret * fret_ll
     if heard and heard_bonus:
         # shapes that play exactly the pitches picked out of the note events
         exact = (np.isin(pitches, heard) | ~sounding).all(1)
@@ -239,6 +242,26 @@ def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=
     best = np.argpartition(-score, k - 1)[:k]
     best = best[np.argsort(-score[best])]
     return best, score[best]
+
+
+def fret_loglik(p, played=0.2, floor=1e-3):
+    """How well each library shape fits FretNet's hearing of a chord: `p` is
+    fretnet.shape_probs() (6 strings x [silent, fret 0, fret 1, ...]). A string
+    counts as sounding in proportion to its non-silent probability (reaching
+    certainty at `played`); then the fret is scored by its share. Returns one
+    log-likelihood per library shape."""
+    f, _ = library()
+    n_cls = p.shape[1]
+    table = np.zeros((6, 21))  # index fret + 1; 0 = muted
+    for st in range(6):
+        sound = min(1.0, (1.0 - float(p[st, 0])) / played)
+        frets = p[st, 1:] / max(float(p[st, 1:].sum()), 1e-9)
+        table[st, 0] = np.log(max(1.0 - sound, floor))
+        for k in range(min(20, n_cls - 1)):
+            table[st, k + 1] = np.log(max(sound * float(frets[k]), floor))
+        table[st, n_cls:] = np.log(floor)
+    idx = np.clip(f + 1, 0, 20)
+    return table[np.arange(6)[None, :], idx].sum(1)
 
 
 def heard_pitches(notes, start, end, max_notes=5, min_share=0.07):

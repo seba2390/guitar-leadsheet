@@ -65,6 +65,21 @@ def key_probabilities(wav: Path, out: Path, fresh=False) -> np.ndarray:
     return _cache_npz(out / "feat_key.npz", run, fresh)["p"]
 
 
+def fretnet(wav: Path, out: Path, fresh=False, device=None):
+    """FretNet's per-string fret probabilities (frames x 6 x classes) and onset
+    probabilities (frames x 6), or None when its weights are not installed."""
+    from . import fretnet as fn
+    if not fn.available():
+        return None
+    npz = out / "feat_fretnet.npz"
+    if npz.exists() and not fresh:
+        d = np.load(npz)
+        return {"frets": d["frets"].astype(np.float32), "onsets": d["onsets"].astype(np.float32)}
+    frets, onsets, _ = fn.predict(wav, device)
+    np.savez_compressed(npz, frets=frets.astype(np.float16), onsets=onsets.astype(np.float16))
+    return {"frets": frets, "onsets": onsets}
+
+
 def basic_pitch(wav: Path, out: Path, fresh=False, onset_threshold=0.5, frame_threshold=0.3,
                 min_note_ms=60):
     """Basic Pitch posteriorgrams (note, onset: frames x 88, with frame times) and its note events."""

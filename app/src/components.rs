@@ -72,6 +72,25 @@ pub const ENGINE: [Part; 7] = [
     },
 ];
 
+/// What comes inside the app itself: nothing to download.
+pub const BUNDLED: [Part; 2] = [
+    Part {
+        name: "FretNet",
+        note: "Hears which string and fret each note is played on, for voicings and tablature; \
+               trained for this app on GuitarSet (Xi et al., 2018, CC BY 4.0)",
+        link: "https://guitarset.weebly.com",
+        license: "MIT, like the app",
+        size: Some(15 * MB),
+    },
+    Part {
+        name: "Voicing statistics",
+        note: "How often guitarists use each chord shape, learned from GuitarSet",
+        link: "https://guitarset.weebly.com",
+        license: "MIT, like the app",
+        size: None,
+    },
+];
+
 /// What the engine needs but does not download: installed with Homebrew or
 /// the system's package manager.
 pub const SYSTEM: [Part; 3] = [
