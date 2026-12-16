@@ -24,7 +24,9 @@ impl Song {
 
 /// Every finished song in `dir`, newest first.
 pub fn scan(dir: &Path) -> Vec<Song> {
-    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut songs: Vec<Song> = entries
         .flatten()
         .filter_map(|entry| {
@@ -34,7 +36,9 @@ pub fn scan(dir: &Path) -> Vec<Song> {
                 return None;
             }
             let analysis = Analysis::load(&json).ok()?;
-            let added = std::fs::metadata(&json).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+            let added = std::fs::metadata(&json)
+                .and_then(|m| m.modified())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
             Some(Song {
                 title: analysis.meta.title.clone(),
                 key: analysis.meta.key.clone(),
@@ -52,7 +56,9 @@ pub fn scan(dir: &Path) -> Vec<Song> {
 
 /// "Today", "Yesterday", "3 days ago", "5 weeks ago".
 pub fn ago(time: SystemTime) -> String {
-    let days = SystemTime::now().duration_since(time).map_or(0, |d| d.as_secs() / 86_400);
+    let days = SystemTime::now()
+        .duration_since(time)
+        .map_or(0, |d| d.as_secs() / 86_400);
     match days {
         0 => "Today".into(),
         1 => "Yesterday".into(),

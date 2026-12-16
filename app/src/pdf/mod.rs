@@ -9,9 +9,9 @@ pub mod viewer;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
-use hayro::hayro_interpret::InterpreterSettings;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 
 pub use viewer::PdfViewer;
@@ -52,7 +52,12 @@ impl Document {
                 PageSize { width, height }
             })
             .collect();
-        Ok((Self { pdf: Arc::new(Mutex::new(pdf)) }, sizes))
+        Ok((
+            Self {
+                pdf: Arc::new(Mutex::new(pdf)),
+            },
+            sizes,
+        ))
     }
 
     pub fn draw(&self, page: usize, scale: f32, dark: bool) -> Result<Picture, String> {
@@ -66,7 +71,10 @@ impl Document {
             page,
             &cache,
             &InterpreterSettings::default(),
-            &RenderSettings { hinting: false, ..RenderSettings::default() },
+            &RenderSettings {
+                hinting: false,
+                ..RenderSettings::default()
+            },
             &PixmapSettings {
                 x_scale: (side(width) + 0.01) / width,
                 y_scale: (side(height) + 0.01) / height,
@@ -80,14 +88,21 @@ impl Document {
         for pixel in pixels.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
-        Ok(Picture { width: pixmap.width().into(), height: pixmap.height().into(), pixels })
+        Ok(Picture {
+            width: pixmap.width().into(),
+            height: pixmap.height().into(),
+            pixels,
+        })
     }
 }
 
 /// The scale to draw a page at, at most `scale`.
 fn limit(width: f32, height: f32, scale: f32) -> f32 {
     let scale = if scale.is_finite() { scale } else { 1. };
-    scale.max(0.01).min(MAX_SIDE / width.max(height)).min((MAX_AREA / (width * height)).sqrt())
+    scale
+        .max(0.01)
+        .min(MAX_SIDE / width.max(height))
+        .min((MAX_AREA / (width * height)).sqrt())
 }
 
 // ------------------------------------------------------------------ dark pages

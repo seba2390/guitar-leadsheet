@@ -11,7 +11,9 @@ use std::time::Instant;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Disableable as _, Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar};
+use gpui_kit::component::{
+    Disableable as _, Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -22,8 +24,8 @@ use crate::palette::{self, Palette};
 use crate::pdf::PdfViewer;
 use crate::pdf::viewer::Close;
 use crate::pipeline::{self, Event, SETUP_STEPS, STAGES, SetupEvent, Source};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
 use crate::settings::{Appearance, Settings};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 
 const SIDEBAR: f32 = 232.;
 const BARS_PER_LINE: usize = 4;
@@ -81,14 +83,17 @@ impl AppView {
                 this.apply_appearance(window, cx);
             }
         });
-        let link = cx.new(|cx| InputState::new(window, cx).placeholder("https://www.youtube.com/watch?v=…"));
-        let link_events = cx.subscribe_in(&link, window, |this, _, event: &InputEvent, window, cx| {
-            match event {
+        let link = cx
+            .new(|cx| InputState::new(window, cx).placeholder("https://www.youtube.com/watch?v=…"));
+        let link_events = cx.subscribe_in(
+            &link,
+            window,
+            |this, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { .. } => this.submit_link(window, cx),
                 InputEvent::Change => cx.notify(),
                 _ => {}
-            }
-        });
+            },
+        );
         link_events.detach();
         let mut view = Self {
             link,
@@ -114,7 +119,10 @@ impl AppView {
 
     fn apply_appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let dark = match self.settings.appearance {
-            Appearance::System => matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark),
+            Appearance::System => matches!(
+                window.appearance(),
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            ),
             Appearance::Light => false,
             Appearance::Dark => true,
         };
@@ -122,7 +130,12 @@ impl AppView {
         cx.notify();
     }
 
-    fn set_appearance(&mut self, appearance: Appearance, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_appearance(
+        &mut self,
+        appearance: Appearance,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.settings.appearance = appearance;
         self.settings.save();
         self.apply_appearance(window, cx);
@@ -169,9 +182,12 @@ impl AppView {
             viewer.chrome = size(px(SIDEBAR), TITLE_BAR_HEIGHT);
             viewer
         });
-        self._viewer_events = Some(cx.subscribe_in(&viewer, window, move |this, _, _: &Close, window, cx| {
-            this.go(Page::Song(dir.clone()), window, cx);
-        }));
+        self._viewer_events =
+            Some(
+                cx.subscribe_in(&viewer, window, move |this, _, _: &Close, window, cx| {
+                    this.go(Page::Song(dir.clone()), window, cx);
+                }),
+            );
         viewer.read(cx).focus_handle().focus(window, cx);
         self.viewer = Some(viewer);
     }
@@ -215,7 +231,10 @@ impl AppView {
         }
         let (tx, rx) = async_channel::unbounded();
         pipeline::setup(tx);
-        self.setup = Some(Setup { step: 0, line: String::new() });
+        self.setup = Some(Setup {
+            step: 0,
+            line: String::new(),
+        });
         self.setup_error = None;
         self.engine_ready = false;
         self.page = Page::New;
@@ -255,7 +274,10 @@ impl AppView {
 
     fn setup_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let body = if let Some(setup) = &self.setup {
-            let steps = SETUP_STEPS.iter().enumerate().map(|(i, label)| step_row(i, setup.step, label, p));
+            let steps = SETUP_STEPS
+                .iter()
+                .enumerate()
+                .map(|(i, label)| step_row(i, setup.step, label, p));
             div()
                 .flex()
                 .flex_col()
@@ -271,7 +293,15 @@ impl AppView {
                         .child("Setting up. This takes a few minutes, once."),
                 )
                 .child(div().flex().flex_col().children(steps))
-                .child(div().h(px(16.)).text_xs().font_family("monospace").text_color(p.faint).truncate().child(setup.line.clone()))
+                .child(
+                    div()
+                        .h(px(16.))
+                        .text_xs()
+                        .font_family("monospace")
+                        .text_color(p.faint)
+                        .truncate()
+                        .child(setup.line.clone()),
+                )
                 .into_any_element()
         } else {
             div()
@@ -298,9 +328,25 @@ impl AppView {
             .flex()
             .flex_col()
             .gap_6()
-            .child(page_header("Set up Leadsheet", Some("One step before your first transcription."), p))
-            .child(div().p_6().rounded(px(10.)).border_1().border_color(p.border).bg(p.surface).child(body))
-            .children(self.setup_error.as_ref().map(|e| error_box("Setup failed", e, p)))
+            .child(page_header(
+                "Set up Leadsheet",
+                Some("One step before your first transcription."),
+                p,
+            ))
+            .child(
+                div()
+                    .p_6()
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.surface)
+                    .child(body),
+            )
+            .children(
+                self.setup_error
+                    .as_ref()
+                    .map(|e| error_box("Setup failed", e, p)),
+            )
             .into_any_element()
     }
 
@@ -316,11 +362,13 @@ impl AppView {
             return;
         }
         if !(url.starts_with("http://") || url.starts_with("https://")) {
-            self.error = Some("That doesn't look like a link. Paste one that starts with https://".into());
+            self.error =
+                Some("That doesn't look like a link. Paste one that starts with https://".into());
             cx.notify();
             return;
         }
-        self.link.update(cx, |input, cx| input.set_value("", window, cx));
+        self.link
+            .update(cx, |input, cx| input.set_value("", window, cx));
         self.start_source(Source::Link(url), cx);
     }
 
@@ -331,13 +379,20 @@ impl AppView {
         let file = source.label();
         let (tx, rx) = async_channel::unbounded();
         pipeline::run(source, self.settings.browser.clone(), tx);
-        self.job = Some(Job { file, stage: 0, started: Instant::now() });
+        self.job = Some(Job {
+            file,
+            stage: 0,
+            started: Instant::now(),
+        });
         self.error = None;
         self.page = Page::New;
         self.viewer = None;
         self._task = Some(cx.spawn(async move |this, cx| {
             while let Ok(event) = rx.recv().await {
-                if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
+                if this
+                    .update(cx, |this, cx| this.on_event(event, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -345,7 +400,9 @@ impl AppView {
         // Repaint twice a second while running, for the elapsed time.
         self._ticker = Some(cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(500))
+                    .await;
                 let running = this
                     .update(cx, |this, cx| {
                         cx.notify();
@@ -399,15 +456,29 @@ impl AppView {
                 .w(px(SIDEBAR - TRAFFIC_LIGHTS))
                 .pl_1()
                 .child(logo(p, 18.))
-                .child(div().text_sm().font_semibold().text_color(p.ink).child("Leadsheet")),
+                .child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .text_color(p.ink)
+                        .child("Leadsheet"),
+                ),
         )
     }
 
     fn sidebar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let nav = |id: &'static str, icon: IconName, label: &'static str, page: Page, cx: &mut Context<Self>| {
+        let nav = |id: &'static str,
+                   icon: IconName,
+                   label: &'static str,
+                   page: Page,
+                   cx: &mut Context<Self>| {
             let on = self.page == page;
             nav_row(id, p, on)
-                .child(Icon::new(icon).size(px(15.)).text_color(if on { p.ink } else { p.muted }))
+                .child(
+                    Icon::new(icon)
+                        .size(px(15.))
+                        .text_color(if on { p.ink } else { p.muted }),
+                )
                 .child(label)
                 .on_click(cx.listener(move |this, _, window, cx| this.go(page.clone(), window, cx)))
         };
@@ -421,12 +492,11 @@ impl AppView {
                         .flex_col()
                         .min_w_0()
                         .child(div().truncate().text_color(p.ink).child(job.file.clone()))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(p.faint)
-                                .child(format!("Step {} of {}", job.stage + 1, STAGES.len())),
-                        ),
+                        .child(div().text_xs().text_color(p.faint).child(format!(
+                            "Step {} of {}",
+                            job.stage + 1,
+                            STAGES.len()
+                        ))),
                 )
                 .on_click(cx.listener(|this, _, window, cx| this.go(Page::New, window, cx)))
         });
@@ -454,7 +524,9 @@ impl AppView {
                                     .child(song.summary()),
                             ),
                     )
-                    .on_click(cx.listener(move |this, _, window, cx| this.go(Page::Song(dir.clone()), window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.go(Page::Song(dir.clone()), window, cx)
+                    }))
             })
             .collect();
         let has_recent = job.is_some() || !songs.is_empty();
@@ -467,11 +539,38 @@ impl AppView {
             .px_2()
             .pt_2()
             .gap_px()
-            .child(nav("nav-new", IconName::Plus, "New transcription", Page::New, cx))
-            .child(nav("nav-library", IconName::Library, "Library", Page::Library, cx))
-            .child(nav("nav-settings", IconName::Settings, "Settings", Page::Settings, cx))
+            .child(nav(
+                "nav-new",
+                IconName::Plus,
+                "New transcription",
+                Page::New,
+                cx,
+            ))
+            .child(nav(
+                "nav-library",
+                IconName::Library,
+                "Library",
+                Page::Library,
+                cx,
+            ))
+            .child(nav(
+                "nav-settings",
+                IconName::Settings,
+                "Settings",
+                Page::Settings,
+                cx,
+            ))
             .when(has_recent, |d| {
-                d.child(div().px_2().pt_6().pb_1().text_xs().font_medium().text_color(p.faint).child("Recent"))
+                d.child(
+                    div()
+                        .px_2()
+                        .pt_6()
+                        .pb_1()
+                        .text_xs()
+                        .font_medium()
+                        .text_color(p.faint)
+                        .child("Recent"),
+                )
             })
             .child(
                 div()
@@ -518,9 +617,24 @@ impl AppView {
                     this.start(path.clone(), cx);
                 }
             }))
-            .child(Icon::new(IconName::Upload).size(px(22.)).text_color(p.faint))
-            .child(div().text_base().font_medium().text_color(p.ink).child("Drop a file"))
-            .child(div().text_xs().text_color(p.faint).child("MP3, WAV, FLAC, M4A, MP4, MOV"))
+            .child(
+                Icon::new(IconName::Upload)
+                    .size(px(22.))
+                    .text_color(p.faint),
+            )
+            .child(
+                div()
+                    .text_base()
+                    .font_medium()
+                    .text_color(p.ink)
+                    .child("Drop a file"),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(p.faint)
+                    .child("MP3, WAV, FLAC, M4A, MP4, MOV"),
+            )
             .child(
                 div().pt_1().child(
                     Button::new("pick")
@@ -542,14 +656,22 @@ impl AppView {
             .gap_2()
             .py_6()
             .child(Icon::new(IconName::Link).size(px(22.)).text_color(p.faint))
-            .child(div().text_base().font_medium().text_color(p.ink).child("Paste a link"))
             .child(
                 div()
-                    .flex()
-                    .gap_1p5()
-                    .children([Site::YouTube, Site::Instagram].map(|s| site_chip(s, site == Some(s), p))),
+                    .text_base()
+                    .font_medium()
+                    .text_color(p.ink)
+                    .child("Paste a link"),
             )
-            .child(div().w(px(282.)).pt_1().child(Input::new(&self.link).prefix(field_icon)))
+            .child(div().flex().gap_1p5().children(
+                [Site::YouTube, Site::Instagram].map(|s| site_chip(s, site == Some(s), p)),
+            ))
+            .child(
+                div()
+                    .w(px(282.))
+                    .pt_1()
+                    .child(Input::new(&self.link).prefix(field_icon)),
+            )
             .child(
                 div().pt_1().child(
                     Button::new("link-go")
@@ -558,7 +680,12 @@ impl AppView {
                         .on_click(cx.listener(|this, _, window, cx| this.submit_link(window, cx))),
                 ),
             )
-            .child(div().text_xs().text_color(p.faint).child("Only the sound is downloaded"));
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(p.faint)
+                    .child("Only the sound is downloaded"),
+            );
         let divider = div()
             .relative()
             .w(px(1.))
@@ -613,7 +740,10 @@ impl AppView {
     fn progress(&self, job: &Job, p: &Palette) -> impl IntoElement {
         let progress = (job.stage as f32 + 0.5) / STAGES.len() as f32;
         let secs = job.started.elapsed().as_secs();
-        let steps = STAGES.iter().enumerate().map(|(i, label)| step_row(i, job.stage, label, p));
+        let steps = STAGES
+            .iter()
+            .enumerate()
+            .map(|(i, label)| step_row(i, job.stage, label, p));
         div()
             .flex()
             .flex_col()
@@ -644,15 +774,20 @@ impl AppView {
                                     .child(Spinner::new().small().color(p.muted))
                                     .child(format!("Step {} of {}", job.stage + 1, STAGES.len())),
                             )
-                            .child(div().text_color(p.faint).child(format!("{}:{:02}", secs / 60, secs % 60))),
+                            .child(div().text_color(p.faint).child(format!(
+                                "{}:{:02}",
+                                secs / 60,
+                                secs % 60
+                            ))),
                     )
                     .child(
-                        div()
-                            .h(px(3.))
-                            .w_full()
-                            .rounded_full()
-                            .bg(p.hover)
-                            .child(div().h_full().rounded_full().bg(p.accent).w(relative(progress))),
+                        div().h(px(3.)).w_full().rounded_full().bg(p.hover).child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .bg(p.accent)
+                                .w(relative(progress)),
+                        ),
                     )
                     .child(div().flex().flex_col().children(steps)),
             )
@@ -664,7 +799,13 @@ impl AppView {
             )
     }
 
-    fn song_page(&self, dir: &Path, a: &Analysis, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+    fn song_page(
+        &self,
+        dir: &Path,
+        a: &Analysis,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let bars = a.bars();
         let (common, once): (Vec<_>, Vec<_>) = a.vocab.iter().partition(|c| c.count > 1);
         let dot = || div().text_color(p.faint).child("·");
@@ -691,7 +832,13 @@ impl AppView {
                     .flex_col()
                     .gap_1()
                     .min_w_0()
-                    .child(div().text_size(px(26.)).font_semibold().text_color(p.ink).child(a.meta.title.clone()))
+                    .child(
+                        div()
+                            .text_size(px(26.))
+                            .font_semibold()
+                            .text_color(p.ink)
+                            .child(a.meta.title.clone()),
+                    )
                     .child(meta),
             )
             .child(
@@ -700,13 +847,20 @@ impl AppView {
                     .flex_none()
                     .gap_2()
                     .pt_1()
-                    .child(Button::new("export").outline().label("Export PDF").on_click({
-                        let (dir, title) = (dir.to_path_buf(), a.meta.title.clone());
-                        cx.listener(move |this, _, _, cx| this.export(&dir, &title, cx))
-                    }))
+                    .child(
+                        Button::new("export")
+                            .outline()
+                            .label("Export PDF")
+                            .on_click({
+                                let (dir, title) = (dir.to_path_buf(), a.meta.title.clone());
+                                cx.listener(move |this, _, _, cx| this.export(&dir, &title, cx))
+                            }),
+                    )
                     .child(Button::new("view").primary().label("View sheet").on_click({
                         let dir = dir.to_path_buf();
-                        cx.listener(move |this, _, window, cx| this.go(Page::Sheet(dir.clone()), window, cx))
+                        cx.listener(move |this, _, window, cx| {
+                            this.go(Page::Sheet(dir.clone()), window, cx)
+                        })
                     })),
             );
 
@@ -723,13 +877,35 @@ impl AppView {
                         .flex()
                         .items_baseline()
                         .gap_1p5()
-                        .child(div().text_base().font_semibold().text_color(p.ink).child(c.chord.clone()))
-                        .child(div().text_xs().text_color(p.faint).child(format!("×{}", c.count))),
+                        .child(
+                            div()
+                                .text_base()
+                                .font_semibold()
+                                .text_color(p.ink)
+                                .child(c.chord.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(p.faint)
+                                .child(format!("×{}", c.count)),
+                        ),
                 )
                 .child(chord_diagram(&c.shape, p))
-                .child(div().text_xs().font_family("monospace").text_color(p.muted).child(fingering(&c.shape)))
+                .child(
+                    div()
+                        .text_xs()
+                        .font_family("monospace")
+                        .text_color(p.muted)
+                        .child(fingering(&c.shape)),
+                )
         };
-        let chords = div().flex().flex_wrap().gap_x_4().gap_y_6().children(common.iter().map(|c| chord(c)));
+        let chords = div()
+            .flex()
+            .flex_wrap()
+            .gap_x_4()
+            .gap_y_6()
+            .children(common.iter().map(|c| chord(c)));
         let heard_once = (!once.is_empty()).then(|| {
             div()
                 .flex()
@@ -744,81 +920,123 @@ impl AppView {
                         .flex()
                         .items_baseline()
                         .gap_2()
-                        .child(div().font_medium().text_color(p.muted).child(c.chord.clone()))
-                        .child(div().text_xs().font_family("monospace").text_color(p.faint).child(fingering(&c.shape)))
+                        .child(
+                            div()
+                                .font_medium()
+                                .text_color(p.muted)
+                                .child(c.chord.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_family("monospace")
+                                .text_color(p.faint)
+                                .child(fingering(&c.shape)),
+                        )
                 }))
         });
 
         // right hand
-        let pattern = a.pattern.as_ref().map(|pat| {
-            let beats = pat.treble.len() / 4;
-            let row = |hits: &[bool], color: Hsla| {
-                div().flex().flex_1().gap_3().children((0..beats).map(|b| {
-                    div().flex().flex_1().gap_1().children((0..4).map(|k| {
-                        div().flex_1().h(px(16.)).rounded(px(3.)).bg(if hits[b * 4 + k] { color } else { p.hover })
+        let pattern =
+            a.pattern.as_ref().map(|pat| {
+                let beats = pat.treble.len() / 4;
+                let row = |hits: &[bool], color: Hsla| {
+                    div().flex().flex_1().gap_3().children((0..beats).map(|b| {
+                        div().flex().flex_1().gap_1().children((0..4).map(|k| {
+                            div()
+                                .flex_1()
+                                .h(px(16.))
+                                .rounded(px(3.))
+                                .bg(if hits[b * 4 + k] { color } else { p.hover })
+                        }))
                     }))
-                }))
-            };
-            let label = |t: &'static str| div().w(px(64.)).flex_none().text_xs().text_color(p.muted).child(t);
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div().flex().child(label("")).child(
+                };
+                let label = |t: &'static str| {
+                    div()
+                        .w(px(64.))
+                        .flex_none()
+                        .text_xs()
+                        .text_color(p.muted)
+                        .child(t)
+                };
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(div().flex().child(label("")).child(
+                        div().flex().flex_1().gap_3().children((0..beats).map(|b| {
+                            div()
+                                .flex_1()
+                                .text_xs()
+                                .text_color(p.faint)
+                                .child(format!("{}", b + 1))
+                        })),
+                    ))
+                    .child(
                         div()
                             .flex()
-                            .flex_1()
-                            .gap_3()
-                            .children((0..beats).map(|b| div().flex_1().text_xs().text_color(p.faint).child(format!("{}", b + 1)))),
-                    ),
-                )
-                .child(div().flex().items_center().child(label("Fingers")).child(row(&pat.treble, p.ink)))
-                .child(div().flex().items_center().child(label("Thumb")).child(row(&pat.bass, p.faint)))
-        });
+                            .items_center()
+                            .child(label("Fingers"))
+                            .child(row(&pat.treble, p.ink)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .child(label("Thumb"))
+                            .child(row(&pat.bass, p.faint)),
+                    )
+            });
 
         // progression
         let barline = p.ink.opacity(0.35);
-        let chart = div().flex().flex_col().border_t_1().border_color(p.border).children(
-            bars.chunks(BARS_PER_LINE).enumerate().map(|(line, row)| {
+        let chart = div()
+            .flex()
+            .flex_col()
+            .border_t_1()
+            .border_color(p.border)
+            .children(bars.chunks(BARS_PER_LINE).enumerate().map(|(line, row)| {
                 let last_line = (line + 1) * BARS_PER_LINE >= bars.len();
-                div().flex().border_b_1().border_color(p.border).children(row.iter().enumerate().map(|(i, bar)| {
-                    let end = last_line && i + 1 == row.len();
-                    div()
-                        .relative()
-                        .flex()
-                        .flex_1()
-                        .max_w(relative(1.0 / BARS_PER_LINE as f32))
-                        .h(px(52.))
-                        .items_end()
-                        .pb_2()
-                        .pl_3()
-                        .border_l_1()
-                        .border_color(barline)
-                        .when(end, |d| d.border_r_2())
-                        .child(
-                            div()
-                                .absolute()
-                                .top(px(4.))
-                                .left(px(6.))
-                                .text_size(px(10.))
-                                .text_color(p.faint)
-                                .child(format!("{}", bar.number)),
-                        )
-                        .child(if bar.chords.is_empty() {
-                            div().text_base().text_color(p.faint).child("%")
-                        } else {
-                            div().flex().gap_4().children(bar.chords.iter().map(|(_, name, unsure)| {
+                div().flex().border_b_1().border_color(p.border).children(
+                    row.iter().enumerate().map(|(i, bar)| {
+                        let end = last_line && i + 1 == row.len();
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_1()
+                            .max_w(relative(1.0 / BARS_PER_LINE as f32))
+                            .h(px(52.))
+                            .items_end()
+                            .pb_2()
+                            .pl_3()
+                            .border_l_1()
+                            .border_color(barline)
+                            .when(end, |d| d.border_r_2())
+                            .child(
                                 div()
-                                    .text_base()
-                                    .font_semibold()
-                                    .text_color(if *unsure { p.faint } else { p.ink })
-                                    .child(name.clone())
-                            }))
-                        })
-                }))
-            }),
-        );
+                                    .absolute()
+                                    .top(px(4.))
+                                    .left(px(6.))
+                                    .text_size(px(10.))
+                                    .text_color(p.faint)
+                                    .child(format!("{}", bar.number)),
+                            )
+                            .child(if bar.chords.is_empty() {
+                                div().text_base().text_color(p.faint).child("%")
+                            } else {
+                                div().flex().gap_4().children(bar.chords.iter().map(
+                                    |(_, name, unsure)| {
+                                        div()
+                                            .text_base()
+                                            .font_semibold()
+                                            .text_color(if *unsure { p.faint } else { p.ink })
+                                            .child(name.clone())
+                                    },
+                                ))
+                            })
+                    }),
+                )
+            }));
 
         div()
             .flex()
@@ -826,16 +1044,32 @@ impl AppView {
             .child(header)
             .child(div().h(px(1.)).bg(p.border).mt_6().mb_8())
             .child(label("Chords", Some("Low E string on the left"), p))
-            .child(div().flex().flex_col().gap_6().mt_4().child(chords).children(heard_once))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_6()
+                    .mt_4()
+                    .child(chords)
+                    .children(heard_once),
+            )
             .children(pattern.map(|pat| {
                 div()
                     .flex()
                     .flex_col()
                     .mt_10()
-                    .child(label("Right hand", Some("The most common bar, in sixteenths"), p))
+                    .child(label(
+                        "Right hand",
+                        Some("The most common bar, in sixteenths"),
+                        p,
+                    ))
                     .child(div().mt_4().child(pat))
             }))
-            .child(div().mt_10().child(label("Progression", Some("% repeats the previous bar"), p)))
+            .child(
+                div()
+                    .mt_10()
+                    .child(label("Progression", Some("% repeats the previous bar"), p)),
+            )
             .child(div().mt_3().child(chart))
             .into_any_element()
     }
@@ -882,13 +1116,23 @@ impl AppView {
                     .border_color(p.border)
                     .cursor_pointer()
                     .hover(move |d| d.bg(hover))
-                    .child(div().flex_1().min_w_0().truncate().font_medium().text_color(p.ink).child(s.title.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_medium()
+                            .text_color(p.ink)
+                            .child(s.title.clone()),
+                    )
                     .child(cell(120.).child(s.key.clone()))
                     .child(cell(80.).child(format!("{:.0} BPM", s.bpm)))
                     .child(cell(60.).child(format!("{}/4", s.meter)))
                     .child(cell(60.).child(format!("{}", s.bars)))
                     .child(cell(100.).text_right().child(library::ago(s.added)))
-                    .on_click(cx.listener(move |this, _, window, cx| this.go(Page::Song(dir.clone()), window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.go(Page::Song(dir.clone()), window, cx)
+                    }))
             })
             .collect();
         let body = if count == 0 {
@@ -904,7 +1148,9 @@ impl AppView {
                     Button::new("lib-new")
                         .primary()
                         .label("New transcription")
-                        .on_click(cx.listener(|this, _, window, cx| this.go(Page::New, window, cx))),
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.go(Page::New, window, cx)),
+                        ),
                 )
         } else {
             div().flex().flex_col().child(head).children(rows)
@@ -936,61 +1182,75 @@ impl AppView {
     }
 
     fn browser_choice(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let options: [(&'static str, Option<&'static str>); 5] =
-            [("Off", None), ("Safari", Some("safari")), ("Chrome", Some("chrome")), ("Brave", Some("brave")), ("Firefox", Some("firefox"))];
+        let options: [(&'static str, Option<&'static str>); 5] = [
+            ("Off", None),
+            ("Safari", Some("safari")),
+            ("Chrome", Some("chrome")),
+            ("Brave", Some("brave")),
+            ("Firefox", Some("firefox")),
+        ];
         let current = self.settings.browser.clone();
-        div().flex().gap_0p5().p_0p5().rounded(px(7.)).bg(p.sunken).children(options.into_iter().map(|(label, value)| {
-            let on = current.as_deref() == value;
-            let ink = p.ink;
-            div()
-                .id(label)
-                .flex()
-                .items_center()
-                .h(px(26.))
-                .px_2p5()
-                .rounded(px(5.))
-                .text_sm()
-                .cursor_pointer()
-                .map(|d| {
-                    if on {
-                        d.bg(p.chip).text_color(p.ink).font_medium().shadow_xs()
-                    } else {
-                        d.text_color(p.muted).hover(move |d| d.text_color(ink))
-                    }
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.settings.browser = value.map(str::to_string);
-                    this.settings.save();
-                    cx.notify();
-                }))
-        }))
+        div()
+            .flex()
+            .gap_0p5()
+            .p_0p5()
+            .rounded(px(7.))
+            .bg(p.sunken)
+            .children(options.into_iter().map(|(label, value)| {
+                let on = current.as_deref() == value;
+                let ink = p.ink;
+                div()
+                    .id(label)
+                    .flex()
+                    .items_center()
+                    .h(px(26.))
+                    .px_2p5()
+                    .rounded(px(5.))
+                    .text_sm()
+                    .cursor_pointer()
+                    .map(|d| {
+                        if on {
+                            d.bg(p.chip).text_color(p.ink).font_medium().shadow_xs()
+                        } else {
+                            d.text_color(p.muted).hover(move |d| d.text_color(ink))
+                        }
+                    })
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings.browser = value.map(str::to_string);
+                        this.settings.save();
+                        cx.notify();
+                    }))
+            }))
     }
 
     fn settings_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let current = self.settings.appearance;
-        let choice = |id: &'static str, label: &'static str, value: Appearance, cx: &mut Context<Self>| {
-            let on = current == value;
-            let ink = p.ink;
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .h(px(26.))
-                .px_3()
-                .rounded(px(5.))
-                .text_sm()
-                .cursor_pointer()
-                .map(|d| {
-                    if on {
-                        d.bg(p.chip).text_color(p.ink).font_medium().shadow_xs()
-                    } else {
-                        d.text_color(p.muted).hover(move |d| d.text_color(ink))
-                    }
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| this.set_appearance(value, window, cx)))
-        };
+        let choice =
+            |id: &'static str, label: &'static str, value: Appearance, cx: &mut Context<Self>| {
+                let on = current == value;
+                let ink = p.ink;
+                div()
+                    .id(id)
+                    .flex()
+                    .items_center()
+                    .h(px(26.))
+                    .px_3()
+                    .rounded(px(5.))
+                    .text_sm()
+                    .cursor_pointer()
+                    .map(|d| {
+                        if on {
+                            d.bg(p.chip).text_color(p.ink).font_medium().shadow_xs()
+                        } else {
+                            d.text_color(p.muted).hover(move |d| d.text_color(ink))
+                        }
+                    })
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.set_appearance(value, window, cx)
+                    }))
+            };
         let segmented = div()
             .flex()
             .gap_0p5()
@@ -1091,20 +1351,36 @@ pub fn logo(p: &Palette, size: f32) -> impl IntoElement {
         .size(px(size))
         .rounded(px(size * 0.28))
         .bg(p.accent)
-        .child(Icon::new(IconName::AudioLines).size(px(size * 0.66)).text_color(p.on_accent))
+        .child(
+            Icon::new(IconName::AudioLines)
+                .size(px(size * 0.66))
+                .text_color(p.on_accent),
+        )
 }
 
 fn step_row(i: usize, current: usize, label: &'static str, p: &Palette) -> impl IntoElement {
     let (done, now) = (i < current, i == current);
-    let mark = div().flex().flex_none().items_center().justify_center().size(px(16.)).map(|d| {
-        if done {
-            d.child(Icon::new(IconName::Check).size(px(14.)).text_color(p.muted))
-        } else if now {
-            d.child(div().size(px(7.)).rounded_full().bg(p.accent))
-        } else {
-            d.child(div().size(px(7.)).rounded_full().border_1().border_color(p.faint))
-        }
-    });
+    let mark = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(16.))
+        .map(|d| {
+            if done {
+                d.child(Icon::new(IconName::Check).size(px(14.)).text_color(p.muted))
+            } else if now {
+                d.child(div().size(px(7.)).rounded_full().bg(p.accent))
+            } else {
+                d.child(
+                    div()
+                        .size(px(7.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(p.faint),
+                )
+            }
+        });
     div()
         .flex()
         .items_center()
@@ -1135,8 +1411,20 @@ fn error_box(title: &'static str, message: &str, p: &Palette) -> impl IntoElemen
         .rounded(px(8.))
         .border_1()
         .border_color(p.danger.opacity(0.35))
-        .child(div().text_sm().font_medium().text_color(p.danger).child(title))
-        .child(div().font_family("monospace").text_xs().text_color(p.muted).child(message.to_string()))
+        .child(
+            div()
+                .text_sm()
+                .font_medium()
+                .text_color(p.danger)
+                .child(title),
+        )
+        .child(
+            div()
+                .font_family("monospace")
+                .text_xs()
+                .text_color(p.muted)
+                .child(message.to_string()),
+        )
 }
 
 fn nav_row(id: impl Into<ElementId>, p: &Palette, on: bool) -> Stateful<Div> {
@@ -1166,7 +1454,13 @@ fn page_header(title: &str, subtitle: Option<&str>, p: &Palette) -> impl IntoEle
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().text_size(px(26.)).font_semibold().text_color(p.ink).child(title.to_string()))
+        .child(
+            div()
+                .text_size(px(26.))
+                .font_semibold()
+                .text_color(p.ink)
+                .child(title.to_string()),
+        )
         .children(subtitle.map(|s| div().text_color(p.muted).child(s.to_string())))
 }
 
@@ -1175,7 +1469,13 @@ fn label(title: &'static str, hint: Option<&'static str>, p: &Palette) -> impl I
         .flex()
         .items_baseline()
         .gap_2()
-        .child(div().text_sm().font_semibold().text_color(p.ink).child(title))
+        .child(
+            div()
+                .text_sm()
+                .font_semibold()
+                .text_color(p.ink)
+                .child(title),
+        )
         .children(hint.map(|h| div().text_xs().text_color(p.faint).child(h)))
 }
 
@@ -1184,7 +1484,13 @@ fn group(title: &'static str, rows: Vec<AnyElement>, p: &Palette) -> impl IntoEl
         .flex()
         .flex_col()
         .gap_2()
-        .child(div().text_sm().font_semibold().text_color(p.ink).child(title))
+        .child(
+            div()
+                .text_sm()
+                .font_semibold()
+                .text_color(p.ink)
+                .child(title),
+        )
         .child(
             div()
                 .flex()
@@ -1193,15 +1499,20 @@ fn group(title: &'static str, rows: Vec<AnyElement>, p: &Palette) -> impl IntoEl
                 .border_1()
                 .border_color(p.border)
                 .bg(p.surface)
-                .children(
-                    rows.into_iter()
-                        .enumerate()
-                        .map(|(i, row)| div().when(i > 0, |d| d.border_t_1().border_color(p.border)).child(row)),
-                ),
+                .children(rows.into_iter().enumerate().map(|(i, row)| {
+                    div()
+                        .when(i > 0, |d| d.border_t_1().border_color(p.border))
+                        .child(row)
+                })),
         )
 }
 
-fn setting_row(title: &str, description: &str, control: impl IntoElement, p: &Palette) -> impl IntoElement {
+fn setting_row(
+    title: &str,
+    description: &str,
+    control: impl IntoElement,
+    p: &Palette,
+) -> impl IntoElement {
     div()
         .flex()
         .items_center()
@@ -1215,8 +1526,19 @@ fn setting_row(title: &str, description: &str, control: impl IntoElement, p: &Pa
                 .flex_col()
                 .gap_0p5()
                 .min_w_0()
-                .child(div().text_sm().font_medium().text_color(p.ink).child(title.to_string()))
-                .child(div().text_xs().text_color(p.muted).child(description.to_string())),
+                .child(
+                    div()
+                        .text_sm()
+                        .font_medium()
+                        .text_color(p.ink)
+                        .child(title.to_string()),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(p.muted)
+                        .child(description.to_string()),
+                ),
         )
         .child(div().flex_none().child(control))
 }
@@ -1226,7 +1548,16 @@ fn scroll_page(id: &'static str, content: AnyElement) -> AnyElement {
         .id(id)
         .size_full()
         .overflow_y_scroll()
-        .child(div().w_full().max_w(px(900.)).mx_auto().px_10().pt_8().pb_16().child(content))
+        .child(
+            div()
+                .w_full()
+                .max_w(px(900.))
+                .mx_auto()
+                .px_10()
+                .pt_8()
+                .pb_16()
+                .child(content),
+        )
         .into_any_element()
 }
 
@@ -1244,7 +1575,10 @@ impl Render for AppView {
                 }
                 _ => div().into_any_element(),
             },
-            Page::Sheet(_) => self.viewer.clone().map_or_else(|| div().into_any_element(), |v| v.into_any_element()),
+            Page::Sheet(_) => self
+                .viewer
+                .clone()
+                .map_or_else(|| div().into_any_element(), |v| v.into_any_element()),
         };
         div()
             .size_full()
@@ -1319,7 +1653,10 @@ impl Site {
             Site::YouTube => "icons/youtube.svg",
             Site::Instagram => "icons/instagram.svg",
         };
-        Icon::empty().path(path).size(px(14.)).text_color(self.color())
+        Icon::empty()
+            .path(path)
+            .size(px(14.))
+            .text_color(self.color())
     }
 }
 
@@ -1333,7 +1670,17 @@ fn site_chip(site: Site, on: bool, p: &Palette) -> impl IntoElement {
         .rounded_full()
         .border_1()
         .text_xs()
-        .map(|d| if on { d.border_color(p.accent).text_color(p.ink) } else { d.border_color(p.border).text_color(p.muted) })
-        .child(if on { site.icon(p) } else { site.icon(p).text_color(p.muted) })
+        .map(|d| {
+            if on {
+                d.border_color(p.accent).text_color(p.ink)
+            } else {
+                d.border_color(p.border).text_color(p.muted)
+            }
+        })
+        .child(if on {
+            site.icon(p)
+        } else {
+            site.icon(p).text_color(p.muted)
+        })
         .child(site.name())
 }

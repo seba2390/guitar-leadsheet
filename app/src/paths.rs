@@ -7,7 +7,9 @@ fn home() -> PathBuf {
 }
 
 fn env_dir(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
 }
 
 /// Settings: `~/Library/Application Support/Leadsheet`, `%APPDATA%\Leadsheet`
@@ -18,7 +20,9 @@ pub fn config_dir() -> PathBuf {
     } else if cfg!(windows) {
         env_dir("APPDATA").unwrap_or_else(home).join("Leadsheet")
     } else {
-        env_dir("XDG_CONFIG_HOME").unwrap_or_else(|| home().join(".config")).join("leadsheet")
+        env_dir("XDG_CONFIG_HOME")
+            .unwrap_or_else(|| home().join(".config"))
+            .join("leadsheet")
     }
 }
 
@@ -28,9 +32,13 @@ pub fn data_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         config_dir()
     } else if cfg!(windows) {
-        env_dir("LOCALAPPDATA").unwrap_or_else(home).join("Leadsheet")
+        env_dir("LOCALAPPDATA")
+            .unwrap_or_else(home)
+            .join("Leadsheet")
     } else {
-        env_dir("XDG_DATA_HOME").unwrap_or_else(|| home().join(".local/share")).join("leadsheet")
+        env_dir("XDG_DATA_HOME")
+            .unwrap_or_else(|| home().join(".local/share"))
+            .join("leadsheet")
     }
 }
 

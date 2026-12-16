@@ -70,11 +70,15 @@ impl Analysis {
         let end_beat = (last.bar - 1) * bpb + (last.beat_in_bar - 1) + last.beats;
         let last_bar = (end_beat - 1).div_euclid(bpb) + 1;
         let mut bars: Vec<Bar> = (first.bar..=last_bar.max(first.bar))
-            .map(|number| Bar { number, chords: Vec::new() })
+            .map(|number| Bar {
+                number,
+                chords: Vec::new(),
+            })
             .collect();
         for s in &self.segments {
             if let Some(bar) = bars.get_mut((s.bar - first.bar) as usize) {
-                bar.chords.push((s.beat_in_bar, s.chord.clone(), s.uncertain));
+                bar.chords
+                    .push((s.beat_in_bar, s.chord.clone(), s.uncertain));
             }
         }
         bars

@@ -26,7 +26,10 @@ pub fn chord_diagram(shape: &Shape, p: &Palette) -> impl IntoElement {
     let base = base_fret(shape);
     let grid_w = STRING_GAP * 5.0;
     let grid_h = FRET_GAP * FRETS as f32;
-    let mut d = div().relative().w(px(LEFT + grid_w + LEFT)).h(px(TOP + grid_h + 4.0));
+    let mut d = div()
+        .relative()
+        .w(px(LEFT + grid_w + LEFT))
+        .h(px(TOP + grid_h + 4.0));
 
     for s in 0..6 {
         d = d.child(

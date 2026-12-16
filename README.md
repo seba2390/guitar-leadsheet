@@ -18,11 +18,37 @@
 
 Leadsheet finds the key, tempo, chords with voicings and the strumming pattern, and engraves them into a PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
 
-## Install (macOS)
+## Install
 
-```bash
-brew install --cask seba2390/tap/leadsheet
-```
+- **macOS:**
+
+  ```bash
+  brew install --cask seba2390/tap/leadsheet
+  ```
+
+- **Linux (x86_64 and ARM64):** paste the command for your system into a terminal. It picks the
+  right download for your processor.
+  - Debian, Ubuntu 24.04 or newer:
+
+    ```bash
+    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.0/leadsheet_0.1.0-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.0-1_$(dpkg --print-architecture).deb
+    ```
+
+  - Fedora and other RPM-based systems:
+
+    ```bash
+    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.0/leadsheet-0.1.0-1.$(uname -m).rpm
+    ```
+
+  - Any other distribution (installs for your user only, no root, and adds "Leadsheet" to your
+    app launcher; you need Python 3.10–3.12 with venv and headers, ffmpeg, LilyPond 2.24+, git
+    and a C compiler):
+
+    ```bash
+    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.0/leadsheet-v0.1.0-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.0-linux-$(uname -m)/install.sh
+    ```
+
+  Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).
 
 On first launch Leadsheet downloads its models once (about 2 GB).
 
