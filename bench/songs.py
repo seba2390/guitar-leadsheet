@@ -20,6 +20,8 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parent / "data" / "songs"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124 Safari/537.36")
@@ -304,6 +306,14 @@ def score_song(truth, res):
                 out.add((a, b))
         return out
 
+    # a recording pitched away from the sheet (tuned down, a live version in
+    # another key): the transposition that fits best, to tell that apart from
+    # wrong chords
+    shift_cov = []
+    for t in range(12):
+        shifted = [((r + t) % 12, f) for r, f in est_mm]
+        shift_cov.append(vocab_f1(ug_mm, shifted, est_w)[1])
+    best_t = int(np.argmax(shift_cov))
     f_mm, cov_mm = vocab_f1(ug_mm, est_mm, est_w)
     f_7, cov_7 = vocab_f1(ug_7, est_7, est_w)
     tr_ref, tr_est = transitions(ug_mm), transitions(est_mm)
@@ -312,7 +322,9 @@ def score_song(truth, res):
     tr_r = tp / len(tr_ref) if tr_ref else 0
     sc = {"vocab_majmin_f1": f_mm, "time_on_sheet_chords": cov_mm, "vocab_sevenths_f1": f_7,
           "time_on_sheet_chords_7": cov_7,
-          "transition_f1": 2 * tr_p * tr_r / (tr_p + tr_r) if tr_p + tr_r else 0.0}
+          "transition_f1": 2 * tr_p * tr_r / (tr_p + tr_r) if tr_p + tr_r else 0.0,
+          "time_on_sheet_chords_any_key": shift_cov[best_t],
+          "pitched_away": float(best_t != 0 and shift_cov[best_t] > shift_cov[0] + 0.3)}
     # key: the sheet's tonality (sounding), compared on tonic + major/minor
     ton = truth.get("tonality") or ""
     p = parse_chord(ton) if ton else None

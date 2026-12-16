@@ -20,3 +20,4 @@ bench/runs/
 bench/results/tmp-*
 bench/results/tune-*
 bench/results/tempo_lab.json
+bench/results/key_lab.pkl
