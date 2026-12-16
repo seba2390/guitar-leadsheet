@@ -1,0 +1,15 @@
+{
+ "params": {
+  "change_down": 0.6,
+  "change_mid": 2.4,
+  "change_off": 2.2,
+  "w_crf": 0.9,
+  "w_notes": 1.4,
+  "w_chroma": 0.4,
+  "w_bass": 0.9,
+  "outside": 0.8,
+  "missing": 0.55,
+  "w_prior": 1.5
+ },
+ "objective": 3.3827081051916177
+}

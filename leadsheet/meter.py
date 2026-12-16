@@ -60,13 +60,19 @@ def track(act, options=None):
     first = int(np.argmax(pos == 1)) if (pos == 1).any() else 0
     sub = subdivision(act, beats)
     label, unit, bpm = f"{bpb}/4", 4, 60.0 / ibi
-    compound = choice in ("6/8", "9/8", "12/8") or (choice == "auto" and sub["triplet"] > 0.62)
+    # Compound (6/8, 12/8) when beats split in three evenly. Swing also puts
+    # weight on the last third but little on the middle one: that stays 4/4.
+    compound = choice in ("6/8", "9/8", "12/8") or (
+        choice in ("auto", "auto+odd") and sub["triplet"] > 0.62 and sub["even"] > 0.6)
+    feel = "straight"
     if compound:
-        label, unit = f"{bpb * 3}/8", 8
+        label, unit, feel = f"{bpb * 3}/8", 8, "compound"
+    elif sub["triplet"] > 0.6:
+        feel = "swing"
     return {"beats": beats.tolist(), "beat_pos": pos.tolist(), "beats_per_bar": bpb,
             "first_downbeat": first, "downbeat_strength": strength.tolist(),
             "bpm": round(bpm, 1), "meter": label, "beat_unit": unit,
-            "swing": sub["swing"], "triplet": sub["triplet"]}
+            "swing": sub["swing"], "triplet": sub["triplet"], "feel": feel}
 
 
 def subdivision(act, beats):
@@ -74,7 +80,7 @@ def subdivision(act, beats):
     beat (triplets) against 1/2 (duplets), from the beat activation itself."""
     a = act[:, 0] + act[:, 1]
     if len(beats) < 4:
-        return {"triplet": 0.0, "swing": 0.0}
+        return {"triplet": 0.0, "swing": 0.0, "even": 0.0}
     grid = np.linspace(0, 1, 13)[:-1]
     prof = np.zeros(12)
     for b0, b1 in zip(beats[:-1], beats[1:]):
@@ -84,4 +90,5 @@ def subdivision(act, beats):
     trip = prof[4] + prof[8]
     dup = prof[6] * 2
     swing = float(prof[8] / (prof[6] + prof[8] + 1e-6))
-    return {"triplet": float(trip / (trip + dup + 1e-6)), "swing": swing}
+    return {"triplet": float(trip / (trip + dup + 1e-6)), "swing": swing,
+            "even": float(prof[4] / (prof[8] + 1e-6))}

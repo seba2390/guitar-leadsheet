@@ -165,7 +165,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     first_seg_beat = segs[0]["b0"] if segs else 0
     meta = {"title": title, "key": f"{tonal['tonic_name']} {tonal['mode']}", "tonality": tonal,
             "bpm": rh["bpm"], "beats_per_bar": bpb, "meter": rh["meter"],
-            "beat_unit": rh["beat_unit"], "swing": rh.get("swing"),
+            "beat_unit": rh["beat_unit"], "swing": rh.get("swing"), "feel": rh.get("feel", "straight"),
             "pickup_beats": (first_down - first_seg_beat) % bpb,
             "downbeat_shift_beats": (phase - rh["first_downbeat"]) % bpb,
             "duration": duration, "engine": "v2", "options": options, "timings": timings}

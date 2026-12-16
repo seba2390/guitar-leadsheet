@@ -64,6 +64,9 @@ def main():
     miss = float(opts.get("miss", 0.9))
     smooth = opts.get("smooth", "1") == "1"
     split = opts.get("split", "dev")
+    for k in shapes.ERGO:  # prior weights, before the tables are built
+        if k in opts:
+            shapes.ERGO[k] = float(opts[k])
     global MIXW
     MIXW = opts.get("mixw", 0.7)
     tot = {"pitchset": 0, "pcset": 0, "shape_exact": 0, "string_acc": 0, "pitch_jaccard": 0, "n": 0}

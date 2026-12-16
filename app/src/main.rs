@@ -6,6 +6,7 @@
 // A GUI app: no console window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod components;
 mod diagram;
 mod library;
 mod menu;

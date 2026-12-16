@@ -283,7 +283,7 @@ def lily_source(res, with_tab=False) -> str:
 
     info = (
         f"\\line {{ \\sans \\fontsize #-0.5 {{ \\with-color {GREY} \"Key\" \"{meta['key']}\" "
-        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{time_sig}\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
+        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{time_sig}{' swing' if meta.get('feel') == 'swing' else ''}\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
         f"\\concat {{ \\fontsize #-2 \\raise #0.6 \\note-by-number #2 #{1 if beat_dur == '4.' else 0} #UP \" = {bpm}\" }} }} }}"
     )
     return f"""\\version "2.24.0"
@@ -351,6 +351,15 @@ def render_pdf(ly_text: str, out_dir: Path, stem: str = "leadsheet") -> Path:
     return out_dir / f"{stem}.pdf"
 
 
+def tablature(res, bars_per_line=4):
+    """Every note as plain-text tab, high E on top: one column per 16th (per 8th in
+    compound meters)."""
+    meta = res["meta"]
+    subdiv = 3 if meta.get("beat_unit") == 8 else 4
+    return tabrender.ascii_tab(res.get("tab", []), res["beats"], res["beat_pos"], meta["beats_per_bar"],
+                               bars_per_line=bars_per_line, subdiv=subdiv)
+
+
 def markdown_summary(res) -> str:
     from . import tabrender
     meta, segments, vocab, pattern = res["meta"], res["segments"], res["vocab"], res["pattern"]
@@ -359,7 +368,7 @@ def markdown_summary(res) -> str:
     lines = [f"# {meta['title']}", "",
              f"- **Key:** {meta['key']}",
              f"- **Tempo:** {meta['bpm']} BPM ({unit})",
-             f"- **Meter:** {time_sig}",
+             f"- **Meter:** {time_sig}" + (" (swing)" if meta.get("feel") == "swing" else ""),
              f"- **Chord changes:** {len(segments)}", "",
              "## Chords used", "", "| Chord | Shape (low E → high E) | Times played |", "|---|---|---|"]
     for c in vocab:
@@ -374,7 +383,8 @@ def markdown_summary(res) -> str:
     for s in segments:
         name = s["chord"] + (" (?)" if s.get("uncertain") else "")
         lines.append(f"| {s['bar']} | {s.get('beat_in_bar', 1)} | {s['start']:.1f}s | {name} | `{tab_text(s['shape'])}` |")
-    tab = tabrender.ascii_tab(res.get("tab", []), res["beats"], res["beat_pos"], meta["beats_per_bar"])
+    tab = tablature(res)
     if tab:
-        lines += ["", "## Tablature", "", "One column per 16th note; high E on top.", "", "```", tab, "```"]
+        unit = "eighth" if meta.get("beat_unit") == 8 else "16th"
+        lines += ["", "## Tablature", "", f"One column per {unit} note; high E on top.", "", "```", tab, "```"]
     return "\n".join(lines) + "\n"

@@ -230,6 +230,13 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
             .arg(code.join("requirements-madmom.txt")),
         tx,
     )?;
+    // The default separation model, into the app's own models folder.
+    stream(
+        Command::new(&py)
+            .args(["-c", &fetch_model_code("htdemucs")])
+            .env("TORCH_HOME", crate::components::torch_home()),
+        tx,
+    )?;
     step(3);
     stream(
         Command::new(&py)
@@ -242,6 +249,42 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
     )?;
     std::fs::write(engine.join(READY), env!("CARGO_PKG_VERSION"))?;
     Ok(())
+}
+
+fn fetch_model_code(id: &str) -> String {
+    format!("from demucs.pretrained import get_model; get_model('{id}'); print('Successfully downloaded {id}')")
+}
+
+/// Removes the installed engine (not the models or the library).
+pub fn remove_engine() -> std::io::Result<()> {
+    let dir = engine_dir();
+    if dir.exists() {
+        std::fs::remove_dir_all(dir)?;
+    }
+    Ok(())
+}
+
+/// Where the installed engine lives.
+pub fn engine_path() -> PathBuf {
+    engine_dir()
+}
+
+/// Downloads a separation model on a background thread; `Ok` or the error
+/// arrives on `tx`.
+pub fn download_model(id: &'static str, tx: async_channel::Sender<Result<(), String>>) {
+    std::thread::spawn(move || {
+        let result = (|| -> anyhow::Result<()> {
+            let py = python().ok_or_else(|| anyhow::anyhow!("the engine is not set up yet"))?;
+            let (dummy, _) = async_channel::unbounded();
+            stream(
+                Command::new(&py)
+                    .args(["-c", &fetch_model_code(id)])
+                    .env("TORCH_HOME", crate::components::torch_home()),
+                &dummy,
+            )
+        })();
+        let _ = tx.send_blocking(result.map_err(|e| format!("{e:#}")));
+    });
 }
 
 /// Runs `cmd`, passing on what it is doing; fails with its last lines.
@@ -332,9 +375,14 @@ impl Source {
 }
 
 /// `browser`: read its sign-in cookies, for links that need it (Instagram).
-pub fn run(source: Source, browser: Option<String>, tx: async_channel::Sender<Event>) {
+pub fn run(
+    source: Source,
+    browser: Option<String>,
+    options: crate::settings::Transcription,
+    tx: async_channel::Sender<Event>,
+) {
     std::thread::spawn(move || {
-        let result = run_blocking(&source, browser.as_deref(), &tx);
+        let result = run_blocking(&source, browser.as_deref(), &options, &tx);
         let event = match result {
             Ok(dir) => Event::Done(dir),
             Err(e) => Event::Failed(format!("{e:#}")),
@@ -346,6 +394,7 @@ pub fn run(source: Source, browser: Option<String>, tx: async_channel::Sender<Ev
 fn run_blocking(
     source: &Source,
     browser: Option<&str>,
+    options: &crate::settings::Transcription,
     tx: &async_channel::Sender<Event>,
 ) -> anyhow::Result<PathBuf> {
     let root =
@@ -372,11 +421,25 @@ fn run_blocking(
             }
         }
     }
+    let device = match options.device.as_str() {
+        "cpu" => "cpu",
+        "gpu" if cfg!(target_os = "macos") => "mps",
+        "gpu" => "cuda",
+        _ => "auto",
+    };
+    cmd.args(["--separation", &options.separation])
+        .args(["--detail", &options.detail])
+        .args(["--meter", &options.meter])
+        .args(["--device", device]);
+    if options.tab {
+        cmd.arg("--tab");
+    }
     let mut child = cmd
         .arg("--work")
         .arg(&work)
         .current_dir(&root)
         .env("PATH", child_path())
+        .env("TORCH_HOME", crate::components::torch_home())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

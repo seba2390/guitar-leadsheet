@@ -8,6 +8,9 @@ pub struct Analysis {
     pub segments: Vec<Segment>,
     pub vocab: Vec<ChordShape>,
     pub pattern: Option<Pattern>,
+    /// Plain-text tab of every note (`tab.txt` beside `analysis.json`).
+    #[serde(skip)]
+    pub tab: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -17,6 +20,38 @@ pub struct Meta {
     pub key: String,
     pub bpm: f64,
     pub beats_per_bar: u32,
+    /// The time signature, e.g. "6/8" (engine v2); older songs have none.
+    #[serde(default)]
+    pub meter: Option<String>,
+    /// 8 in compound meters, where a beat is a dotted quarter.
+    #[serde(default)]
+    pub beat_unit: Option<u32>,
+    /// "straight", "swing" or "compound".
+    #[serde(default)]
+    pub feel: Option<String>,
+}
+
+impl Meta {
+    /// "4/4", "3/4", "6/8".
+    pub fn time_signature(&self) -> String {
+        self.meter
+            .clone()
+            .unwrap_or_else(|| format!("{}/4", self.beats_per_bar))
+    }
+
+    /// "4/4 swing", "6/8".
+    pub fn meter_label(&self) -> String {
+        match self.feel.as_deref() {
+            Some("swing") => format!("{} swing", self.time_signature()),
+            _ => self.time_signature(),
+        }
+    }
+
+    /// Slots per beat in the right-hand pattern and the tab: 16ths, or 8ths in
+    /// compound meters.
+    pub fn subdivision(&self) -> usize {
+        if self.beat_unit == Some(8) { 3 } else { 4 }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -47,6 +82,13 @@ pub struct Pattern {
     pub treble: Vec<bool>,
     /// 16th-note slots of one bar: bass (thumb) hits.
     pub bass: Vec<bool>,
+    /// Slots per beat: 4 (16ths), or 3 (8ths) in compound meters.
+    #[serde(default = "four")]
+    pub subdiv: usize,
+}
+
+fn four() -> usize {
+    4
 }
 
 fn one() -> i32 {
@@ -85,6 +127,11 @@ impl Analysis {
     }
 
     pub fn load(path: &std::path::Path) -> anyhow::Result<Self> {
-        Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+        let mut analysis: Self = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+        analysis.tab = path
+            .parent()
+            .and_then(|dir| std::fs::read_to_string(dir.join("tab.txt")).ok())
+            .filter(|t| !t.trim().is_empty());
+        Ok(analysis)
     }
 }

@@ -10,7 +10,8 @@ pub struct Song {
     pub title: String,
     pub key: String,
     pub bpm: f64,
-    pub meter: u32,
+    /// "4/4", "6/8".
+    pub meter: String,
     pub bars: usize,
     pub added: SystemTime,
 }
@@ -43,7 +44,7 @@ pub fn scan(dir: &Path) -> Vec<Song> {
                 title: analysis.meta.title.clone(),
                 key: analysis.meta.key.clone(),
                 bpm: analysis.meta.bpm,
-                meter: analysis.meta.beats_per_bar,
+                meter: analysis.meta.time_signature(),
                 bars: analysis.bars().len(),
                 added,
                 dir,

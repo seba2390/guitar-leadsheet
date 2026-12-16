@@ -18,6 +18,37 @@ pub struct Settings {
     /// The browser whose sign-in links may use (Instagram), as yt-dlp names it.
     #[serde(default)]
     pub browser: Option<String>,
+    /// How new songs are transcribed.
+    #[serde(default)]
+    pub transcription: Transcription,
+}
+
+/// The engine's choices for new songs, passed to `python -m leadsheet`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Transcription {
+    /// The Demucs model that isolates the guitar, or "none".
+    pub separation: String,
+    /// Chord symbols: "triads", "sevenths" or "full".
+    pub detail: String,
+    /// "auto", "auto+odd" or a fixed meter such as "6/8".
+    pub meter: String,
+    /// Add tablature of every note to the sheet.
+    pub tab: bool,
+    /// Where Demucs runs: "auto", "cpu" or "gpu".
+    pub device: String,
+}
+
+impl Default for Transcription {
+    fn default() -> Self {
+        Self {
+            separation: "htdemucs".into(),
+            detail: "full".into(),
+            meter: "auto".into(),
+            tab: false,
+            device: "auto".into(),
+        }
+    }
 }
 
 impl Settings {

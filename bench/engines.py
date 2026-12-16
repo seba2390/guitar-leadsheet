@@ -53,7 +53,7 @@ def _song_audio(track, out, opts):
     model = opts.get("separation", "htdemucs")
     if model == "none":
         return mix, mix
-    stems = separate.separate(mix, track / "stems", model=model)
+    stems = separate.separate(mix, track / "stems", device="auto", model=model)
     return mix, stems["guitar"]
 
 

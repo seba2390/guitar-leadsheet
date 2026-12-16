@@ -27,6 +27,8 @@ use crate::pipeline::{self, Event, SETUP_STEPS, STAGES, SetupEvent, Source};
 use crate::settings::{Appearance, Settings};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 
+mod settings_page;
+
 const SIDEBAR: f32 = 232.;
 const BARS_PER_LINE: usize = 4;
 const RECENT: usize = 12;
@@ -42,6 +44,13 @@ enum Page {
     Settings,
     Song(PathBuf),
     Sheet(PathBuf),
+}
+
+/// What the Song page shows below its header.
+#[derive(Clone, Copy, PartialEq)]
+enum SongView {
+    Chords,
+    Tab,
 }
 
 struct Setup {
@@ -64,6 +73,17 @@ pub struct AppView {
     open: Option<(PathBuf, Box<Analysis>)>,
     viewer: Option<Entity<PdfViewer>>,
     settings: Settings,
+    song_view: SongView,
+    /// A separation model downloading, and when it started.
+    downloading: Option<&'static str>,
+    /// What failed last in Settings (a download, a removal).
+    settings_error: Option<String>,
+    /// The row whose Remove… was pressed: removing waits for a yes ("engine"
+    /// or a separation model's id).
+    removing: Option<&'static str>,
+    /// The engine folder's size, once measured.
+    engine_size: Option<u64>,
+    _download_task: Option<Task<()>>,
     /// The "paste a link" field.
     link: Entity<InputState>,
     engine_ready: bool,
@@ -104,6 +124,12 @@ impl AppView {
             open: None,
             viewer: None,
             settings: Settings::load(),
+            song_view: SongView::Chords,
+            downloading: None,
+            settings_error: None,
+            removing: None,
+            engine_size: None,
+            _download_task: None,
             engine_ready: pipeline::engine_ready(),
             setup: None,
             setup_error: None,
@@ -378,7 +404,12 @@ impl AppView {
         }
         let file = source.label();
         let (tx, rx) = async_channel::unbounded();
-        pipeline::run(source, self.settings.browser.clone(), tx);
+        pipeline::run(
+            source,
+            self.settings.browser.clone(),
+            self.settings.transcription.clone(),
+            tx,
+        );
         self.job = Some(Job {
             file,
             stage: 0,
@@ -818,7 +849,7 @@ impl AppView {
             .child(dot())
             .child(format!("{:.0} BPM", a.meta.bpm))
             .child(dot())
-            .child(format!("{}/4", a.meta.beats_per_bar))
+            .child(a.meta.meter_label())
             .child(dot())
             .child(format!("{} bars", bars.len()));
         let header = div()
@@ -939,15 +970,17 @@ impl AppView {
         // right hand
         let pattern =
             a.pattern.as_ref().map(|pat| {
-                let beats = pat.treble.len() / 4;
+                let sub = pat.subdiv.max(1);
+                let beats = pat.treble.len() / sub;
                 let row = |hits: &[bool], color: Hsla| {
                     div().flex().flex_1().gap_3().children((0..beats).map(|b| {
-                        div().flex().flex_1().gap_1().children((0..4).map(|k| {
+                        div().flex().flex_1().gap_1().children((0..sub).map(|k| {
+                            let hit = hits.get(b * sub + k).copied().unwrap_or(false);
                             div()
                                 .flex_1()
                                 .h(px(16.))
                                 .rounded(px(3.))
-                                .bg(if hits[b * 4 + k] { color } else { p.hover })
+                                .bg(if hit { color } else { p.hover })
                         }))
                     }))
                 };
@@ -1038,11 +1071,38 @@ impl AppView {
                 )
             }));
 
-        div()
+        let view = if a.tab.is_some() { self.song_view } else { SongView::Chords };
+        let toggle = a.tab.is_some().then(|| {
+            div().mb_8().child(self.segmented(
+                "song-view",
+                vec![("Chords and voicings", SongView::Chords), ("Tablature", SongView::Tab)],
+                &view,
+                |this, v| this.song_view = v,
+                p,
+                cx,
+            ))
+        });
+        let page = div()
             .flex()
             .flex_col()
             .child(header)
             .child(div().h(px(1.)).bg(p.border).mt_6().mb_8())
+            .children(toggle);
+        if view == SongView::Tab {
+            return page
+                .child(label(
+                    "Tablature",
+                    Some(if a.meta.subdivision() == 3 {
+                        "Every note; high E on top, one column per eighth"
+                    } else {
+                        "Every note; high E on top, one column per sixteenth"
+                    }),
+                    p,
+                ))
+                .child(tab_view(a.tab.as_deref().unwrap_or_default(), p))
+                .into_any_element();
+        }
+        page
             .child(label("Chords", Some("Low E string on the left"), p))
             .child(
                 div()
@@ -1060,7 +1120,11 @@ impl AppView {
                     .mt_10()
                     .child(label(
                         "Right hand",
-                        Some("The most common bar, in sixteenths"),
+                        Some(if a.meta.subdivision() == 3 {
+                            "The most common bar, in eighths"
+                        } else {
+                            "The most common bar, in sixteenths"
+                        }),
                         p,
                     ))
                     .child(div().mt_4().child(pat))
@@ -1127,7 +1191,7 @@ impl AppView {
                     )
                     .child(cell(120.).child(s.key.clone()))
                     .child(cell(80.).child(format!("{:.0} BPM", s.bpm)))
-                    .child(cell(60.).child(format!("{}/4", s.meter)))
+                    .child(cell(60.).child(s.meter.clone()))
                     .child(cell(60.).child(format!("{}", s.bars)))
                     .child(cell(100.).text_right().child(library::ago(s.added)))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -1224,18 +1288,37 @@ impl AppView {
             }))
     }
 
-    fn settings_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let current = self.settings.appearance;
-        let choice =
-            |id: &'static str, label: &'static str, value: Appearance, cx: &mut Context<Self>| {
-                let on = current == value;
+}
+
+// ---------------------------------------------------------------- pieces
+
+impl AppView {
+    /// A row of choices, one of them on.
+    fn segmented<T: PartialEq + Clone + 'static>(
+        &self,
+        id: &'static str,
+        options: Vec<(&'static str, T)>,
+        current: &T,
+        pick: fn(&mut AppView, T),
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        div()
+            .flex()
+            .flex_none()
+            .gap_0p5()
+            .p_0p5()
+            .rounded(px(7.))
+            .bg(p.sunken)
+            .children(options.into_iter().enumerate().map(|(i, (label, value))| {
+                let on = *current == value;
                 let ink = p.ink;
                 div()
-                    .id(id)
+                    .id((id, i))
                     .flex()
                     .items_center()
                     .h(px(26.))
-                    .px_3()
+                    .px_2p5()
                     .rounded(px(5.))
                     .text_sm()
                     .cursor_pointer()
@@ -1247,99 +1330,43 @@ impl AppView {
                         }
                     })
                     .child(label)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.set_appearance(value, window, cx)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        pick(this, value.clone());
+                        this.settings.save();
+                        cx.notify();
                     }))
-            };
-        let segmented = div()
-            .flex()
-            .gap_0p5()
-            .p_0p5()
-            .rounded(px(7.))
-            .bg(p.sunken)
-            .child(choice("theme-system", "System", Appearance::System, cx))
-            .child(choice("theme-light", "Light", Appearance::Light, cx))
-            .child(choice("theme-dark", "Dark", Appearance::Dark, cx));
-        let library = crate::paths::library_dir();
-        let shown = library.clone();
-        div()
-            .flex()
-            .flex_col()
-            .gap_8()
-            .child(page_header("Settings", None, p))
-            .child(group(
-                "Appearance",
-                vec![setting_row("Theme", "Follow the system, or always light or dark.", segmented, p).into_any_element()],
-                p,
-            ))
-            .child(group(
-                "Links",
-                vec![setting_row(
-                    "Sign in with",
-                    "Instagram often needs you signed in. Leadsheet can use the sign-in from one of your browsers.",
-                    self.browser_choice(p, cx),
-                    p,
-                )
-                .into_any_element()],
-                p,
-            ))
-            .child(group(
-                "Library",
-                vec![
-                    setting_row(
-                        "Location",
-                        &library.display().to_string(),
-                        Button::new("show-library")
-                            .outline()
-                            .small()
-                            .label("Show folder")
-                            .on_click(move |_, _, cx| cx.open_with_system(&shown)),
-                        p,
-                    )
-                    .into_any_element(),
-                ],
-                p,
-            ))
-            .child(group(
-                "Engine",
-                vec![
-                    setting_row(
-                        if self.engine_ready { "Ready" } else { "Not set up" },
-                        &pipeline::python().map_or_else(
-                            || "The listening models are downloaded on first use.".to_string(),
-                            |py| py.display().to_string(),
-                        ),
-                        Button::new("reinstall")
-                            .outline()
-                            .small()
-                            .label(if self.engine_ready { "Reinstall" } else { "Set up" })
-                            .disabled(self.setup.is_some() || self.job.is_some() || pipeline::checkout().is_some())
-                            .on_click(cx.listener(|this, _, _, cx| this.start_setup(cx))),
-                        p,
-                    )
-                    .into_any_element(),
-                ],
-                p,
-            ))
-            .child(group(
-                "About",
-                vec![
-                    setting_row(
-                        concat!("Leadsheet ", env!("CARGO_PKG_VERSION")),
-                        "Demucs separates the guitar, madmom finds beats, key and chords, \
-                         Basic Pitch transcribes the notes and LilyPond engraves the sheet.",
-                        div(),
-                        p,
-                    )
-                    .into_any_element(),
-                ],
-                p,
-            ))
-            .into_any_element()
+            }))
     }
 }
 
-// ---------------------------------------------------------------- pieces
+/// Plain-text tab, in blocks of six lines, scrolling sideways when wide.
+fn tab_view(text: &str, p: &Palette) -> impl IntoElement {
+    let blocks: Vec<Vec<String>> = text
+        .split("\n\n")
+        .map(|b| b.lines().map(str::to_string).collect())
+        .filter(|b: &Vec<String>| !b.is_empty())
+        .collect();
+    div()
+        .id("tab")
+        .mt_4()
+        .overflow_x_scroll()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .font_family("monospace")
+                .text_size(px(12.))
+                .line_height(px(16.))
+                .text_color(p.ink)
+                .children(blocks.into_iter().map(|lines| {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .children(lines.into_iter().map(|l| div().whitespace_nowrap().child(l)))
+                })),
+        )
+}
 
 /// The brand mark: the app icon in miniature.
 pub fn logo(p: &Palette, size: f32) -> impl IntoElement {

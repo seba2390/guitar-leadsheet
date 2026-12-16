@@ -42,7 +42,7 @@ SONGS = [
     ("Elvis Presley", "Cant Help Falling In Love", "Elvis Presley Can't Help Falling in Love audio", "6/8", None, "ballad"),
     ("Fleetwood Mac", "Landslide", "Fleetwood Mac Landslide official audio", "4/4", None, "folk"),
     ("Antonio Carlos Jobim", "The Girl From Ipanema", "Getz Gilberto The Girl from Ipanema audio", "4/4", None, "bossa nova"),
-    ("Pink Floyd", "Wish You Were Here", "Pink Floyd Wish You Were Here official audio", "4/4", 61, "rock"),
+    ("Pink Floyd", "Wish You Were Here", "Pink Floyd Wish You Were Here 2011 remaster", "4/4", 61, "rock"),
     ("John Denver", "Take Me Home Country Roads", "John Denver Take Me Home Country Roads official audio", "4/4", 82, "country"),
     ("Jeff Buckley", "Hallelujah", "Jeff Buckley Hallelujah official audio", "6/8", None, "ballad"),
 ]
@@ -79,12 +79,17 @@ def _store(page):
     return json.loads(html.unescape(m.group(1)))["store"]["page"]["data"]
 
 
+def _norm(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower().replace("'", ""))
+
+
 def best_sheet(artist, title, min_votes=100, min_rating=4.5):
     q = urllib.parse.quote(f"{artist} {title}")
     data = _store(_get(f"https://www.ultimate-guitar.com/search.php?search_type=title&value={q}"))
     res = [r for r in data["results"] if r.get("type") == "Chords" and (r.get("votes") or 0) >= min_votes
            and (r.get("rating") or 0) >= min_rating
-           and artist.split()[-1].lower() in r.get("artist_name", "").lower()]
+           and artist.split()[-1].lower() in r.get("artist_name", "").lower()
+           and _norm(r.get("song_name", "")).startswith(_norm(title))]
     if not res:
         return None
     best = max(res, key=lambda r: r["votes"])
@@ -126,7 +131,9 @@ def _fetch_one(yt_dlp, group, artist, title, query, meter, bpm, genre):
     sheet = json.loads((d / "sheet.json").read_text())
     if not list(d.glob("download.*")):
         opts = {"format": "bestaudio/best", "quiet": True, "no_warnings": True, "noplaylist": True,
-                "noprogress": True, "outtmpl": str(d / "download.%(ext)s"), "default_search": "ytsearch1"}
+                "noprogress": True, "outtmpl": str(d / "download.%(ext)s"), "default_search": "ytsearch1",
+                # the song, not an album or a live medley
+                "match_filter": yt_dlp.utils.match_filter_func("duration < 600")}
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(query, download=True)
             if "entries" in info:
