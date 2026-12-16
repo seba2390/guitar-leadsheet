@@ -1,6 +1,22 @@
-# Leadsheet
+<p align="center">
+  <img src="app/assets/icon.png" width="112" alt="Leadsheet logo">
+</p>
 
-Turn a song recording into a guitar lead sheet: key, tempo, chords with voicings, the strumming pattern and an engraved PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
+<h1 align="center">Leadsheet</h1>
+
+<p align="center">
+  Turn a song recording into a guitar lead sheet.
+</p>
+
+<p align="center">
+  <a href="https://github.com/seba2390/guitar-leadsheet/releases/latest"><img src="https://img.shields.io/github/v/release/seba2390/guitar-leadsheet?style=flat-square&color=55705C&label=release" alt="Latest release"></a>
+  <a href="https://github.com/seba2390/homebrew-tap"><img src="https://img.shields.io/badge/brew-seba2390%2Ftap-55705C?style=flat-square&logo=homebrew&logoColor=white" alt="Homebrew"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-6E706B?style=flat-square" alt="Platforms: macOS and Linux">
+  <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Python-6E706B?style=flat-square" alt="Built with Rust and Python">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/seba2390/guitar-leadsheet?style=flat-square&color=6E706B" alt="License: MIT"></a>
+</p>
+
+Leadsheet finds the key, tempo, chords with voicings and the strumming pattern, and engraves them into a PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
 
 ## Install (macOS)
 
