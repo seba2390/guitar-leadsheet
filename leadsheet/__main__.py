@@ -114,7 +114,12 @@ def main():
         title = args.title or source.stem
 
     print("1/5 extracting audio + separating voice / guitar (Demucs)")
-    mix = separate.extract_audio(source, out / "mix.wav")
+    try:
+        mix = separate.extract_audio(source, out / "mix.wav")
+    except SystemExit:
+        if separate.is_link(args.input):
+            source.unlink(missing_ok=True)  # don't reuse a silent download
+        raise
     stems = separate.separate(mix, out / "stems", device=args.device)
 
     print("2/5 tempo, beats, key, coarse chords (madmom)")
