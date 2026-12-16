@@ -21,7 +21,8 @@ use crate::model::Analysis;
 use crate::palette::{self, Palette};
 use crate::pdf::PdfViewer;
 use crate::pdf::viewer::Close;
-use crate::pipeline::{self, Event, SETUP_STEPS, STAGES, SetupEvent};
+use crate::pipeline::{self, Event, SETUP_STEPS, STAGES, SetupEvent, Source};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use crate::settings::{Appearance, Settings};
 
 const SIDEBAR: f32 = 232.;
@@ -61,6 +62,8 @@ pub struct AppView {
     open: Option<(PathBuf, Box<Analysis>)>,
     viewer: Option<Entity<PdfViewer>>,
     settings: Settings,
+    /// The "paste a link" field.
+    link: Entity<InputState>,
     engine_ready: bool,
     setup: Option<Setup>,
     setup_error: Option<String>,
@@ -78,7 +81,15 @@ impl AppView {
                 this.apply_appearance(window, cx);
             }
         });
+        let link = cx.new(|cx| InputState::new(window, cx).placeholder("https://www.youtube.com/watch?v=…"));
+        let link_events = cx.subscribe_in(&link, window, |this, _, event: &InputEvent, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.submit_link(window, cx);
+            }
+        });
+        link_events.detach();
         let mut view = Self {
+            link,
             page: Page::New,
             job: None,
             error: None,
@@ -294,12 +305,30 @@ impl AppView {
     // ----------------------------------------------------------- transcribing
 
     pub fn start(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.start_source(Source::File(path), cx);
+    }
+
+    fn submit_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let url = self.link.read(cx).value().trim().to_string();
+        if url.is_empty() {
+            return;
+        }
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            self.error = Some("That doesn't look like a link. Paste one that starts with https://".into());
+            cx.notify();
+            return;
+        }
+        self.link.update(cx, |input, cx| input.set_value("", window, cx));
+        self.start_source(Source::Link(url), cx);
+    }
+
+    pub fn start_source(&mut self, source: Source, cx: &mut Context<Self>) {
         if self.job.is_some() {
             return;
         }
-        let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let file = source.label();
         let (tx, rx) = async_channel::unbounded();
-        pipeline::run(path, tx);
+        pipeline::run(source, self.settings.browser.clone(), tx);
         self.job = Some(Job { file, stage: 0, started: Instant::now() });
         self.error = None;
         self.page = Page::New;
@@ -521,6 +550,31 @@ impl AppView {
                 p,
             ))
             .child(drop)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(div().text_sm().font_medium().text_color(p.ink).child("Or paste a YouTube or Instagram link"))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(div().flex_1().child(Input::new(&self.link)))
+                            .child(
+                                Button::new("link-go")
+                                    .outline()
+                                    .label("Transcribe")
+                                    .on_click(cx.listener(|this, _, window, cx| this.submit_link(window, cx))),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(p.faint)
+                            .child("Only the sound is downloaded. Use links to recordings you're allowed to download."),
+                    ),
+            )
             .children(self.error.as_ref().map(|e| error_box("Transcription failed", e, p)))
             .into_any_element()
     }
@@ -850,6 +904,38 @@ impl AppView {
             .into_any_element()
     }
 
+    fn browser_choice(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let options: [(&'static str, Option<&'static str>); 5] =
+            [("Off", None), ("Safari", Some("safari")), ("Chrome", Some("chrome")), ("Brave", Some("brave")), ("Firefox", Some("firefox"))];
+        let current = self.settings.browser.clone();
+        div().flex().gap_0p5().p_0p5().rounded(px(7.)).bg(p.sunken).children(options.into_iter().map(|(label, value)| {
+            let on = current.as_deref() == value;
+            let ink = p.ink;
+            div()
+                .id(label)
+                .flex()
+                .items_center()
+                .h(px(26.))
+                .px_2p5()
+                .rounded(px(5.))
+                .text_sm()
+                .cursor_pointer()
+                .map(|d| {
+                    if on {
+                        d.bg(p.chip).text_color(p.ink).font_medium().shadow_xs()
+                    } else {
+                        d.text_color(p.muted).hover(move |d| d.text_color(ink))
+                    }
+                })
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings.browser = value.map(str::to_string);
+                    this.settings.save();
+                    cx.notify();
+                }))
+        }))
+    }
+
     fn settings_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let current = self.settings.appearance;
         let choice = |id: &'static str, label: &'static str, value: Appearance, cx: &mut Context<Self>| {
@@ -893,6 +979,17 @@ impl AppView {
             .child(group(
                 "Appearance",
                 vec![setting_row("Theme", "Follow the system, or always light or dark.", segmented, p).into_any_element()],
+                p,
+            ))
+            .child(group(
+                "Links",
+                vec![setting_row(
+                    "Sign in with",
+                    "Instagram often needs you signed in. Leadsheet can use the sign-in from one of your browsers.",
+                    self.browser_choice(p, cx),
+                    p,
+                )
+                .into_any_element()],
                 p,
             ))
             .child(group(

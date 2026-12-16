@@ -255,9 +255,25 @@ pub fn pretty_title(stem: &str) -> String {
 }
 
 /// Starts the pipeline on a background thread; events arrive on `tx`.
-pub fn run(input: PathBuf, tx: async_channel::Sender<Event>) {
+/// What to transcribe: a file, or a YouTube / Instagram link.
+pub enum Source {
+    File(PathBuf),
+    Link(String),
+}
+
+impl Source {
+    pub fn label(&self) -> String {
+        match self {
+            Source::File(p) => p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            Source::Link(url) => url.trim_start_matches("https://").trim_start_matches("www.").to_string(),
+        }
+    }
+}
+
+/// `browser`: read its sign-in cookies, for links that need it (Instagram).
+pub fn run(source: Source, browser: Option<String>, tx: async_channel::Sender<Event>) {
     std::thread::spawn(move || {
-        let result = run_blocking(&input, &tx);
+        let result = run_blocking(&source, browser.as_deref(), &tx);
         let event = match result {
             Ok(dir) => Event::Done(dir),
             Err(e) => Event::Failed(format!("{e:#}")),
@@ -266,20 +282,31 @@ pub fn run(input: PathBuf, tx: async_channel::Sender<Event>) {
     });
 }
 
-fn run_blocking(input: &Path, tx: &async_channel::Sender<Event>) -> anyhow::Result<PathBuf> {
+fn run_blocking(source: &Source, browser: Option<&str>, tx: &async_channel::Sender<Event>) -> anyhow::Result<PathBuf> {
     let root = code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
     let py = python().ok_or_else(|| anyhow::anyhow!("the engine is not set up yet"))?;
     let work = crate::paths::library_dir();
-    let stem = input
-        .file_stem()
-        .ok_or_else(|| anyhow::anyhow!("not a file: {}", input.display()))?
-        .to_string_lossy()
-        .into_owned();
-    let mut child = Command::new(&py)
-        .args(["-u", "-m", "leadsheet"])
-        .arg(input)
-        .arg("--title")
-        .arg(pretty_title(&stem))
+    let mut cmd = Command::new(&py);
+    cmd.args(["-u", "-m", "leadsheet"]);
+    let mut result = None;
+    match source {
+        Source::File(input) => {
+            let stem = input
+                .file_stem()
+                .ok_or_else(|| anyhow::anyhow!("not a file: {}", input.display()))?
+                .to_string_lossy()
+                .into_owned();
+            cmd.arg(input).arg("--title").arg(pretty_title(&stem));
+            result = Some(work.join(stem));
+        }
+        Source::Link(url) => {
+            cmd.arg(url);
+            if let Some(browser) = browser {
+                cmd.arg("--cookies-from-browser").arg(browser);
+            }
+        }
+    }
+    let mut child = cmd
         .arg("--work")
         .arg(&work)
         .current_dir(&root)
@@ -308,6 +335,9 @@ fn run_blocking(input: &Path, tx: &async_channel::Sender<Event>) -> anyhow::Resu
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             // "3/5 transcribing guitar notes (Basic Pitch)"
+            if let Some(dir) = line.strip_prefix("result: ") {
+                result = Some(PathBuf::from(dir.trim()));
+            }
             if let Some((n, _)) = line.split_once('/') {
                 if let Ok(n) = n.trim().parse::<usize>() {
                     let _ = tx.send_blocking(Event::Stage(n.saturating_sub(1)));
@@ -321,5 +351,5 @@ fn run_blocking(input: &Path, tx: &async_channel::Sender<Event>) -> anyhow::Resu
         let t = tail.lock().unwrap_or_else(|e| e.into_inner());
         anyhow::bail!("{}", t.iter().cloned().collect::<Vec<_>>().join("\n"));
     }
-    Ok(work.join(stem))
+    result.ok_or_else(|| anyhow::anyhow!("the pipeline didn't say where it put the result"))
 }

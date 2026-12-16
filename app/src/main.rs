@@ -37,8 +37,14 @@ fn main() {
             let arg = std::env::args_os().nth(1).map(std::path::PathBuf::from);
             cx.new(|cx| {
                 let mut view = view::AppView::new(window, cx);
-                if let Some(path) = arg {
-                    view.start(path, cx);
+                if let Some(arg) = arg {
+                    let text = arg.to_string_lossy();
+                    let source = if text.starts_with("http://") || text.starts_with("https://") {
+                        pipeline::Source::Link(text.into_owned())
+                    } else {
+                        pipeline::Source::File(arg)
+                    };
+                    view.start_source(source, cx);
                 }
                 view
             })

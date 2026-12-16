@@ -1,6 +1,6 @@
 # Leadsheet
 
-Turn a song recording into a guitar lead sheet: key, tempo, chords with voicings, the strumming pattern and an engraved PDF. Audio or video in; only the sound is used. Everything runs on your computer.
+Turn a song recording into a guitar lead sheet: key, tempo, chords with voicings, the strumming pattern and an engraved PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
 
 ## Install (macOS)
 
@@ -24,7 +24,7 @@ The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3`. On 
 
 ## How it works
 
-[Demucs](https://github.com/adefossez/demucs) isolates the guitar, [madmom](https://github.com/CPJKU/madmom) finds beats, key and chords, [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the notes, and [LilyPond](https://lilypond.org) engraves the sheet. Results are a starting point: check them by ear.
+[Demucs](https://github.com/adefossez/demucs) isolates the guitar, [madmom](https://github.com/CPJKU/madmom) finds beats, key and chords, [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the notes, and [LilyPond](https://lilypond.org) engraves the sheet. Links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Results are a starting point: check them by ear. Only use links to recordings you're allowed to download.
 
 ## License
 

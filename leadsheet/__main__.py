@@ -92,19 +92,29 @@ def right_hand_pattern(notes, beats, beat_pos, bpb, threshold=0.4):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("input", type=Path)
+    ap.add_argument("input", help="an audio/video file, or a YouTube / Instagram link")
     ap.add_argument("--title", default=None)
     ap.add_argument("--work", type=Path, default=Path("work"))
     ap.add_argument("--device", default="cpu", help="Demucs device: cpu, mps or cuda")
+    ap.add_argument("--cookies-from-browser", default=None,
+                    help="for links that need you signed in (Instagram): chrome, brave, safari, firefox, ...")
     args = ap.parse_args()
 
-    name = args.input.stem
-    out = args.work / name
-    out.mkdir(parents=True, exist_ok=True)
-    title = args.title or name
+    if separate.is_link(args.input):
+        print("1/5 downloading the sound from the link")
+        info = separate.link_info(args.input, args.cookies_from_browser)
+        title = args.title or info.get("title") or info.get("id") or "Song"
+        out = args.work / separate.slug(f"{title}-{info.get('id', '')}")
+        out.mkdir(parents=True, exist_ok=True)
+        source = separate.download(args.input, out, args.cookies_from_browser)
+    else:
+        source = Path(args.input)
+        out = args.work / source.stem
+        out.mkdir(parents=True, exist_ok=True)
+        title = args.title or source.stem
 
     print("1/5 extracting audio + separating voice / guitar (Demucs)")
-    mix = separate.extract_audio(args.input, out / "mix.wav")
+    mix = separate.extract_audio(source, out / "mix.wav")
     stems = separate.separate(mix, out / "stems", device=args.device)
 
     print("2/5 tempo, beats, key, coarse chords (madmom)")
@@ -185,6 +195,7 @@ def main():
         {"meta": meta, "segments": segments, "vocab": vocab, "pattern": pattern}, indent=1))
     (out / "leadsheet.md").write_text(render.markdown_summary(meta, segments, vocab, pattern))
     pdf = render.render_pdf(render.lily_source(meta, segments, vocab, pattern, flats), out)
+    print(f"result: {out}")
     print(f"done: {pdf}\n      {out / 'leadsheet.md'}")
 
 

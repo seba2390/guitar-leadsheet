@@ -15,6 +15,9 @@ pub enum Appearance {
 pub struct Settings {
     #[serde(default)]
     pub appearance: Appearance,
+    /// The browser whose sign-in links may use (Instagram), as yt-dlp names it.
+    #[serde(default)]
+    pub browser: Option<String>,
 }
 
 impl Settings {
