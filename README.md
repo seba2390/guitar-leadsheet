@@ -16,7 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/seba2390/guitar-leadsheet?style=flat-square&color=6E706B" alt="License: MIT"></a>
 </p>
 
-Leadsheet finds the key, tempo, chords with voicings and the strumming pattern, and engraves them into a PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
+Leadsheet finds the key and mode, tempo, meter (including 6/8, swing and shuffle), chords with voicings, the strumming pattern and a tab of every note, and engraves them into a PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
 
 ## Install
 
@@ -50,7 +50,7 @@ Leadsheet finds the key, tempo, chords with voicings and the strumming pattern, 
 
   Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).
 
-On first launch Leadsheet downloads its models once (about 2 GB).
+On first launch Leadsheet downloads its models once (about 1.3 GB on disk). Settings lists every part with its source, size and license, and can remove it again.
 
 ## From source
 
@@ -62,11 +62,38 @@ python3.11 -m venv .venv
 cd app && cargo run --release
 ```
 
-The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3`. On Linux, the app needs `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
+The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tab`. Options: `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
 
 ## How it works
 
-[Demucs](https://github.com/adefossez/demucs) isolates the guitar, [madmom](https://github.com/CPJKU/madmom) finds beats, key and chords, [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the notes, and [LilyPond](https://lilypond.org) engraves the sheet. Links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Results are a starting point: check them by ear. Only use links to recordings you're allowed to download.
+[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) tracks beats and downbeats and gives chord, chroma and key evidence; [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the notes. Leadsheet then:
+
+- decodes chords beat by beat from all three kinds of evidence, with changes cheaper on strong beats, and names each with as much detail as you choose (C, C7, C7(#9));
+- picks each voicing from every playable shape on the neck (about 380,000), preferring the exact pitches heard, common fingerings and a hand that stays put;
+- finds the key and mode from the chords, cadences and madmom's key network, and the meter from how beats group and split;
+- puts every note on a string and fret for the tab.
+
+[LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Results are a starting point: check them by ear. Only use links to recordings you're allowed to download.
+
+## Accuracy
+
+Measured with `bench/` (see its scripts) on two references, never on data the engine was tuned on:
+
+- **GuitarSet**, solo acoustic guitar with exact annotations; tuned on players 00–02, scored on players 03–05.
+- **68 well-known recordings** across 30 genres (pop, rock, folk, soul, country, reggae, blues, jazz, bossa nova, Latin, chanson, metal, open tunings), scored against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each (rated 4.5+ by at least 100 people). Community sheets are sometimes simplified or wrong, and 7 recordings are pitched away from their sheet (tuned down, live in another key); those are set aside below.
+
+| | 0.1.0 | Now |
+|---|---|---|
+| GuitarSet held-out: chord root right (share of time) | 72% | 76% |
+| GuitarSet held-out: major/minor right | 75% | 79% |
+| GuitarSet held-out: key right | 50% | 76% |
+| GuitarSet held-out: voicing exactly right | 30% | 31% |
+| GuitarSet held-out: notes on the right string | 61% | 64% |
+| Songs: time on chords the sheet uses | | 90% |
+| Songs: key right | | 65% |
+| Songs: meter right | | 92% |
+
+Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard.
 
 ## License
 
