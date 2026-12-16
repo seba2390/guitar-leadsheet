@@ -23,7 +23,8 @@ def grid(tab_notes, beats, beat_pos, bpb, subdiv=4):
     k = int(np.searchsorted(beats, first_note + 0.05)) - 1
     k = max(k, 0)
     first = max([d for d in downs if d <= k], default=k - ((beat_pos[k] - 1) if k < len(beat_pos) else 0))
-    first = max(first, 0)
+    # a pickup before the first downbeat counts back from it (first < 0), so
+    # bar lines stay on the downbeats
 
     def to_slot(t):
         j = int(np.searchsorted(ext, t)) - 1
@@ -171,3 +172,26 @@ def ascii_tab(tab_notes, beats, beat_pos, bpb, bars_per_line=4, subdiv=4):
                 rows[s] += "|"
         lines.append("\n".join(rows[s] for s in range(5, -1, -1)))
     return "\n\n".join(lines)
+
+
+def tab_data(tab_notes, beats, beat_pos, bpb, segments=(), subdiv=4):
+    """The tab for the app to engrave: per bar, its notes as [column, string,
+    fret, columns long] (string 0 = low E) and the chords that start in it as
+    [column, name]. One column per 16th (per 8th with subdiv 3)."""
+    slots, n_slots, first = grid(tab_notes, beats, beat_pos, bpb, subdiv)
+    bar = bpb * subdiv
+    n_bars = n_slots // bar if slots else 0
+    bars = [{"notes": [], "chords": []} for _ in range(n_bars)]
+    for slot, col in sorted(slots.items()):
+        b, k = divmod(slot, bar)
+        if b < n_bars:
+            for string, (fret, _pitch, length, _amp) in sorted(col.items()):
+                bars[b]["notes"].append([k, string, int(fret), int(length)])
+    for seg in segments:
+        slot = (seg["b0"] - first) * subdiv
+        if slot < 0:
+            continue
+        b, k = divmod(slot, bar)
+        if b < n_bars:
+            bars[b]["chords"].append([k, seg["chord"]])
+    return {"subdiv": subdiv, "beats_per_bar": bpb, "bars": bars}

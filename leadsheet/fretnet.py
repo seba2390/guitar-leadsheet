@@ -8,6 +8,7 @@ their string and fret, so the tab and the chord shapes no longer have to be
 guessed from pitches alone.
 """
 from functools import lru_cache
+import os
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,8 @@ N_BINS = 7 * BINS_PER_OCT  # up to C9
 TUNING = (40, 45, 50, 55, 59, 64)
 N_FRETS = 20               # frets 0-19 (class 0 = silent, k = fret k-1)
 N_CLASSES = N_FRETS + 1
-WEIGHTS = Path(__file__).with_name("data") / "fretnet.pt"
+# LEADSHEET_FRETNET points at other weights, for trying a new model
+WEIGHTS = Path(os.environ.get("LEADSHEET_FRETNET") or Path(__file__).with_name("data") / "fretnet.pt")
 
 
 def cqt(audio_path):

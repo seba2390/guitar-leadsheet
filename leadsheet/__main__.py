@@ -68,7 +68,8 @@ def main():
     print("5/5 rendering lead sheet (LilyPond)", flush=True)
     (out / "analysis.json").write_text(json.dumps(res, indent=1))
     (out / "leadsheet.md").write_text(render.markdown_summary(res))
-    (out / "tab.txt").write_text(render.tablature(res))  # the app's Tab view
+    (out / "tab.txt").write_text(render.tablature(res))
+    (out / "tab.json").write_text(json.dumps(render.tablature_data(res)))  # the app's Tab view
     pdf = render.render_pdf(render.lily_source(res, with_tab=args.tab), out)
     print(f"result: {out}")
     print(f"done: {pdf}\n      {out / 'leadsheet.md'}")

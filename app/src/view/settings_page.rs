@@ -17,7 +17,111 @@ use crate::palette::Palette;
 use crate::pipeline;
 use crate::settings::Appearance;
 
+/// The sections of Settings, listed in its own sidebar (as in Pistachio).
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum Section {
+    #[default]
+    Appearance,
+    Transcription,
+    Separation,
+    Links,
+    Library,
+    Engine,
+    About,
+}
+
+impl Section {
+    pub const ALL: [Section; 7] = [
+        Section::Appearance,
+        Section::Transcription,
+        Section::Separation,
+        Section::Links,
+        Section::Library,
+        Section::Engine,
+        Section::About,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Section::Appearance => "Appearance",
+            Section::Transcription => "Transcription",
+            Section::Separation => "Guitar separation",
+            Section::Links => "Links",
+            Section::Library => "Library",
+            Section::Engine => "Engine",
+            Section::About => "About",
+        }
+    }
+
+    pub fn blurb(self) -> &'static str {
+        match self {
+            Section::Appearance => "How Leadsheet looks.",
+            Section::Transcription => "What the lead sheet names, and how the work is done.",
+            Section::Separation => {
+                "The models that take the guitar out of a band recording. \
+                 Click one for what it downloads."
+            }
+            Section::Links => "Reading YouTube and Instagram links.",
+            Section::Library => "Where your songs are kept.",
+            Section::Engine => "The programs and models that do the listening.",
+            Section::About => "What Leadsheet is made of.",
+        }
+    }
+
+    fn icon(self) -> gpui_kit::assets::IconName {
+        use gpui_kit::assets::IconName as I;
+        match self {
+            Section::Appearance => I::Palette,
+            Section::Transcription => I::Music,
+            Section::Separation => I::Split,
+            Section::Links => I::Link,
+            Section::Library => I::Library,
+            Section::Engine => I::Cpu,
+            Section::About => I::Info,
+        }
+    }
+}
+
 impl AppView {
+    /// Settings' own sidebar: its sections, one page each.
+    pub(super) fn settings_nav(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .w(px(210.))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap_px()
+            .px_2()
+            .pt_4()
+            .border_r_1()
+            .border_color(p.border)
+            .child(
+                div()
+                    .px_2()
+                    .pb_2()
+                    .text_xs()
+                    .font_medium()
+                    .text_color(p.faint)
+                    .child("Settings"),
+            )
+            .children(Section::ALL.into_iter().map(|section| {
+                let on = self.settings_section == section;
+                super::nav_row(("settings-nav", section as usize), p, on)
+                    .child(
+                        gpui_kit::component::Icon::new(section.icon())
+                            .size(px(15.))
+                            .text_color(if on { p.ink } else { p.muted }),
+                    )
+                    .child(section.title())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings_section = section;
+                        this.settings_error = None;
+                        cx.notify();
+                    }))
+            }))
+    }
+
     pub(super) fn settings_page(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         if self.engine_size.is_none() && self.engine_ready && pipeline::checkout().is_none() {
             self.measure_engine(cx);
@@ -80,18 +184,10 @@ impl AppView {
         let library = crate::paths::library_dir();
         let shown = library.clone();
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_8()
-            .child(page_header("Settings", None, p))
-            .children(
-                self.settings_error
-                    .as_ref()
-                    .map(|e| error_box("That didn't work", e, p)),
-            )
-            .child(group(
-                "Appearance",
+        let section = self.settings_section;
+        let content: AnyElement = match section {
+            Section::Appearance => group(
+                "",
                 vec![
                     setting_row(
                         "Theme",
@@ -102,9 +198,10 @@ impl AppView {
                     .into_any_element(),
                 ],
                 p,
-            ))
-            .child(group(
-                "Transcription",
+            )
+            .into_any_element(),
+            Section::Transcription => group(
+                "",
                 vec![
                     setting_row(
                         "Chord names",
@@ -140,17 +237,19 @@ impl AppView {
                     .into_any_element(),
                 ],
                 p,
-            ))
-            .child(group(
-                "Guitar separation",
+            )
+            .into_any_element(),
+            Section::Separation => group(
+                "",
                 SEPARATIONS
                     .iter()
                     .map(|s| self.separation_row(s, p, cx).into_any_element())
                     .collect(),
                 p,
-            ))
-            .child(group(
-                "Links",
+            )
+            .into_any_element(),
+            Section::Links => group(
+                "",
                 vec![
                     setting_row(
                         "Sign in with",
@@ -162,9 +261,10 @@ impl AppView {
                     .into_any_element(),
                 ],
                 p,
-            ))
-            .child(group(
-                "Library",
+            )
+            .into_any_element(),
+            Section::Library => group(
+                "",
                 vec![
                     setting_row(
                         "Location",
@@ -179,10 +279,11 @@ impl AppView {
                     .into_any_element(),
                 ],
                 p,
-            ))
-            .child(group("Engine", self.engine_rows(p, cx), p))
-            .child(group(
-                "About",
+            )
+            .into_any_element(),
+            Section::Engine => group("", self.engine_rows(p, cx), p).into_any_element(),
+            Section::About => group(
+                "",
                 vec![
                     setting_row(
                         concat!("Leadsheet ", env!("CARGO_PKG_VERSION")),
@@ -195,7 +296,20 @@ impl AppView {
                     .into_any_element(),
                 ],
                 p,
-            ))
+            )
+            .into_any_element(),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_8()
+            .child(page_header(section.title(), Some(section.blurb()), p))
+            .children(
+                self.settings_error
+                    .as_ref()
+                    .map(|e| error_box("That didn't work", e, p)),
+            )
+            .child(content)
             .into_any_element()
     }
 

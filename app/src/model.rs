@@ -11,6 +11,32 @@ pub struct Analysis {
     /// Plain-text tab of every note (`tab.txt` beside `analysis.json`).
     #[serde(skip)]
     pub tab: Option<String>,
+    /// The same tab as data, for the engraved view (`tab.json`).
+    #[serde(skip)]
+    pub tab_data: Option<TabData>,
+}
+
+/// Every note on a grid, bar by bar (`tab.json`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct TabData {
+    /// Columns per beat: 4 (sixteenths) or 3 (eighths in compound meters).
+    pub subdiv: u32,
+    pub beats_per_bar: u32,
+    pub bars: Vec<TabBar>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TabBar {
+    /// (column, string with 0 = low E, fret, columns long)
+    pub notes: Vec<(u32, u8, u32, u32)>,
+    /// (column, chord name): the chords that start in this bar.
+    pub chords: Vec<(u32, String)>,
+}
+
+impl TabData {
+    pub fn columns(&self) -> u32 {
+        (self.subdiv * self.beats_per_bar).max(1)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -132,6 +158,11 @@ impl Analysis {
             .parent()
             .and_then(|dir| std::fs::read_to_string(dir.join("tab.txt")).ok())
             .filter(|t| !t.trim().is_empty());
+        analysis.tab_data = path
+            .parent()
+            .and_then(|dir| std::fs::read_to_string(dir.join("tab.json")).ok())
+            .and_then(|t| serde_json::from_str::<TabData>(&t).ok())
+            .filter(|t| !t.bars.is_empty());
         Ok(analysis)
     }
 }

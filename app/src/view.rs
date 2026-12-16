@@ -83,6 +83,7 @@ pub struct AppView {
     downloading: Option<&'static str>,
     /// What failed last in Settings (a download, a removal).
     settings_error: Option<String>,
+    settings_section: settings_page::Section,
     /// The row whose Remove… was pressed: removing waits for a yes ("engine"
     /// or a separation model's id).
     removing: Option<&'static str>,
@@ -132,6 +133,7 @@ impl AppView {
             song_view: SongView::Chords,
             downloading: None,
             settings_error: None,
+            settings_section: settings_page::Section::default(),
             removing: None,
             engine_size: None,
             _download_task: None,
@@ -1117,14 +1119,13 @@ impl AppView {
             return page
                 .child(label(
                     "Tablature",
-                    Some(if a.meta.subdivision() == 3 {
-                        "Every note; high E on top, one column per eighth"
-                    } else {
-                        "Every note; high E on top, one column per sixteenth"
-                    }),
+                    Some("Every note on its string and fret, with the chords above"),
                     p,
                 ))
-                .child(tab_view(a.tab.as_deref().unwrap_or_default(), p))
+                .child(match &a.tab_data {
+                    Some(t) => engraved_tab(t, p).into_any_element(),
+                    None => tab_view(a.tab.as_deref().unwrap_or_default(), p).into_any_element(),
+                })
                 .into_any_element();
         }
         page.child(label("Chords", Some("Low E string on the left"), p))
@@ -1385,6 +1386,186 @@ fn tab_view(text: &str, p: &Palette) -> impl IntoElement {
     )
 }
 
+/// The tab engraved like printed music: systems of a few bars, each a staff
+/// of six lines with a TAB clef, bar lines and bar numbers, the chord names
+/// above where they start, and every fret number sitting on its string.
+fn engraved_tab(t: &crate::model::TabData, p: &Palette) -> impl IntoElement {
+    const GAP: f32 = 14.; // between strings
+    const TOP: f32 = 8.; // above the first string, so numbers on it fit
+    let staff_h = TOP * 2. + GAP * 5.;
+    let cols = t.columns();
+    let per_line = (48 / cols as usize).clamp(1, 4);
+    let line = p.faint.opacity(0.55);
+    let bar_line = p.muted.opacity(0.8);
+    let (bg, ink, muted, faint, accent) = (p.bg, p.ink, p.muted, p.faint, p.accent);
+    let names = ["e", "B", "G", "D", "A", "E"];
+    let systems = t.bars.chunks(per_line).enumerate().map(move |(sys, bars)| {
+        let first = sys * per_line;
+        let clef = div()
+            .flex_none()
+            .w(px(30.))
+            .h(px(staff_h))
+            .relative()
+            .border_l_2()
+            .border_color(bar_line)
+            .children((0..6).map(move |i| {
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(TOP + GAP * i as f32))
+                    .h(px(1.))
+                    .bg(line)
+            }))
+            .child(
+                div()
+                    .absolute()
+                    .top(px(TOP + 6.))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .bg(bg)
+                    .mx(px(6.))
+                    .text_size(px(15.))
+                    .line_height(px(18.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(ink)
+                    .child("T")
+                    .child("A")
+                    .child("B"),
+            );
+        let bar_views = bars.iter().enumerate().map(move |(i, bar)| {
+            let number = first + i + 1;
+            let mut columns: Vec<Vec<(u8, u32)>> = vec![Vec::new(); cols as usize];
+            for &(c, string, fret, _) in &bar.notes {
+                if let Some(col) = columns.get_mut(c as usize) {
+                    col.push((string, fret));
+                }
+            }
+            let mut chord_cols: Vec<Option<String>> = vec![None; cols as usize];
+            for (c, name) in &bar.chords {
+                if let Some(slot) = chord_cols.get_mut(*c as usize) {
+                    *slot = Some(name.clone());
+                }
+            }
+            let chords = div().h(px(20.)).pl(px(10.)).pr(px(4.)).flex().children(
+                chord_cols.into_iter().map(move |name| {
+                    div().flex_1().min_w_0().relative().children(name.map(|n| {
+                        div()
+                            .absolute()
+                            .left_0()
+                            .bottom(px(2.))
+                            .whitespace_nowrap()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(accent)
+                            .child(n)
+                    }))
+                }),
+            );
+            let staff = div()
+                .h(px(staff_h))
+                .relative()
+                .border_r_1()
+                .border_color(bar_line)
+                .children((0..6).map(move |s| {
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(px(TOP + GAP * s as f32))
+                        .h(px(1.))
+                        .bg(line)
+                }))
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .pl(px(10.))
+                        .pr(px(4.))
+                        .flex()
+                        .children(columns.into_iter().map(move |notes| {
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .relative()
+                                .children(notes.into_iter().map(move |(string, fret)| {
+                                    let row = 5 - string.min(5) as usize;
+                                    div()
+                                        .absolute()
+                                        .left(px(-12.))
+                                        .right(px(-12.))
+                                        .top(px(TOP + GAP * row as f32 - 7.))
+                                        .h(px(14.))
+                                        .flex()
+                                        .justify_center()
+                                        .child(
+                                            div()
+                                                .px(px(1.5))
+                                                .bg(bg)
+                                                .font_family(MONO)
+                                                .text_size(px(12.))
+                                                .line_height(px(14.))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(ink)
+                                                .child(fret.to_string()),
+                                        )
+                                }))
+                        })),
+                );
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(14.))
+                        .pl(px(2.))
+                        .text_size(px(10.))
+                        .text_color(faint)
+                        .child(number.to_string()),
+                )
+                .child(chords)
+                .child(staff)
+        });
+        // a short system keeps the full bar width
+        let empty = per_line - bars.len();
+        div()
+            .flex()
+            .items_end()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().h(px(34.)).w(px(30.)))
+                    .child(clef),
+            )
+            .children(bar_views)
+            .children((0..empty).map(|_| div().flex_1()))
+    });
+    let tuning = div()
+        .flex()
+        .gap_3()
+        .text_xs()
+        .text_color(muted)
+        .child(format!(
+            "Standard tuning, {}",
+            names.iter().rev().cloned().collect::<Vec<_>>().join(" ")
+        ))
+        .child(div().text_color(faint).child("·"))
+        .child("Numbers are frets; lines are strings, high E on top");
+    div()
+        .mt_4()
+        .flex()
+        .flex_col()
+        .gap_8()
+        .child(tuning)
+        .children(systems)
+}
+
 /// The tab text in systems of `per_line` bars, so a line fits the page: each
 /// system is six lines ("e|bar|bar|...|"), split at the bar lines and regrouped.
 fn rewrap_tab(text: &str, per_line: usize) -> Vec<Vec<String>> {
@@ -1516,7 +1697,7 @@ fn error_box(title: &'static str, message: &str, p: &Palette) -> impl IntoElemen
         )
 }
 
-fn nav_row(id: impl Into<ElementId>, p: &Palette, on: bool) -> Stateful<Div> {
+pub(super) fn nav_row(id: impl Into<ElementId>, p: &Palette, on: bool) -> Stateful<Div> {
     let hover = p.hover;
     div()
         .id(id)
@@ -1573,13 +1754,15 @@ fn group(title: &'static str, rows: Vec<AnyElement>, p: &Palette) -> impl IntoEl
         .flex()
         .flex_col()
         .gap_2()
-        .child(
-            div()
-                .text_sm()
-                .font_semibold()
-                .text_color(p.ink)
-                .child(title),
-        )
+        .when(!title.is_empty(), |d| {
+            d.child(
+                div()
+                    .text_sm()
+                    .font_semibold()
+                    .text_color(p.ink)
+                    .child(title),
+            )
+        })
         .child(
             div()
                 .flex()
@@ -1656,7 +1839,18 @@ impl Render for AppView {
         let main: AnyElement = match self.page.clone() {
             Page::New => scroll_page("page-new", self.new_page(&p, cx)),
             Page::Library => scroll_page("page-library", self.library_page(&p, cx)),
-            Page::Settings => scroll_page("page-settings", self.settings_page(&p, cx)),
+            Page::Settings => div()
+                .flex()
+                .size_full()
+                .child(self.settings_nav(&p, cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(scroll_page("page-settings", self.settings_page(&p, cx))),
+                )
+                .into_any_element(),
             Page::Song(dir) => match &self.open {
                 Some((open, a)) if *open == dir => {
                     let a = a.clone();

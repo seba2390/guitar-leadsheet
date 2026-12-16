@@ -362,6 +362,14 @@ def tablature(res, bars_per_line=4):
                                bars_per_line=bars_per_line, subdiv=subdiv)
 
 
+def tablature_data(res):
+    """The tab as data, for the app's engraved Tab view (`tab.json`)."""
+    meta = res["meta"]
+    subdiv = 3 if meta.get("beat_unit") == 8 else 4
+    return tabrender.tab_data(res.get("tab", []), res["beats"], res["beat_pos"], meta["beats_per_bar"],
+                              res.get("segments", []), subdiv=subdiv)
+
+
 def markdown_summary(res) -> str:
     from . import tabrender
     meta, segments, vocab, pattern = res["meta"], res["segments"], res["vocab"], res["pattern"]
