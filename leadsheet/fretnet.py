@@ -187,3 +187,18 @@ def assign_strings(notes, frets, prior=None, w_prior=0.0):
         if arg is not None:
             out.append({**n, "string": arg, "fret": n["pitch"] - TUNING[arg]})
     return out
+
+
+def shape_runs(frets, t0, t1, min_frames=6):
+    """The chord shape held from t0 to t1, the way a player's hand reads it: a
+    string counts when FretNet hears it sounding for at least `min_frames`
+    frames (70 ms), and its fret is the one heard longest."""
+    a = int(t0 * FPS)
+    b = max(int(t1 * FPS), a + 1)
+    am = frets[a:b].argmax(-1)
+    out = []
+    for s in range(6):
+        c = am[:, s]
+        c = c[c > 0]
+        out.append(int(np.bincount(c).argmax()) - 1 if len(c) >= min_frames else None)
+    return out

@@ -107,6 +107,9 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         by_root = tmpl.max(axis=1)
         others = [int(r) for r in np.argsort(-by_root) if r != s["root"]][:int(options.get("alt_roots", 2))]
         ids, scs, roots = [], [], []
+        w_fret = float(options.get("w_fret", 0.15))
+        lock = options.get("fn_lock", "auto")
+        fn_lock = lock == "on" or (lock == "auto" and Path(guitar).resolve() != Path(mix).resolve())
         for r in [s["root"]] + others:
             t_scores = tmpl[r]
             bonus = 0.6 * (t_scores - t_scores.max())
@@ -116,11 +119,26 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                 bonus += float(options.get("root_bonus", 0.6))
             else:
                 bonus += 0.6 * (by_root[r] - by_root[s["root"]]) - 0.2
-            idx, sc = shapes.candidates(ev, r, allowed_q=allowed, q_bonus=bonus, bass_pitch=lowp,
-                                        tau=float(options.get("tau", 0.35)),
-                                        miss=float(options.get("miss", 0.9)), top=15,
-                                        heard=heard, heard_bonus=float(options.get("heard", 0.6)),
-                                        fret_ll=fll, w_fret=float(options.get("w_fret", 0.15)))
+            kw = dict(allowed_q=allowed, q_bonus=bonus, bass_pitch=lowp,
+                      tau=float(options.get("tau", 0.35)), miss=float(options.get("miss", 0.9)), top=15,
+                      heard=heard, heard_bonus=float(options.get("heard", 0.6)))
+            idx, sc = shapes.candidates(ev, r, **kw)
+            if fll is not None and len(idx):
+                # FretNet chooses among this root's shapes; the root itself is
+                # still decided by the scores without it (below), as FretNet
+                # hears guitar separated from a band less well
+                idx_f, sc_f = shapes.candidates(ev, r, fret_ll=fll, w_fret=w_fret, top=60,
+                                                **{k: v for k, v in kw.items() if k != "top"})
+                # ... and, on guitar separated from a band (which it hears less
+                # well), only among the shapes that spell the same chord
+                q0 = shapes.quality_of(int(idx[int(np.argmax(sc))]), r)
+                same = np.array([shapes.quality_of(int(i), r) == q0 or not fn_lock for i in idx_f], bool)
+                if not fn_lock:
+                    idx, sc = idx_f[:15], sc_f[:15]
+                elif same.any():
+                    idx_f, sc_f = idx_f[same][:15], sc_f[same][:15]
+                    sc_f = sc_f - float(sc_f.max()) + float(sc.max())  # same best score as before
+                    idx, sc = idx_f, sc_f
             ids.append(idx); scs.append(sc); roots += [r] * len(idx)
         idx, sc = np.concatenate(ids).astype(int), np.concatenate(scs)
         order = np.argsort(-sc)[:25]

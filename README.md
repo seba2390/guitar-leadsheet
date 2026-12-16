@@ -79,19 +79,25 @@ The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tab
 
 Measured with `bench/` (see its scripts) on two references, never on data the engine was tuned on:
 
-- **GuitarSet**, solo acoustic guitar with exact annotations; tuned on players 00–02, scored on players 03–05.
+- **GuitarSet**, solo acoustic guitar with exact annotations; tuned and trained on players 00–02, scored on players 03–05.
+- **EGDB**, electric guitar played through several amps, labelled string by string; only scored, never trained or tuned on.
 - **68 well-known recordings** across 30 genres (pop, rock, folk, soul, country, reggae, blues, jazz, bossa nova, Latin, chanson, metal, open tunings), scored against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each (rated 4.5+ by at least 100 people). Community sheets are sometimes simplified or wrong, and 7 recordings are pitched away from their sheet (tuned down, live in another key); those are set aside below.
 
 | | 0.1.0 | Now |
 |---|---|---|
-| GuitarSet held-out: chord root right (share of time) | 72% | 76% |
-| GuitarSet held-out: major/minor right | 75% | 79% |
-| GuitarSet held-out: key right | 50% | 76% |
-| GuitarSet held-out: voicing exactly right | 30% | 31% |
-| GuitarSet held-out: notes on the right string | 61% | 64% |
+| GuitarSet held-out: chord root right (share of time) | 72% | 77% |
+| GuitarSet held-out: major/minor right | 75% | 80% |
+| GuitarSet held-out: key right | 50% | 79% |
+| GuitarSet held-out: voicing exactly right | 23% | 36% |
+| GuitarSet held-out: voicing has the right notes | 30% | 38% |
+| GuitarSet held-out: chord-shape strings right | 61% | 77% |
+| GuitarSet held-out: tab notes on the right string | 80% | 89% |
+| EGDB (electric): tab notes on the right string | 52% | 76–80% |
 | Songs: time on chords the sheet uses | | 90% |
 | Songs: key right | | 65% |
 | Songs: meter right | | 92% |
+
+Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well.
 
 Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard.
 

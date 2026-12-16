@@ -103,12 +103,36 @@ def load(players, tones=False):
     return out
 
 
-def batches(data, length, batch, steps):
-    """Random chunks with pitch-shift augmentation (a semitone is 2 CQT bins)."""
+def load_synth(pools):
+    """Synthetic chord clips (bench/chord_synth.py): (name, cqt, {"notes"})."""
+    out = []
+    for pool in pools:
+        d = ROOT / "data" / "chord_synth" / pool
+        for f in sorted(d.glob("*.npy")):
+            out.append((f.stem, np.load(f).astype(np.float32),
+                        {"notes": json.loads(f.with_suffix(".json").read_text())}))
+    return out
+
+
+def batches(data, length, batch, steps, synth=None, p_synth=0.0):
+    """Random chunks with pitch-shift augmentation (a semitone is 2 CQT bins);
+    a share p_synth of them from the synthetic chord clips."""
     bpo = fn.BINS_PER_OCT // 12
     for _ in range(steps):
         xs, cs, os_ = [], [], []
         while len(xs) < batch:
+            if synth and random.random() < p_synth:
+                _, x, truth = random.choice(synth)
+                lab = fn.labels(truth["notes"], len(x), 0)
+                if len(x) < length:
+                    pad = length - len(x)
+                    x = np.pad(x, ((0, pad), (0, 0)))
+                    lab = (np.pad(lab[0], ((0, pad), (0, 0))), np.pad(lab[1], ((0, pad), (0, 0))))
+                a = random.randrange(0, len(x) - length + 1)
+                xs.append(x[a:a + length] * random.uniform(0.7, 1.3))
+                cs.append(lab[0][a:a + length])
+                os_.append(lab[1][a:a + length])
+                continue
             _, x, truth = random.choice(data)
             if isinstance(x, list):  # clean half the time, else an electric tone
                 x = x[0] if random.random() < 0.5 or len(x) == 1 else random.choice(x[1:])
@@ -142,8 +166,11 @@ def train(args):
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tr = load(set(args.train.split(",")), tones=args.tones)
     va = load(set(args.val.split(","))) if args.val else []
-    print(f"train {len(tr)} tracks, val {len(va)}", flush=True)
+    sy = load_synth(args.synth.split(",")) if args.synth else None
+    print(f"train {len(tr)} tracks, val {len(va)}, synthetic {len(sy or [])}", flush=True)
     net = fn.build().to(dev)
+    if args.init:
+        net.load_state_dict(torch.load(args.init, map_location=dev))
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * args.steps)
     ce = nn.CrossEntropyLoss()
@@ -152,7 +179,7 @@ def train(args):
     for ep in range(args.epochs):
         net.train()
         t0, tot = time.time(), 0.0
-        for x, c, o in batches(tr, args.length, args.batch, args.steps):
+        for x, c, o in batches(tr, args.length, args.batch, args.steps, sy, args.p_synth):
             x, c, o = (torch.from_numpy(v).to(dev) for v in (x, c, o))
             f, on = net(x)
             loss = ce(f.reshape(-1, fn.N_CLASSES), c.reshape(-1)) + bce(on, o)
@@ -166,8 +193,9 @@ def train(args):
         if va and ((ep + 1) % args.eval_every == 0 or ep + 1 == args.epochs):
             sc = evaluate(net, va, dev)
             msg += "  " + " ".join(f"{k} {v:.3f}" for k, v in sc.items())
-            if sc["tab_f"] > best:
-                best = sc["tab_f"]
+            crit = sc.get("v_runs_shape_exact", 0.0) + sc["tab_f"]
+            if crit > best:
+                best = crit
                 torch.save(net.state_dict(), args.out.replace(".pt", "-best.pt"))
         print(msg, flush=True)
         torch.save(net.state_dict(), args.out)
@@ -205,6 +233,10 @@ def evaluate(net, data, dev, **decode):
                 if p is not None:
                     probs.append(p)
                     segs.append((s, e, lab, shape))
+            runs = [(s, e, fn.shape_runs(fr_, s, e)) for (s, e, _, _), fr_ in zip(segs, [frets] * len(segs))]
+            vr = metrics.voicing_scores(segs, runs)
+            if vr:
+                shape_rows.append({"runs_" + k: v for k, v in vr.items()})
             for th in PLAYED:
                 ests = [(s, e, fn.shape_from_probs(p, th)) for (s, e, _, _), p in zip(segs, probs)]
                 vs = metrics.voicing_scores(segs, ests)
@@ -215,7 +247,7 @@ def evaluate(net, data, dev, **decode):
     for k in keys:
         out["v_" + k] = float(np.mean([r[k] for r in shape_rows if k in r]))
     net.train()
-    show = ["note_f", "tab_f", "string_acc_matched"]
+    show = ["note_f", "tab_f", "string_acc_matched", "v_runs_shape_exact", "v_runs_pitchset", "v_runs_string_acc"]
     show += [f"v_{m}@{th}" for th in PLAYED for m in ("pitchset", "shape_exact")]
     return {k: out[k] for k in show if k in out}
 
@@ -272,5 +304,8 @@ if __name__ == "__main__":
     ap.add_argument("--weights", default=str(fn.WEIGHTS))
     ap.add_argument("--decode", nargs="*", default=[])
     ap.add_argument("--tones", action="store_true", help="train on electric versions too")
+    ap.add_argument("--synth", default="", help="synthetic chord pools, comma-separated")
+    ap.add_argument("--p_synth", type=float, default=0.5)
+    ap.add_argument("--init", default="", help="start from these weights")
     a = ap.parse_args()
     {"prep": lambda: prep(), "train": lambda: train(a), "score": lambda: score(a)}[a.cmd]()
