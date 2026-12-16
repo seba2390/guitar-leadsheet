@@ -80,9 +80,13 @@ def key_scores(ref, est):
     return {"key_weighted": float(w), "key_exact": float(w == 1.0)}
 
 
-def gt_shapes(notes, chords):
+def gt_shapes(notes, chords, min_share=0.0):
     """For each ground-truth chord segment, the shape actually fretted: per string,
-    the fret held longest within the segment (None if the string is silent)."""
+    the fret held longest within the segment (None if the string is silent).
+
+    With min_share, the *held* voicing, as a chord diagram shows it: a string
+    counts only if it sounds for at least that share of the segment, so a bass
+    note picked once or a string brushed in passing is left out."""
     out = []
     for s, e, lab in chords:
         dur = defaultdict(Counter)
@@ -90,7 +94,9 @@ def gt_shapes(notes, chords):
             ov = min(n["end"], e) - max(n["start"], s)
             if ov > 0.05:
                 dur[n["string"]][n["fret"]] += ov
-        shape = [dur[k].most_common(1)[0][0] if dur[k] else None for k in range(6)]
+        need = min_share * (e - s)
+        shape = [dur[k].most_common(1)[0][0] if dur[k] and sum(dur[k].values()) >= need else None
+                 for k in range(6)]
         out.append((s, e, lab, shape))
     return out
 

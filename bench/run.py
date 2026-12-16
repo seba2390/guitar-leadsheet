@@ -55,6 +55,8 @@ def evaluate_gs(truth, res):
         if res.get("shapes"):
             gt = metrics.gt_shapes(truth["notes"], truth["chords_performed"])
             sc.update(metrics.voicing_scores(gt, res["shapes"]))
+            held = metrics.gt_shapes(truth["notes"], truth["chords_performed"], min_share=0.25)
+            sc.update({"held_" + k: v for k, v in metrics.voicing_scores(held, res["shapes"]).items()})
     if res.get("notes") is not None:
         sc.update(metrics.note_scores(truth["notes"], res["notes"]))
     if res.get("tab_oracle") is not None:

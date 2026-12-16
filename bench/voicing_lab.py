@@ -95,7 +95,7 @@ def main():
         bp = features.basic_pitch(Path("x"), run) if how != "gt" else None
         if how == "v1":
             bp = {"notes": json.loads((Path("bench/runs/v1") / track.name / "notes.json").read_text())}
-        gt = metrics.gt_shapes(truth["notes"], truth["chords_performed"])
+        gt = metrics.gt_shapes(truth["notes"], truth["chords_performed"], float(opts.get("held", 0)))
         cands, segs = [], []
         for s, e, lab, shape in gt:
             if sum(f is not None for f in shape) < 2 or lab == "N":

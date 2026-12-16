@@ -30,6 +30,24 @@ def _rows(d):
     return d
 
 
+# Known annotation errors (https://github.com/marl/guitarset/issues/4 and /5):
+# two takes' notes are late by a constant, one note is doubled.
+NOTE_SHIFT = {"04_BN3-154-E_comp": -0.409, "04_Jazz1-200-B_comp": -0.309}
+
+
+def fix_notes(tid, notes):
+    shift = NOTE_SHIFT.get(tid, 0.0)
+    out = [{**n, "start": n["start"] + shift, "end": n["end"] + shift} for n in notes]
+    if tid == "02_Funk2-119-G_comp":  # the same note twice near 10.86 s: keep the longer
+        dup = [n for n in out if abs(n["start"] - 10.86) < 0.05]
+        for a in dup:
+            for b in dup:
+                if a is not b and a["string"] == b["string"] and a["pitch"] == b["pitch"] and \
+                        a["end"] - a["start"] < b["end"] - b["start"] and a in out:
+                    out.remove(a)
+    return out
+
+
 def truth_from_jams(jams: dict) -> dict:
     notes, chords, beats = [], [], []
     tempo = key = None
@@ -82,8 +100,10 @@ def unpack(shard: Path, out: Path):
             sf.write(d / "audio.wav", data.astype(np.float32), sr)
             truth = truth_from_jams(json.loads(r["jams"]))
             truth["id"] = tid
+            truth["notes"] = fix_notes(tid, truth["notes"])
             truth["style"] = tid.split("_")[1].rstrip("0123456789-ABCDEFGb#").split("-")[0]
             truth["take"] = "comp" if tid.endswith("comp") else "solo"
+            truth["fixed"] = True
             (d / "truth.json").write_text(json.dumps(truth))
             print(tid, flush=True)
 
@@ -98,3 +118,19 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def apply_fixes():
+    """Apply fix_notes to truth files unpacked before the fixes (once: marks them)."""
+    base = Path(__file__).resolve().parent / "data" / "guitarset" / "tracks"
+    for tid in list(NOTE_SHIFT) + ["02_Funk2-119-G_comp"]:
+        p = base / tid / "truth.json"
+        if not p.exists():
+            continue
+        t = json.loads(p.read_text())
+        if t.get("fixed"):
+            continue
+        t["notes"] = fix_notes(tid, t["notes"])
+        t["fixed"] = True
+        p.write_text(json.dumps(t))
+        print("fixed", tid)
