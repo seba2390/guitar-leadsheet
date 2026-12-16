@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Leadsheet
+GenericName=Lead sheet transcriber
+Comment=Turn a recording into a guitar lead sheet
+Exec=leadsheet
+Icon=leadsheet
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupWMClass=leadsheet

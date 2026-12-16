@@ -35,3 +35,42 @@ inherits = "release"
 lto = false
 codegen-units = 16
 incremental = true
+
+[package.metadata.deb]
+name = "leadsheet"
+maintainer = "Sebastian Yde Madsen <75695915+seba2390@users.noreply.github.com>"
+extended-description = "Turn a recording, or a YouTube or Instagram link, into a guitar lead sheet: key, tempo, chords with voicings, the strumming pattern and an engraved PDF. On first launch it installs its models once (about 2 GB)."
+section = "sound"
+depends = "$auto, python3 (>= 3.10), python3 (<< 3.13), python3-venv, python3-dev, build-essential, ffmpeg, lilypond (>= 2.24), fonts-urw-base35, git"
+assets = [
+    ["target/release/leadsheet", "usr/bin/", "755"],
+    ["../leadsheet/*.py", "usr/share/leadsheet/engine/leadsheet/", "644"],
+    ["../requirements.txt", "usr/share/leadsheet/engine/", "644"],
+    ["../requirements-madmom.txt", "usr/share/leadsheet/engine/", "644"],
+    ["packaging/linux/leadsheet.desktop", "usr/share/applications/", "644"],
+    ["assets/icon.png", "usr/share/icons/hicolor/512x512/apps/leadsheet.png", "644"],
+    ["../README.md", "usr/share/doc/leadsheet/", "644"],
+    ["../LICENSE", "usr/share/doc/leadsheet/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "leadsheet"
+summary = "Turn a recording into a guitar lead sheet"
+assets = [
+    { source = "target/release/leadsheet", dest = "/usr/bin/leadsheet", mode = "755" },
+    { source = "../leadsheet/*.py", dest = "/usr/share/leadsheet/engine/leadsheet/", mode = "644" },
+    { source = "../requirements.txt", dest = "/usr/share/leadsheet/engine/requirements.txt", mode = "644" },
+    { source = "../requirements-madmom.txt", dest = "/usr/share/leadsheet/engine/requirements-madmom.txt", mode = "644" },
+    { source = "packaging/linux/leadsheet.desktop", dest = "/usr/share/applications/leadsheet.desktop", mode = "644" },
+    { source = "assets/icon.png", dest = "/usr/share/icons/hicolor/512x512/apps/leadsheet.png", mode = "644" },
+    { source = "../README.md", dest = "/usr/share/doc/leadsheet/README.md", mode = "644", doc = true },
+    { source = "../LICENSE", dest = "/usr/share/licenses/leadsheet/LICENSE", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+"python3.11" = "*"
+"python3.11-devel" = "*"
+gcc-c++ = "*"
+"/usr/bin/ffmpeg" = "*"
+lilypond = ">= 2.24"
+git = "*"

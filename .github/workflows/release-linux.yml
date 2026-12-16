@@ -1,0 +1,111 @@
+# Builds the Linux downloads (.tar.gz, .deb, .rpm for x86_64 and ARM64) and attaches them to
+# a release. Runs when a release is published, or by hand to (re)attach them to an existing one.
+name: Linux release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to (e.g. v0.1.0)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      # A release builds its own tag; a run by hand builds the branch it was started from.
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries (GPUI)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libzstd-dev libasound2-dev rpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb,cargo-generate-rpm
+      - name: Build
+        run: LEADSHEET_RELEASE=1 cargo build --release --locked
+      - name: Package (.tar.gz, .deb, .rpm)
+        run: |
+          version="${TAG#v}"
+          dir="leadsheet-$TAG-linux-${{ matrix.arch }}"
+          mkdir -p dist "$dir/engine/leadsheet"
+          cp target/release/leadsheet packaging/linux/leadsheet.desktop packaging/linux/install.sh "$dir/"
+          cp assets/icon.png "$dir/leadsheet.png"
+          cp ../leadsheet/*.py "$dir/engine/leadsheet/"
+          cp ../requirements.txt ../requirements-madmom.txt "$dir/engine/"
+          cp ../README.md ../LICENSE "$dir/"
+          tar -czf "dist/$dir.tar.gz" "$dir"
+          cargo deb --no-build --output dist/
+          cargo generate-rpm --output dist/
+          ls -l dist
+      - name: Check the packages
+        run: |
+          rpm -qpl dist/*.rpm
+          rpm -qpR dist/*.rpm
+          dpkg-deb -c dist/*.deb
+          dpkg-deb -I dist/*.deb
+          tar -tzf dist/*.tar.gz
+          # The per-user install, into a scratch home.
+          home=$(mktemp -d); tar -xzf dist/*.tar.gz -C "$home"
+          HOME="$home" "$home"/leadsheet-*/install.sh
+          test -x "$home/.local/bin/leadsheet"
+          test -f "$home/.local/share/leadsheet/engine/leadsheet/__main__.py"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Installs the engine the way the app does on first launch, then transcribes a short
+  # test tone, so a Linux engine that no longer installs or runs shows up here.
+  engine:
+    name: Engine (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # A release builds its own tag; a run by hand builds the branch it was started from.
+      - uses: actions/checkout@v4
+      - name: System packages (what the .deb depends on)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3 python3-venv python3-dev build-essential ffmpeg lilypond fonts-urw-base35 git
+      - name: Install the engine
+        run: |
+          python3 -m venv engine
+          engine/bin/pip install -q --upgrade pip
+          engine/bin/pip install -q cython "numpy<2" "setuptools<81" wheel
+          engine/bin/pip install -q -r requirements.txt
+          engine/bin/pip install -q --no-build-isolation -r requirements-madmom.txt
+      - name: Transcribe a test recording
+        run: |
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=196:duration=12" \
+            -f lavfi -i "sine=frequency=247:duration=12" -filter_complex amix=inputs=2 test.wav
+          engine/bin/python -u -m leadsheet test.wav --work work
+          ls work/test
+          test -f work/test/leadsheet.pdf
