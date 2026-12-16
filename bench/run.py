@@ -98,7 +98,7 @@ def summarize(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", default="v2")
-    ap.add_argument("--set", default="guitarset", choices=["guitarset", "songs", "band", "acoustic"])
+    ap.add_argument("--set", default="guitarset", choices=["guitarset", "songs", "band", "acoustic", "wide"])
     ap.add_argument("--split", default="dev")
     ap.add_argument("--take", default="comp", choices=["comp", "solo", "all"])
     ap.add_argument("--limit", type=int, default=0)
@@ -117,6 +117,11 @@ def main():
         tracks = sorted(d for d in SONGS.iterdir() if (d / "truth.json").exists()
                         and list(d.glob("download.*"))
                         and (args.set == "songs" or json.loads((d / "truth.json").read_text()).get("set", "band") == args.set))
+        if args.split in ("dev", "test"):
+            # songs: a fixed half each, by name (decide on dev, report test)
+            import hashlib
+            half = {"dev": 0, "test": 1}[args.split]
+            tracks = [t for t in tracks if int(hashlib.md5(t.name.encode()).hexdigest(), 16) % 2 == half]
     if args.only:
         tracks = [t for t in tracks if args.only in t.name]
     if args.limit:

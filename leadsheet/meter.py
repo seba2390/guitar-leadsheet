@@ -65,9 +65,14 @@ def track(act, options=None):
     compound = choice in ("6/8", "9/8", "12/8") or (
         choice in ("auto", "auto+odd") and sub["triplet"] > 0.62 and sub["even"] > 0.6)
     feel = "straight"
+    shuffle_bpm = float(options.get("shuffle_bpm", 95))
+    if compound and choice in ("auto", "auto+odd") and 60.0 / ibi >= shuffle_bpm:
+        # a fast beat split in three is written 4/4 with a shuffle feel; 12/8 and
+        # 6/8 are for slow triplet music (ballads, slow blues)
+        compound, feel = False, "shuffle"
     if compound:
         label, unit, feel = f"{bpb * 3}/8", 8, "compound"
-    elif sub["triplet"] > 0.6:
+    elif feel == "straight" and sub["triplet"] > 0.6:
         feel = "swing"
     return {"beats": beats.tolist(), "beat_pos": pos.tolist(), "beats_per_bar": bpb,
             "first_downbeat": first, "downbeat_strength": strength.tolist(),

@@ -65,6 +65,65 @@ ACOUSTIC = [
 ]
 
 
+# A wider spread, added after the first two sets: jazz and bossa, blues, funk and
+# neo-soul, Latin, metal, open and dropped tunings, odd meters, recent pop and
+# indie, and songs not in English. Meter None: not scored (no clear consensus).
+WIDE = [
+    ("Frank Sinatra", "Fly Me To The Moon", "Frank Sinatra Fly Me To The Moon official audio", "4/4", None, "jazz"),
+    ("Norah Jones", "Dont Know Why", "Norah Jones Don't Know Why official video", "4/4", None, "jazz pop"),
+    ("Eva Cassidy", "Autumn Leaves", "Eva Cassidy Autumn Leaves", None, None, "jazz"),
+    ("Joao Gilberto", "Chega De Saudade", "Joao Gilberto Chega de Saudade 1959", "4/4", None, "bossa nova"),
+    ("Antonio Carlos Jobim", "Corcovado", "Joao Gilberto Corcovado Getz Gilberto", "4/4", None, "bossa nova"),
+    ("Stevie Ray Vaughan", "Pride And Joy", "Stevie Ray Vaughan Pride and Joy official audio", "4/4", None, "blues"),
+    ("B.B. King", "The Thrill Is Gone", "BB King The Thrill Is Gone official audio", "4/4", None, "blues"),
+    ("Eric Clapton", "Before You Accuse Me", "Eric Clapton Before You Accuse Me unplugged", "4/4", None, "blues"),
+    ("Stevie Wonder", "Isnt She Lovely", "Stevie Wonder Isn't She Lovely audio", "4/4", None, "soul"),
+    ("Childish Gambino", "Redbone", "Childish Gambino Redbone official audio", "4/4", None, "neo-soul"),
+    ("Red Hot Chili Peppers", "Snow Hey Oh", "Red Hot Chili Peppers Snow (Hey Oh) official audio", "4/4", None, "funk rock"),
+    ("Bill Withers", "Lovely Day", "Bill Withers Lovely Day official audio", "4/4", None, "soul"),
+    ("Amy Winehouse", "Valerie", "Amy Winehouse Valerie Mark Ronson official audio", "4/4", None, "soul"),
+    ("John Mayer", "Gravity", "John Mayer Gravity official audio", "6/8", None, "blues pop"),
+    ("Daniel Caesar", "Get You", "Daniel Caesar Get You official audio", "4/4", None, "r&b"),
+    ("Gipsy Kings", "Bamboleo", "Gipsy Kings Bamboleo official audio", "4/4", None, "rumba flamenca"),
+    ("Buena Vista Social Club", "Chan Chan", "Buena Vista Social Club Chan Chan", "4/4", None, "son cubano"),
+    ("Manu Chao", "Clandestino", "Manu Chao Clandestino official audio", "4/4", None, "latin folk"),
+    ("Juanes", "A Dios Le Pido", "Juanes A Dios Le Pido official audio", "4/4", None, "latin pop"),
+    ("Metallica", "Nothing Else Matters", "Metallica Nothing Else Matters official audio", "6/8", None, "metal"),
+    ("Nirvana", "Smells Like Teen Spirit", "Nirvana Smells Like Teen Spirit official audio", "4/4", None, "grunge"),
+    ("Foo Fighters", "Everlong", "Foo Fighters Everlong official audio", "4/4", None, "alt rock"),
+    ("AC/DC", "Highway To Hell", "AC/DC Highway to Hell official audio", "4/4", None, "hard rock"),
+    ("Guns N Roses", "Sweet Child O Mine", "Guns N' Roses Sweet Child O' Mine official audio", "4/4", None, "hard rock"),
+    ("Nick Drake", "Pink Moon", "Nick Drake Pink Moon", "4/4", None, "folk (open tuning)"),
+    ("Joni Mitchell", "Big Yellow Taxi", "Joni Mitchell Big Yellow Taxi official audio", "4/4", None, "folk (open tuning)"),
+    ("Led Zeppelin", "Going To California", "Led Zeppelin Going to California remaster", "4/4", None, "folk rock (double drop D)"),
+    ("The Rolling Stones", "Honky Tonk Women", "Rolling Stones Honky Tonk Women official audio", "4/4", None, "rock (open G)"),
+    ("Jose Gonzalez", "Heartbeats", "Jose Gonzalez Heartbeats official", "4/4", None, "indie folk"),
+    ("Pink Floyd", "Money", "Pink Floyd Money 2011 remaster", "7/4", None, "odd meter"),
+    ("Peter Gabriel", "Solsbury Hill", "Peter Gabriel Solsbury Hill official audio", "7/4", None, "odd meter"),
+    ("Sting", "Seven Days", "Sting Seven Days official audio", "5/4", None, "odd meter"),
+    ("The Beatles", "Norwegian Wood", "The Beatles Norwegian Wood remastered", "3/4", None, "waltz"),
+    ("Chris Stapleton", "Tennessee Whiskey", "Chris Stapleton Tennessee Whiskey official audio", "6/8", None, "country soul"),
+    ("Sam Cooke", "A Change Is Gonna Come", "Sam Cooke A Change Is Gonna Come official audio", "6/8", None, "soul"),
+    ("Dolly Parton", "Jolene", "Dolly Parton Jolene official audio", "4/4", None, "country"),
+    ("Johnny Cash", "Ring Of Fire", "Johnny Cash Ring of Fire official audio", "4/4", None, "country"),
+    ("Phoebe Bridgers", "Motion Sickness", "Phoebe Bridgers Motion Sickness official audio", "4/4", None, "indie"),
+    ("Arctic Monkeys", "Do I Wanna Know", "Arctic Monkeys Do I Wanna Know official audio", "4/4", None, "indie rock"),
+    ("Tame Impala", "The Less I Know The Better", "Tame Impala The Less I Know The Better official audio", "4/4", None, "psych pop"),
+    ("Vance Joy", "Riptide", "Vance Joy Riptide official audio", "4/4", None, "indie pop"),
+    ("Harry Styles", "Watermelon Sugar", "Harry Styles Watermelon Sugar official audio", "4/4", None, "pop"),
+    ("Billie Eilish", "Happier Than Ever", "Billie Eilish Happier Than Ever official audio", None, None, "pop"),
+    ("Taylor Swift", "Love Story", "Taylor Swift Love Story official audio", "4/4", None, "country pop"),
+    ("Extreme", "More Than Words", "Extreme More Than Words official audio", "4/4", None, "acoustic rock"),
+    ("Simon & Garfunkel", "The Boxer", "Simon Garfunkel The Boxer audio", "4/4", None, "folk"),
+    ("Bob Marley", "Redemption Song", "Bob Marley Redemption Song official audio", "4/4", None, "reggae folk"),
+    ("Bob Marley", "Three Little Birds", "Bob Marley Three Little Birds official audio", "4/4", None, "reggae"),
+    ("Edith Piaf", "La Vie En Rose", "Edith Piaf La Vie en Rose 1947", "4/4", None, "chanson"),
+    ("Zaz", "Je Veux", "Zaz Je veux clip officiel", "4/4", None, "chanson"),
+    ("Caetano Veloso", "Leaozinho", "Caetano Veloso Leaozinho", "4/4", None, "mpb"),
+    ("Kyu Sakamoto", "Sukiyaki", "Kyu Sakamoto Ue o Muite Arukou", "4/4", None, "kayokyoku"),
+]
+
+
 def _get(url):
     import ssl
     import certifi
@@ -110,7 +169,7 @@ def slug(text):
 def fetch():
     import yt_dlp
     ROOT.mkdir(parents=True, exist_ok=True)
-    for group, songs in (("band", SONGS), ("acoustic", ACOUSTIC)):
+    for group, songs in (("band", SONGS), ("acoustic", ACOUSTIC), ("wide", WIDE)):
         for artist, title, query, meter, bpm, genre in songs:
             try:
                 _fetch_one(yt_dlp, group, artist, title, query, meter, bpm, genre)
@@ -264,7 +323,10 @@ def score_song(truth, res):
         PCN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
         from . import metrics
         sc.update(metrics.key_scores(f"{PCN[r]} {mode}", res["key"]))
-    sc["meter_acc"] = float(res.get("meter_label") == truth["meter"])
+    if truth.get("meter"):
+        same = {"6/8": "12/8"}  # the same compound feel, written in bars of 2 or 4
+        sc["meter_acc"] = float(same.get(res.get("meter_label"), res.get("meter_label"))
+                                == same.get(truth["meter"], truth["meter"]))
     if truth.get("bpm"):
         from . import metrics
         sc.update(metrics.tempo_scores(truth["bpm"], res["bpm"]))

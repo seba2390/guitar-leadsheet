@@ -283,7 +283,7 @@ def lily_source(res, with_tab=False) -> str:
 
     info = (
         f"\\line {{ \\sans \\fontsize #-0.5 {{ \\with-color {GREY} \"Key\" \"{meta['key']}\" "
-        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{time_sig}{' swing' if meta.get('feel') == 'swing' else ''}\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
+        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{time_sig}{(' ' + meta['feel']) if meta.get('feel') in ('swing', 'shuffle') else ''}\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
         f"\\concat {{ \\fontsize #-2 \\raise #0.6 \\note-by-number #2 #{1 if beat_dur == '4.' else 0} #UP \" = {bpm}\" }} }} }}"
     )
     return f"""\\version "2.24.0"
@@ -368,7 +368,7 @@ def markdown_summary(res) -> str:
     lines = [f"# {meta['title']}", "",
              f"- **Key:** {meta['key']}",
              f"- **Tempo:** {meta['bpm']} BPM ({unit})",
-             f"- **Meter:** {time_sig}" + (" (swing)" if meta.get("feel") == "swing" else ""),
+             f"- **Meter:** {time_sig}" + (f" ({meta['feel']})" if meta.get("feel") in ("swing", "shuffle") else ""),
              f"- **Chord changes:** {len(segments)}", "",
              "## Chords used", "", "| Chord | Shape (low E → high E) | Times played |", "|---|---|---|"]
     for c in vocab:

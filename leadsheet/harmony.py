@@ -51,7 +51,8 @@ def _third(q):
     return None
 
 
-def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.12) -> dict:
+def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.12,
+                quality_check=1.0, cadence=0.5, last=0.15, first=0.10) -> dict:
     """Key from madmom's key network and the chords' fit to each major scale,
     then the mode from the chord the music rests on (as in `tonality`)."""
     dur = np.zeros(12)       # beats per root
@@ -87,10 +88,24 @@ def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.12) ->
     # tonal centre: where the music rests (time, the final chord, the network's tonic)
     weight = np.zeros(12)
     for s in segments:
-        weight[s["root"]] += s["beats"]
+        # a chord counts for its root as tonic only with the third the scale gives
+        # that degree (F# major in B minor is the dominant, not an F# Phrygian tonic)
+        want = DIATONIC_MAJOR.get((s["root"] - scale_major) % 12)
+        th = _third(s["quality"])
+        clash = th is not None and ((want == "" and th != "maj") or (want == "m" and th != "min"))
+        weight[s["root"]] += s["beats"] * (1 - quality_check if clash else 1.0)
+    # cadences: a major chord a fifth above resolving down (V-I), or a fourth (IV-I)
+    for a, b in zip(segments, segments[1:]):
+        if a["root"] == b["root"]:
+            continue
+        step = (a["root"] - b["root"]) % 12
+        if step == 7 and _third(a["quality"]) in ("maj", None):
+            weight[b["root"]] += cadence * b["beats"]
+        elif step == 5:
+            weight[b["root"]] += 0.5 * cadence * b["beats"]
     if segments:
-        weight[segments[-1]["root"]] += 0.15 * total
-        weight[segments[0]["root"]] += 0.10 * total
+        weight[segments[-1]["root"]] += last * total
+        weight[segments[0]["root"]] += first * total
     for c in range(24):
         tonic = (c % 12 + 9) % 12
         weight[tonic] += net_tonic * total * p[c]

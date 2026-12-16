@@ -26,7 +26,7 @@ pub struct Meta {
     /// 8 in compound meters, where a beat is a dotted quarter.
     #[serde(default)]
     pub beat_unit: Option<u32>,
-    /// "straight", "swing" or "compound".
+    /// "straight", "swing", "shuffle" or "compound".
     #[serde(default)]
     pub feel: Option<String>,
 }
@@ -42,7 +42,7 @@ impl Meta {
     /// "4/4 swing", "6/8".
     pub fn meter_label(&self) -> String {
         match self.feel.as_deref() {
-            Some("swing") => format!("{} swing", self.time_signature()),
+            Some(feel @ ("swing" | "shuffle")) => format!("{} {feel}", self.time_signature()),
             _ => self.time_signature(),
         }
     }

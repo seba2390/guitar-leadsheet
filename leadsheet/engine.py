@@ -141,7 +141,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         s["beat_in_bar"] = (s["b0"] - first_down) % bpb + 1
 
     # ---- key and mode
-    tonal = harmony.tonality_v2(segs, keyp)
+    key_opts = {k[4:]: float(v) for k, v in options.items() if k.startswith("key_")}
+    tonal = harmony.tonality_v2(segs, keyp, **key_opts)
     flats = tonal["flats"]
     for s in segs:
         s["chord"] = harmony.label(s["root"], s["quality"], s["bass"], flats)
@@ -158,7 +159,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
 
     # ---- tablature (every note, on a string)
     notes = bp["notes"]
-    tab_notes = tab.assign(notes, segs, beats) if notes else []
+    tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
+    tab_notes = tab.assign(notes, segs, beats, tab_params) if notes else []
     timings["tab"] = time.time() - t; t = time.time()
 
     pattern = right_hand_pattern(notes, list(beats), beat_pos, bpb,

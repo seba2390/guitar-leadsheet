@@ -13,7 +13,31 @@ MAX_FRET = 19
 GROUP_S = 0.035
 
 PARAMS = {"move": 0.22, "height": 0.035, "span": 0.18, "open": 0.05, "shape": 0.8, "top": 40,
-          "high_string_low_fret": 0.0}
+          "high_string_low_fret": 0.0,
+          # clean-up before placing: notes quieter than this share of the loud ones,
+          # shorter than min_dur, or outside the held chord and quieter than off_shape
+          "min_amp": 0.0, "min_dur": 0.0, "off_shape": 0.0}
+
+
+def clean(notes, shape_at, params):
+    """Drop what is most likely not played: faint notes, blips, and quiet notes
+    that are not in the chord being held (overtones, string noise)."""
+    if not notes:
+        return notes
+    loud = float(np.percentile([n["amp"] for n in notes], 90)) or 1.0
+    out = []
+    for n in notes:
+        rel = n["amp"] / loud
+        if rel < params["min_amp"] or n["end"] - n["start"] < params["min_dur"]:
+            continue
+        if params["off_shape"] > 0 and rel < params["off_shape"]:
+            shape = shape_at(n["start"])
+            if shape is not None:
+                pcs = {(TUNING[i] + f) % 12 for i, f in enumerate(shape) if f is not None}
+                if pcs and n["pitch"] % 12 not in pcs:
+                    continue
+        out.append(n)
+    return out
 
 
 def groups(notes, window=GROUP_S):
@@ -86,6 +110,9 @@ def assign(notes, segments=None, beats=None, params=None):
             return segs[k].get("shape")
         return None
 
+    notes = clean(notes, shape_at, params)
+    if not notes:
+        return []
     gs = groups(notes)
     cands = []
     for g in gs:
