@@ -91,8 +91,8 @@ Measured with `bench/` (see its scripts) on two references, never on data the en
 | GuitarSet held-out: voicing exactly right | 23% | 36% |
 | GuitarSet held-out: voicing has the right notes | 30% | 38% |
 | GuitarSet held-out: chord-shape strings right | 61% | 77% |
-| GuitarSet held-out: tab notes on the right string | 80% | 89% |
-| EGDB (electric): tab notes on the right string | 52% | 76–80% |
+| GuitarSet held-out: tab notes on the right string | no tab | 89% |
+| EGDB (electric): tab notes on the right string | no tab | 76–80% |
 | Songs: time on chords the sheet uses | | 90% |
 | Songs: key right | | 65% |
 | Songs: meter right | | 92% |
