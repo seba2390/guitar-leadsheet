@@ -27,8 +27,11 @@ def v1(track, out, truth, opts):
     if opts.get("fresh"):
         for f in out.glob("*.json"):
             f.unlink()
-    audio = _audio(track)
-    meta, segments, vocab, pattern = analyze(audio, audio, out, track.name)
+    if list(track.glob("download.*")):  # a song: separated like the 0.1.0 app did
+        mix, guitar = _song_audio(track, out, opts)
+    else:
+        mix = guitar = _audio(track)
+    meta, segments, vocab, pattern = analyze(mix, guitar, out, track.name)
     rh = json.loads((out / "rhythm.json").read_text())
     bpb = meta["beats_per_bar"]
     shift = meta["downbeat_shift_beats"]
@@ -42,7 +45,8 @@ def v1(track, out, truth, opts):
     shapes = [(s["start"], s["end"], s["shape"]) for s in segments]
     notes = json.loads((out / "notes.json").read_text())
     return {"beats": beats, "downbeats": downs, "bpm": meta["bpm"], "meter": bpb, "key": key,
-            "chords": chords, "shapes": shapes, "notes": notes}
+            "chords": chords, "shapes": shapes, "notes": notes, "segments": segments,
+            "meter_label": f"{bpb}/4"}
 
 
 def _song_audio(track, out, opts):

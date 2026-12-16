@@ -142,7 +142,8 @@ def _clip(seed):
                 break
             down = rng.random() < 0.6
             order = range(6) if down else range(5, -1, -1)
-            gap = rng.uniform(0.005, 0.035)
+            # a strum, or now and then the shape picked string by string
+            gap = rng.uniform(0.005, 0.035) if rng.random() < 0.75 else rng.uniform(0.08, 0.3)
             # sometimes only part of the shape is struck (bass note, top strings)
             strings = [s for s in order if shape[s] >= 0]
             if rng.random() < 0.25 and len(strings) > 3:

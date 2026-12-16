@@ -168,7 +168,7 @@ def train(args):
     va = load(set(args.val.split(","))) if args.val else []
     sy = load_synth(args.synth.split(",")) if args.synth else None
     print(f"train {len(tr)} tracks, val {len(va)}, synthetic {len(sy or [])}", flush=True)
-    net = fn.build().to(dev)
+    net = fn.build(hidden=args.hidden, ch=args.ch).to(dev)
     if args.init:
         net.load_state_dict(torch.load(args.init, map_location=dev))
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -279,7 +279,7 @@ def score(args):
     import torch
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    net = fn.build().to(dev)
+    net = fn.build(hidden=args.hidden, ch=args.ch).to(dev)
     net.load_state_dict(torch.load(args.weights, map_location=dev))
     data = load(set(args.players.split(",")))
     decode = {k: float(v) for k, v in (a.split("=", 1) for a in args.decode)}
@@ -307,5 +307,7 @@ if __name__ == "__main__":
     ap.add_argument("--synth", default="", help="synthetic chord pools, comma-separated")
     ap.add_argument("--p_synth", type=float, default=0.5)
     ap.add_argument("--init", default="", help="start from these weights")
+    ap.add_argument("--hidden", type=int, default=192)
+    ap.add_argument("--ch", type=int, default=48)
     a = ap.parse_args()
     {"prep": lambda: prep(), "train": lambda: train(a), "score": lambda: score(a)}[a.cmd]()

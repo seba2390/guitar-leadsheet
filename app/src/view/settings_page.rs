@@ -5,12 +5,14 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Disableable as _, Sizable as _, StyledExt as _};
+use gpui_kit::component::{Disableable as _, Sizable as _, StyledExt as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{AppView, error_box, group, page_header, setting_row};
-use crate::components::{self, BUNDLED, ENGINE, Part, SEPARATIONS, SYSTEM, Separation, size_label};
+use crate::components::{
+    self, BUNDLED, ENGINE, Kind, Part, SEPARATIONS, SYSTEM, Separation, size_label,
+};
 use crate::palette::Palette;
 use crate::pipeline;
 use crate::settings::Appearance;
@@ -210,31 +212,7 @@ impl AppView {
             facts.push(format!("License: {}", s.license));
         }
         let mut buttons: Vec<AnyElement> = Vec::new();
-        if self.removing == Some(s.id) {
-            buttons.push(
-                Button::new(("sep-keep", s.id.len()))
-                    .ghost()
-                    .xsmall()
-                    .label("Keep")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.removing = None;
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-            );
-            buttons.push(
-                Button::new(("sep-remove-yes", s.id.len()))
-                    .danger()
-                    .xsmall()
-                    .label(format!("Remove {}", size_label(s.size())))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        s.remove();
-                        this.removing = None;
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-            );
-        } else if !downloading {
+        if !downloading {
             if !chosen && (installed || s.files.is_empty()) {
                 buttons.push(
                     Button::new(("sep-use", s.id.len()))
@@ -256,7 +234,11 @@ impl AppView {
                         .xsmall()
                         .label(format!("Download {}", size_label(s.size())))
                         .disabled(busy)
-                        .on_click(cx.listener(move |this, _, _, cx| this.download(s, cx)))
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| {
+                                this.open_details(s, window, cx)
+                            }),
+                        )
                         .into_any_element(),
                 );
             } else if !s.files.is_empty() {
@@ -265,35 +247,77 @@ impl AppView {
                         .ghost()
                         .xsmall()
                         .label("Remove…")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.removing = Some(s.id);
-                            cx.notify();
-                        }))
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| this.ask_remove(s, window, cx)),
+                        )
                         .into_any_element(),
                 );
             }
         }
         let problem = (chosen && !installed && !downloading)
             .then_some("Not downloaded yet: it downloads with the next song");
+        let hover = p.hover;
+        let has_files = !s.files.is_empty();
+        let icon = if has_files {
+            Kind::Separation
+        } else {
+            Kind::Reader
+        };
         div()
             .flex()
             .items_center()
-            .gap_6()
+            .gap_4()
             .px_4()
             .py_3()
             .child(
                 div()
+                    .flex_none()
+                    .size(px(32.))
+                    .rounded_md()
+                    .bg(p.chip)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        gpui_kit::component::Icon::new(kind_icon(icon))
+                            .size(px(16.))
+                            .text_color(p.accent),
+                    ),
+            )
+            .child(
+                div()
+                    .id(("sep-row", s.id.len()))
                     .flex()
                     .flex_col()
                     .flex_1()
                     .gap_0p5()
                     .min_w_0()
+                    .rounded_md()
+                    .when(has_files, |d| {
+                        d.cursor_pointer().hover(move |d| d.bg(hover)).on_click(
+                            cx.listener(move |this, _, window, cx| {
+                                this.open_details(s, window, cx)
+                            }),
+                        )
+                    })
                     .child(
                         div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
                             .text_sm()
                             .font_medium()
                             .text_color(p.ink)
-                            .child(s.name),
+                            .child(s.name)
+                            .when(has_files, |d| {
+                                d.child(
+                                    gpui_kit::component::Icon::new(
+                                        gpui_kit::assets::IconName::ChevronRight,
+                                    )
+                                    .size(px(13.))
+                                    .text_color(p.faint),
+                                )
+                            }),
                     )
                     .child(div().text_xs().text_color(p.muted).child(s.note))
                     .when(!s.link.is_empty(), |d| {
@@ -342,6 +366,242 @@ impl AppView {
                     })
                     .children(buttons),
             )
+    }
+
+    /// Pistachio's model dialog, opened by the row or its buttons: what
+    /// exactly is downloaded (each file with its symbol, name, purpose, link
+    /// and size), from where, to where, under which license; then Download,
+    /// or Use and Remove once it is here.
+    fn open_details(
+        &mut self,
+        s: &'static Separation,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if s.files.is_empty() {
+            return;
+        }
+        let this = cx.entity().downgrade();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let p = Palette::current(cx);
+            let Some(view) = this.upgrade() else {
+                return dialog;
+            };
+            let state = view.read(cx);
+            let installed = s.installed();
+            let chosen = state.settings.transcription.separation == s.id;
+            let downloading = state.downloading == Some(s.id);
+            let busy = state.downloading.is_some() || !state.engine_ready;
+            let files = s.files.iter().enumerate().map(|(i, f)| {
+                part_row(
+                    ("dl-file", i),
+                    Kind::Model,
+                    f.name,
+                    s.page(),
+                    &format!("{} · {}", f.note, f.file),
+                    size_label(f.size),
+                    &p,
+                )
+            });
+            let total = if downloading {
+                format!(
+                    "{} of {}",
+                    size_label(s.downloaded().min(s.size())),
+                    size_label(s.size())
+                )
+            } else {
+                format!(
+                    "{} · {} on disk",
+                    size_label(s.size()),
+                    size_label(s.size())
+                )
+            };
+            let mut buttons: Vec<AnyElement> = Vec::new();
+            let close = Button::new("dialog-close")
+                .outline()
+                .label(if installed { "Done" } else { "Cancel" })
+                .on_click(|_, window, cx| window.close_dialog(cx));
+            if installed {
+                let this_rm = this.clone();
+                buttons.push(
+                    Button::new("dialog-remove")
+                        .danger()
+                        .label(format!("Remove {}", size_label(s.size())))
+                        .on_click(move |_, window, cx| {
+                            window.close_dialog(cx);
+                            let this = this_rm.clone();
+                            if let Some(view) = this.upgrade() {
+                                view.update(cx, |v, cx| v.ask_remove(s, window, cx));
+                            }
+                        })
+                        .into_any_element(),
+                );
+                buttons.push(close.into_any_element());
+                if !chosen {
+                    let this_use = this.clone();
+                    buttons.push(
+                        Button::new("dialog-use")
+                            .primary()
+                            .label("Use")
+                            .on_click(move |_, window, cx| {
+                                window.close_dialog(cx);
+                                let _ = this_use.update(cx, |v, cx| {
+                                    v.settings.transcription.separation = s.id.into();
+                                    v.settings.save();
+                                    cx.notify();
+                                });
+                            })
+                            .into_any_element(),
+                    );
+                }
+            } else {
+                buttons.push(close.into_any_element());
+                let this_dl = this.clone();
+                buttons.push(
+                    Button::new("dialog-download")
+                        .primary()
+                        .label(if downloading {
+                            "Downloading…".to_string()
+                        } else {
+                            format!("Download {}", size_label(s.size()))
+                        })
+                        .disabled(busy)
+                        .on_click(move |_, window, cx| {
+                            window.close_dialog(cx);
+                            let _ = this_dl.update(cx, |v, cx| v.download(s, cx));
+                        })
+                        .into_any_element(),
+                );
+            }
+            dialog
+                .title(if installed {
+                    s.name.to_string()
+                } else {
+                    format!("Download {}?", s.name)
+                })
+                .w(px(600.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .child(div().text_sm().text_color(p.muted).child(s.note))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .rounded_lg()
+                                .border_1()
+                                .border_color(p.border)
+                                .child(
+                                    div()
+                                        .px_3()
+                                        .pt_2()
+                                        .pb_1()
+                                        .text_xs()
+                                        .text_color(p.muted)
+                                        .child(if installed {
+                                            "On this computer"
+                                        } else {
+                                            "Missing on this computer"
+                                        }),
+                                )
+                                .children(files)
+                                .child(
+                                    div()
+                                        .flex()
+                                        .w_full()
+                                        .px_3()
+                                        .py_2()
+                                        .border_t_1()
+                                        .border_color(p.border)
+                                        .text_sm()
+                                        .text_color(p.ink)
+                                        .child(div().flex_1().child(if installed {
+                                            "Downloaded"
+                                        } else {
+                                            "Download"
+                                        }))
+                                        .child(total),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_0p5()
+                                .text_xs()
+                                .text_color(p.muted)
+                                .child(
+                                    div()
+                                        .flex()
+                                        .gap_x_1p5()
+                                        .child(format!("License: {}", s.license))
+                                        .child("·")
+                                        .child(web_link("dialog-src", s.link, &p)),
+                                )
+                                .child(div().child(format!(
+                                    "Comes from Hugging Face (huggingface.co/adefossez/{}) and \
+                                     goes to {}",
+                                    s.repo,
+                                    short_path(&s.folder())
+                                ))),
+                        ),
+                )
+                .footer(
+                    div()
+                        .flex()
+                        .w_full()
+                        .justify_end()
+                        .gap_2()
+                        .children(buttons),
+                )
+        });
+    }
+
+    /// Pistachio's remove dialog: what goes, and how much room it gives back.
+    fn ask_remove(&mut self, s: &'static Separation, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity().downgrade();
+        let in_use = self.settings.transcription.separation == s.id;
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let p = Palette::current(cx);
+            let this = this.clone();
+            let mut text = format!(
+                "Deletes its {} in {}. You can download it again here whenever you like.",
+                size_label(s.size()),
+                short_path(&s.folder())
+            );
+            if in_use {
+                text.push_str(" It is the model in use, so the next song downloads it again.");
+            }
+            dialog
+                .title(format!("Remove {}?", s.name))
+                .w(px(460.))
+                .child(div().text_sm().text_color(p.muted).child(text))
+                .footer(
+                    div()
+                        .flex()
+                        .w_full()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("remove-cancel")
+                                .outline()
+                                .label("Cancel")
+                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                        )
+                        .child(
+                            Button::new("remove-yes")
+                                .danger()
+                                .label(format!("Remove {}", size_label(s.size())))
+                                .on_click(move |_, window, cx| {
+                                    window.close_dialog(cx);
+                                    s.remove();
+                                    let _ = this.update(cx, |_, cx| cx.notify());
+                                }),
+                        ),
+                )
+        });
     }
 
     fn download(&mut self, s: &'static Separation, cx: &mut Context<Self>) {
@@ -543,11 +803,105 @@ fn web_link(id: impl Into<ElementId>, url: &'static str, p: &Palette) -> impl In
         .text_color(p.muted)
         .hover(move |d| d.text_color(ink).underline())
         .child(shown)
-        .on_click(move |_, _, cx| cx.open_url(url))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            cx.open_url(url);
+        })
 }
 
-/// The parts of the engine: each with what it does, its size, license and a
-/// link to where it comes from (Pistachio's download details).
+/// The symbol of a kind of part.
+pub(super) fn kind_icon(kind: Kind) -> gpui_kit::assets::IconName {
+    use gpui_kit::assets::IconName as I;
+    match kind {
+        Kind::Separation => I::Split,
+        Kind::Model => I::BrainCircuit,
+        Kind::Rhythm => I::Drum,
+        Kind::Notes => I::Guitar,
+        Kind::Data => I::ChartColumn,
+        Kind::Library => I::Package,
+        Kind::Reader => I::AudioWaveform,
+        Kind::Program => I::HardDrive,
+        Kind::Engraver => I::Music,
+    }
+}
+
+/// `~/Library/…` for a path in the home folder.
+pub(super) fn short_path(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    match std::env::var("HOME") {
+        Ok(home) if text.starts_with(&home) => format!("~{}", &text[home.len()..]),
+        _ => text,
+    }
+}
+
+/// One part, as Pistachio lists what it downloads: its symbol, its name
+/// (a link to where it comes from), what it is for, and on the right its size.
+pub(super) fn part_row(
+    id: impl Into<ElementId>,
+    kind: Kind,
+    name: &str,
+    link: String,
+    note: &str,
+    right: String,
+    p: &Palette,
+) -> Div {
+    let ink = p.ink;
+    div()
+        .flex()
+        .items_start()
+        .gap_3()
+        .px_3()
+        .py_2()
+        .child(
+            div().pt(px(2.)).flex_none().child(
+                gpui_kit::component::Icon::new(kind_icon(kind))
+                    .size(px(15.))
+                    .text_color(p.accent),
+            ),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .id(id.into())
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_sm()
+                        .text_color(p.ink)
+                        .cursor_pointer()
+                        .hover(move |d| d.text_color(ink).underline())
+                        .child(name.to_string())
+                        .child(
+                            gpui_kit::component::Icon::new(
+                                gpui_kit::assets::IconName::ExternalLink,
+                            )
+                            .size(px(11.))
+                            .text_color(p.faint),
+                        )
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            cx.open_url(&link);
+                        }),
+                )
+                .child(div().text_xs().text_color(p.muted).child(note.to_string())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .pt(px(2.))
+                .text_xs()
+                .text_color(p.muted)
+                .child(right),
+        )
+}
+
+/// The parts of the engine: each with its symbol, what it does, its size,
+/// license and a link to where it comes from (Pistachio's download details).
 pub(super) fn parts_list(
     id: &'static str,
     parts: &'static [Part],
@@ -557,41 +911,30 @@ pub(super) fn parts_list(
     div()
         .flex()
         .flex_col()
-        .gap_2()
-        .px_4()
-        .py_3()
+        .py_2()
         .child(
             div()
+                .px_4()
+                .pb_1()
                 .text_xs()
                 .font_medium()
                 .text_color(p.muted)
                 .child(title),
         )
         .children(parts.iter().enumerate().map(|(i, part)| {
-            let mut facts = Vec::new();
-            if let Some(n) = part.size {
-                facts.push(format!("about {}", size_label(n)));
-            }
-            facts.push(format!("License: {}", part.license));
-            div().flex().items_start().gap_4().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_sm().text_color(p.ink).child(part.name))
-                    .child(div().text_xs().text_color(p.muted).child(part.note))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap_x_1p5()
-                            .text_xs()
-                            .text_color(p.faint)
-                            .child(facts.join(" · "))
-                            .child("·")
-                            .child(web_link((id, i), part.link, p)),
-                    ),
+            let size = part
+                .size
+                .map(|n| format!("about {}", size_label(n)))
+                .unwrap_or_default();
+            part_row(
+                (id, i),
+                part.kind,
+                part.name,
+                part.link.to_string(),
+                &format!("{} · License: {}", part.note, part.license),
+                size,
+                p,
             )
+            .px_4()
         }))
 }

@@ -117,10 +117,14 @@ def main():
                     segs.append((s, e, lab, shape))
                 continue
             fll = None
+            match = None
             if frets is not None:
                 pr = fretnet.shape_probs(frets, s, e)
                 fll = shapes.fret_loglik(pr, played) if pr is not None else None
-            idx, sc = shapes.candidates(ev, root, tau=tau, miss=miss, bass_pitch=bass, fret_ll=fll, w_fret=w_fret,
+                k = max(1, int(float(opts.get("run_share", 0.15)) * (e - s) * fretnet.FPS))
+                match = fretnet.shape_runs(frets, s, e, k)
+            idx, sc = shapes.candidates(ev, root, tau=tau, miss=miss, bass_pitch=bass, fret_ll=fll, w_fret=w_fret, match=match,
+                                        match_bonus=float(opts.get("match", 0)),
                                         free=float(opts["free"]) if "free" in opts else None,
                                         heard=shapes.heard_pitches(bp["notes"], s, e) if bp else None,
                                         heard_bonus=float(opts.get("heard", 0)))

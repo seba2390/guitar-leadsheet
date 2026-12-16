@@ -192,7 +192,7 @@ def evidence_vector(sal88, deharm=0.0):
 
 def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=None,
                tau=0.35, miss=0.9, q_bonus=None, free=None, heard=None, heard_bonus=0.0,
-               fret_ll=None, w_fret=0.0):
+               fret_ll=None, w_fret=0.0, match=None, match_bonus=0.0):
     """The best `top` shapes for a segment: indices and scores.
 
     Each sounding note scores (evidence - tau); every strong pitch heard that the
@@ -225,6 +225,10 @@ def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=
         score += q_bonus[np.clip(q, 0, NQ - 1)]
     if fret_ll is not None and w_fret:
         score = score + w_fret * fret_ll
+    if match is not None and match_bonus:
+        # the shape FretNet reads off the strings, exactly
+        want = np.array([-1 if x is None else x for x in match], np.int8)
+        score = score + match_bonus * (f == want[None, :]).all(1)
     if heard and heard_bonus:
         # shapes that play exactly the pitches picked out of the note events
         exact = (np.isin(pitches, heard) | ~sounding).all(1)
