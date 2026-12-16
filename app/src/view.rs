@@ -500,13 +500,14 @@ impl AppView {
         let site = Site::of(&self.link.read(cx).value());
         let file_half = div()
             .id("drop")
-            .flex_1()
+            // Each half is as wide as its content, with the same gap either side of the divider.
+            .px(px(56.))
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .gap_2()
-            .p_6()
+            .py_6()
             .rounded_l(px(10.))
             .drag_over::<ExternalPaths>({
                 let p = *p;
@@ -533,13 +534,13 @@ impl AppView {
             None => Icon::new(IconName::Link).size(px(14.)).text_color(p.faint),
         };
         let link_half = div()
-            .flex_1()
+            .px(px(56.))
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .gap_2()
-            .p_6()
+            .py_6()
             .child(Icon::new(IconName::Link).size(px(22.)).text_color(p.faint))
             .child(div().text_base().font_medium().text_color(p.ink).child("Paste a link"))
             .child(
@@ -548,7 +549,7 @@ impl AppView {
                     .gap_1p5()
                     .children([Site::YouTube, Site::Instagram].map(|s| site_chip(s, site == Some(s), p))),
             )
-            .child(div().w_full().pt_1().child(Input::new(&self.link).prefix(field_icon)))
+            .child(div().w(px(282.)).pt_1().child(Input::new(&self.link).prefix(field_icon)))
             .child(
                 div().pt_1().child(
                     Button::new("link-go")
@@ -595,6 +596,7 @@ impl AppView {
             .child(
                 div()
                     .flex()
+                    .justify_center()
                     .min_h(px(280.))
                     .rounded(px(10.))
                     .border_1()

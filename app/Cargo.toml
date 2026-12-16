@@ -70,7 +70,7 @@ assets = [
 [package.metadata.generate-rpm.requires]
 "python3.11" = "*"
 "python3.11-devel" = "*"
-gcc-c++ = "*"
+"gcc-c++" = "*"
 "/usr/bin/ffmpeg" = "*"
 lilypond = ">= 2.24"
 git = "*"
