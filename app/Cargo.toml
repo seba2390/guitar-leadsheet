@@ -45,6 +45,7 @@ depends = "$auto, python3 (>= 3.10), python3 (<< 3.13), python3-venv, python3-de
 assets = [
     ["target/release/leadsheet", "usr/bin/", "755"],
     ["../leadsheet/*.py", "usr/share/leadsheet/engine/leadsheet/", "644"],
+    ["../leadsheet/data/*.json", "usr/share/leadsheet/engine/leadsheet/data/", "644"],
     ["../requirements.txt", "usr/share/leadsheet/engine/", "644"],
     ["../requirements-madmom.txt", "usr/share/leadsheet/engine/", "644"],
     ["packaging/linux/leadsheet.desktop", "usr/share/applications/", "644"],
@@ -59,6 +60,7 @@ summary = "Turn a recording into a guitar lead sheet"
 assets = [
     { source = "target/release/leadsheet", dest = "/usr/bin/leadsheet", mode = "755" },
     { source = "../leadsheet/*.py", dest = "/usr/share/leadsheet/engine/leadsheet/", mode = "644" },
+    { source = "../leadsheet/data/*.json", dest = "/usr/share/leadsheet/engine/leadsheet/data/", mode = "644" },
     { source = "../requirements.txt", dest = "/usr/share/leadsheet/engine/requirements.txt", mode = "644" },
     { source = "../requirements-madmom.txt", dest = "/usr/share/leadsheet/engine/requirements-madmom.txt", mode = "644" },
     { source = "packaging/linux/leadsheet.desktop", dest = "/usr/share/applications/leadsheet.desktop", mode = "644" },

@@ -35,6 +35,7 @@ fn c(hex: u32) -> Hsla {
     rgb(hex).into()
 }
 
+#[allow(clippy::mistyped_literal_suffixes)] // 0xRR_GG_BB reads as a colour
 impl Palette {
     pub fn light() -> Self {
         Self {

@@ -11,9 +11,7 @@ use std::time::Instant;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{
-    Disableable as _, Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar,
-};
+use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -154,17 +152,6 @@ impl AppView {
         };
         palette::apply(dark, window, cx);
         cx.notify();
-    }
-
-    fn set_appearance(
-        &mut self,
-        appearance: Appearance,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.settings.appearance = appearance;
-        self.settings.save();
-        self.apply_appearance(window, cx);
     }
 
     // ------------------------------------------------------------- navigation
@@ -336,11 +323,35 @@ impl AppView {
                 .items_start()
                 .gap_4()
                 .child(
-                    div().text_sm().text_color(p.muted).line_height(px(21.)).child(
+                    div().text_sm().text_color(p.muted).line_height(px(21.)).child(format!(
                         "Leadsheet listens with open-source models: Demucs, madmom and Basic Pitch. \
-                         They are downloaded once (about 2 GB) into a private Python environment \
-                         and everything runs on this computer.",
-                    ),
+                         They are downloaded once (about {} on disk) into a private Python \
+                         environment in Leadsheet's own folder, and everything runs on this \
+                         computer. You can remove it again in Settings.",
+                        crate::components::size_label(crate::components::engine_disk())
+                    )),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(p.border)
+                        .child(settings_page::parts_list(
+                            "setup-part",
+                            &crate::components::ENGINE,
+                            "What it downloads",
+                            p,
+                        ))
+                        .child(div().h(px(1.)).bg(p.border))
+                        .child(settings_page::parts_list(
+                            "setup-system",
+                            &crate::components::SYSTEM,
+                            "Needed beside it, installed with Homebrew",
+                            p,
+                        )),
                 )
                 .child(
                     Button::new("setup")
@@ -976,11 +987,11 @@ impl AppView {
                     div().flex().flex_1().gap_3().children((0..beats).map(|b| {
                         div().flex().flex_1().gap_1().children((0..sub).map(|k| {
                             let hit = hits.get(b * sub + k).copied().unwrap_or(false);
-                            div()
-                                .flex_1()
-                                .h(px(16.))
-                                .rounded(px(3.))
-                                .bg(if hit { color } else { p.hover })
+                            div().flex_1().h(px(16.)).rounded(px(3.)).bg(if hit {
+                                color
+                            } else {
+                                p.hover
+                            })
                         }))
                     }))
                 };
@@ -1071,11 +1082,18 @@ impl AppView {
                 )
             }));
 
-        let view = if a.tab.is_some() { self.song_view } else { SongView::Chords };
+        let view = if a.tab.is_some() {
+            self.song_view
+        } else {
+            SongView::Chords
+        };
         let toggle = a.tab.is_some().then(|| {
             div().mb_8().child(self.segmented(
                 "song-view",
-                vec![("Chords and voicings", SongView::Chords), ("Tablature", SongView::Tab)],
+                vec![
+                    ("Chords and voicings", SongView::Chords),
+                    ("Tablature", SongView::Tab),
+                ],
                 &view,
                 |this, v| this.song_view = v,
                 p,
@@ -1102,8 +1120,7 @@ impl AppView {
                 .child(tab_view(a.tab.as_deref().unwrap_or_default(), p))
                 .into_any_element();
         }
-        page
-            .child(label("Chords", Some("Low E string on the left"), p))
+        page.child(label("Chords", Some("Low E string on the left"), p))
             .child(
                 div()
                     .flex()
@@ -1287,7 +1304,6 @@ impl AppView {
                     }))
             }))
     }
-
 }
 
 // ---------------------------------------------------------------- pieces
@@ -1330,10 +1346,11 @@ impl AppView {
                         }
                     })
                     .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         pick(this, value.clone());
                         this.settings.save();
-                        cx.notify();
+                        // cheap, and the one choice that needs the window
+                        this.apply_appearance(window, cx);
                     }))
             }))
     }
@@ -1346,26 +1363,23 @@ fn tab_view(text: &str, p: &Palette) -> impl IntoElement {
         .map(|b| b.lines().map(str::to_string).collect())
         .filter(|b: &Vec<String>| !b.is_empty())
         .collect();
-    div()
-        .id("tab")
-        .mt_4()
-        .overflow_x_scroll()
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_5()
-                .font_family("monospace")
-                .text_size(px(12.))
-                .line_height(px(16.))
-                .text_color(p.ink)
-                .children(blocks.into_iter().map(|lines| {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .children(lines.into_iter().map(|l| div().whitespace_nowrap().child(l)))
-                })),
-        )
+    div().id("tab").mt_4().overflow_x_scroll().child(
+        div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .font_family("monospace")
+            .text_size(px(12.))
+            .line_height(px(16.))
+            .text_color(p.ink)
+            .children(blocks.into_iter().map(|lines| {
+                div().flex().flex_col().children(
+                    lines
+                        .into_iter()
+                        .map(|l| div().whitespace_nowrap().child(l)),
+                )
+            })),
+    )
 }
 
 /// The brand mark: the app icon in miniature.

@@ -35,7 +35,11 @@ impl AppView {
         let t = self.settings.transcription.clone();
         let detail = self.segmented(
             "detail",
-            vec![("Triads", "triads"), ("Sevenths", "sevenths"), ("Full", "full")],
+            vec![
+                ("Triads", "triads"),
+                ("Sevenths", "sevenths"),
+                ("Full", "full"),
+            ],
             &known(&t.detail),
             |this, v| this.settings.transcription.detail = v.into(),
             p,
@@ -87,8 +91,13 @@ impl AppView {
             .child(group(
                 "Appearance",
                 vec![
-                    setting_row("Theme", "Follow the system, or always light or dark.", theme, p)
-                        .into_any_element(),
+                    setting_row(
+                        "Theme",
+                        "Follow the system, or always light or dark.",
+                        theme,
+                        p,
+                    )
+                    .into_any_element(),
                 ],
                 p,
             ))
@@ -457,14 +466,22 @@ impl AppView {
                     Button::new("reinstall")
                         .outline()
                         .small()
-                        .label(if self.engine_ready { "Reinstall" } else { "Set up" })
+                        .label(if self.engine_ready {
+                            "Reinstall"
+                        } else {
+                            "Set up"
+                        })
                         .disabled(locked)
                         .on_click(cx.listener(|this, _, _, cx| this.start_setup(cx))),
                 )
         };
         let mut rows = vec![
             setting_row(
-                if self.engine_ready { "Ready" } else { "Not set up" },
+                if self.engine_ready {
+                    "Ready"
+                } else {
+                    "Not set up"
+                },
                 &status,
                 controls,
                 p,
@@ -487,8 +504,13 @@ impl AppView {
         }
         rows.push(parts_list("engine-part", &ENGINE, "What it installs", p).into_any_element());
         rows.push(
-            parts_list("system-part", &SYSTEM, "Needed beside it, installed with Homebrew", p)
-                .into_any_element(),
+            parts_list(
+                "system-part",
+                &SYSTEM,
+                "Needed beside it, installed with Homebrew",
+                p,
+            )
+            .into_any_element(),
         );
         rows
     }
@@ -537,36 +559,38 @@ pub(super) fn parts_list(
         .gap_2()
         .px_4()
         .py_3()
-        .child(div().text_xs().font_medium().text_color(p.muted).child(title))
+        .child(
+            div()
+                .text_xs()
+                .font_medium()
+                .text_color(p.muted)
+                .child(title),
+        )
         .children(parts.iter().enumerate().map(|(i, part)| {
             let mut facts = Vec::new();
             if let Some(n) = part.size {
                 facts.push(format!("about {}", size_label(n)));
             }
             facts.push(format!("License: {}", part.license));
-            div()
-                .flex()
-                .items_start()
-                .gap_4()
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w_0()
-                        .child(div().text_sm().text_color(p.ink).child(part.name))
-                        .child(div().text_xs().text_color(p.muted).child(part.note))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .gap_x_1p5()
-                                .text_xs()
-                                .text_color(p.faint)
-                                .child(facts.join(" · "))
-                                .child("·")
-                                .child(web_link((id, i), part.link, p)),
-                        ),
-                )
+            div().flex().items_start().gap_4().child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().text_color(p.ink).child(part.name))
+                    .child(div().text_xs().text_color(p.muted).child(part.note))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_x_1p5()
+                            .text_xs()
+                            .text_color(p.faint)
+                            .child(facts.join(" · "))
+                            .child("·")
+                            .child(web_link((id, i), part.link, p)),
+                    ),
+            )
         }))
 }

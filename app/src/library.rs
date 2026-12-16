@@ -51,7 +51,7 @@ pub fn scan(dir: &Path) -> Vec<Song> {
             })
         })
         .collect();
-    songs.sort_by(|a, b| b.added.cmp(&a.added));
+    songs.sort_by_key(|s| std::cmp::Reverse(s.added));
     songs
 }
 

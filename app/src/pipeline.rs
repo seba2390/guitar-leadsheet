@@ -252,7 +252,9 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
 }
 
 fn fetch_model_code(id: &str) -> String {
-    format!("from demucs.pretrained import get_model; get_model('{id}'); print('Successfully downloaded {id}')")
+    format!(
+        "from demucs.pretrained import get_model; get_model('{id}'); print('Successfully downloaded {id}')"
+    )
 }
 
 /// Removes the installed engine (not the models or the library).
@@ -467,10 +469,10 @@ fn run_blocking(
             if let Some(dir) = line.strip_prefix("result: ") {
                 result = Some(PathBuf::from(dir.trim()));
             }
-            if let Some((n, _)) = line.split_once('/') {
-                if let Ok(n) = n.trim().parse::<usize>() {
-                    let _ = tx.send_blocking(Event::Stage(n.saturating_sub(1)));
-                }
+            if let Some((n, _)) = line.split_once('/')
+                && let Ok(n) = n.trim().parse::<usize>()
+            {
+                let _ = tx.send_blocking(Event::Stage(n.saturating_sub(1)));
             }
         }
     }

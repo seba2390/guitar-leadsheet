@@ -79,10 +79,11 @@ jobs:
         run: |
           version="${TAG#v}"
           dir="leadsheet-$TAG-linux-${{ matrix.arch }}"
-          mkdir -p dist "$dir/engine/leadsheet"
+          mkdir -p dist "$dir/engine/leadsheet/data"
           cp target/release/leadsheet packaging/linux/leadsheet.desktop packaging/linux/install.sh "$dir/"
           cp assets/icon.png "$dir/leadsheet.png"
           cp ../leadsheet/*.py "$dir/engine/leadsheet/"
+          cp ../leadsheet/data/*.json "$dir/engine/leadsheet/data/"
           cp ../requirements.txt ../requirements-madmom.txt "$dir/engine/"
           cp ../README.md ../LICENSE "$dir/"
           tar -czf "dist/$dir.tar.gz" "$dir"

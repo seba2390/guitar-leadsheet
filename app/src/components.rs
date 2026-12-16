@@ -157,13 +157,6 @@ pub const SEPARATIONS: [Separation; 4] = [
     },
 ];
 
-pub fn separation(id: &str) -> &'static Separation {
-    SEPARATIONS
-        .iter()
-        .find(|s| s.id == id)
-        .unwrap_or(&SEPARATIONS[0])
-}
-
 /// Where the engine keeps downloaded models: `TORCH_HOME` for the pipeline.
 pub fn torch_home() -> PathBuf {
     crate::paths::data_dir().join("models").join("torch")
