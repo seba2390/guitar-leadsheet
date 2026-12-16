@@ -1,0 +1,148 @@
+"""Tablature: put every transcribed note on a string and fret.
+
+Notes that start together form a group (a strum or a pinch). Each group gets a
+set of playable placements (one note per string, a stretch of at most four
+frets); a Viterbi pass over the groups picks the placements that keep the hand
+still, stay low on the neck, use open strings where a guitarist would, and agree
+with the chord shape that is being held at that moment.
+"""
+import numpy as np
+
+TUNING = (40, 45, 50, 55, 59, 64)
+MAX_FRET = 19
+GROUP_S = 0.035
+
+PARAMS = {"move": 0.22, "height": 0.035, "span": 0.18, "open": 0.05, "shape": 0.8, "top": 40,
+          "high_string_low_fret": 0.0}
+
+
+def groups(notes, window=GROUP_S):
+    out = []
+    for i, n in enumerate(sorted(range(len(notes)), key=lambda k: notes[k]["start"])):
+        nt = notes[n]
+        if out and nt["start"] - notes[out[-1][0]]["start"] <= window:
+            out[-1].append(n)
+        else:
+            out.append([n])
+    return out
+
+
+def _placements(pitches, shape, params, limit):
+    """Playable string/fret placements for the pitches (high to low), with local costs."""
+    res = []
+    pitches = sorted(pitches, reverse=True)
+
+    def rec(i, used, frets, cost):
+        if len(res) > 4000:
+            return
+        if i == len(pitches):
+            fretted = [f for f in frets.values() if f > 0]
+            span = max(fretted) - min(fretted) if fretted else 0
+            if span > 4:
+                return
+            c = cost + params["span"] * span
+            res.append((c, dict(frets)))
+            return
+        p = pitches[i]
+        for s in range(6):
+            if s in used:
+                continue
+            f = p - TUNING[s]
+            if 0 <= f <= MAX_FRET:
+                c = params["height"] * f - (params["open"] if f == 0 else 0)
+                if shape is not None and shape[s] == f:
+                    c -= params["shape"]
+                used.add(s)
+                frets[s] = f
+                rec(i + 1, used, frets, cost + c)
+                used.discard(s)
+                del frets[s]
+
+    rec(0, set(), {}, 0.0)
+    res.sort(key=lambda r: r[0])
+    return res[:limit]
+
+
+def _centroid(frets, prev):
+    fretted = [f for f in frets.values() if f > 0]
+    return float(np.mean(fretted)) if fretted else prev
+
+
+def assign(notes, segments=None, beats=None, params=None):
+    """Returns the notes with "string" (0 = low E) and "fret" added. Notes no
+    guitar can play are dropped."""
+    params = {**PARAMS, **(params or {})}
+    notes = [n for n in notes if TUNING[0] <= n["pitch"] <= TUNING[-1] + MAX_FRET]
+    if not notes:
+        return []
+    segs = sorted(segments or [], key=lambda s: s["start"])
+    starts = np.array([s["start"] for s in segs]) if segs else np.array([])
+
+    def shape_at(t):
+        if not len(starts):
+            return None
+        k = int(np.searchsorted(starts, t + 0.05)) - 1
+        if 0 <= k < len(segs) and segs[k]["end"] > t:
+            return segs[k].get("shape")
+        return None
+
+    gs = groups(notes)
+    cands = []
+    for g in gs:
+        pitches = sorted({notes[i]["pitch"] for i in g})
+        if len(pitches) > 6:
+            pitches = pitches[:6]
+        shape = shape_at(notes[g[0]]["start"])
+        pl = _placements(pitches, shape, params, params["top"])
+        while not pl and len(pitches) > 1:
+            pitches = pitches[1:]  # drop the lowest (often a wrong bass) and retry
+            pl = _placements(pitches, shape, params, params["top"])
+        cands.append(pl)
+    # Viterbi over groups
+    prev_c = None
+    deltas, backs, cents = [], [], []
+    for k, pl in enumerate(cands):
+        if not pl:
+            deltas.append(None); backs.append(None); cents.append(None)
+            continue
+        local = np.array([c for c, _ in pl])
+        j = k - 1
+        while j >= 0 and deltas[j] is None:
+            j -= 1
+        if j < 0:
+            cent = np.array([_centroid(f, 3.0) for _, f in pl])
+            deltas.append(-local); backs.append((None, None)); cents.append(cent)
+            continue
+        pcent = cents[j]
+        cent = np.array([_centroid(f, None) if any(v > 0 for v in f.values()) else np.nan for _, f in pl])
+        diff = np.abs(np.nan_to_num(cent[:, None], nan=0) - pcent[None, :])
+        diff = np.where(np.isnan(cent)[:, None], 0.0, diff)
+        trans = deltas[j][None, :] - params["move"] * diff
+        b = trans.argmax(1)
+        deltas.append(trans[np.arange(len(pl)), b] - local)
+        backs.append((j, b))
+        cents.append(np.where(np.isnan(cent), pcent[b], cent))
+    # backtrack
+    choice = [None] * len(cands)
+    last = max((k for k in range(len(cands)) if deltas[k] is not None), default=None)
+    if last is None:
+        return []
+    choice[last] = int(np.argmax(deltas[last]))
+    k = last
+    while k is not None and backs[k] and backs[k][0] is not None:
+        j, b = backs[k]
+        choice[j] = int(b[choice[k]])
+        k = j
+    out = []
+    for g, pl, c in zip(gs, cands, choice):
+        if c is None:
+            continue
+        frets = pl[c][1]
+        by_pitch = {TUNING[s] + f: (s, f) for s, f in frets.items()}
+        for i in g:
+            n = notes[i]
+            if n["pitch"] in by_pitch:
+                s, f = by_pitch[n["pitch"]]
+                out.append({**n, "string": s, "fret": f})
+    out.sort(key=lambda n: (n["start"], n["string"]))
+    return out

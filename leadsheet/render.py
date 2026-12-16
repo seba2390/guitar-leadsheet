@@ -3,7 +3,17 @@ import re
 import subprocess
 from pathlib import Path
 
-from .voicing import TUNING, tab_text, terse
+TUNING = (40, 45, 50, 55, 59, 64)  # E2 A2 D3 G3 B3 E4, string 6 -> 1
+
+
+def terse(shape):
+    """LilyPond fret-diagram-terse string, low E first: 'x;5;3;3;3;x;'."""
+    return "".join(("x" if f is None else ("o" if f == 0 else str(f))) + ";" for f in shape)
+
+
+def tab_text(shape):
+    """Human-readable 'x-5-3-3-3-x' (low E -> high E)."""
+    return "-".join("x" if f is None else str(f) for f in shape)
 
 LY_SHARP = ["c", "cis", "d", "dis", "e", "f", "fis", "g", "gis", "a", "ais", "b"]
 LY_FLAT = ["c", "des", "d", "ees", "e", "f", "ges", "g", "aes", "a", "bes", "b"]
@@ -73,8 +83,9 @@ def chord_markup(name: str) -> str:
         return '"' + name + '"'
     root, acc, rest = m.groups()
     bass = ""
-    if "/" in rest:
-        rest, bass = rest.split("/", 1)
+    m_bass = re.search(r"/([A-G][b#]?)$", rest)
+    if m_bass:
+        rest, bass = rest[: m_bass.start()], m_bass.group(1)
     parts = ['"' + root + '"']
     if acc:
         parts.append(_accidental(acc))
@@ -122,9 +133,18 @@ def _heading(title: str, hint: str = "") -> str:
     return f"\\markup \\line {{ \\sans \\bold \\fontsize #0.5 \"{title}\"{hint_m} }}"
 
 
+def _time_sig(meta):
+    """('6/8', '4.') for compound meters, ('4/4', '4') otherwise."""
+    bpb = meta["beats_per_bar"]
+    if meta.get("beat_unit") == 8:
+        return f"{bpb * 3}/8", "4."
+    return f"{bpb}/4", "4"
+
+
 def _chart(meta, segments, key_name, mode) -> str:
     """Slash notation, one slash per beat, the chord symbol where it changes."""
     bpb = meta["beats_per_bar"]
+    time_sig, beat_dur = _time_sig(meta)
     pickup = meta.get("pickup_beats", 0)
     beats = []  # (name markup or None, uncertain)
     for seg in segments:
@@ -137,7 +157,7 @@ def _chart(meta, segments, key_name, mode) -> str:
     tokens, bar_count = [], 0
     current, line_start = None, True
     for i, (mark, unsure) in enumerate(beats):
-        tok = "b'4"
+        tok = "b'" + beat_dur
         if mark:
             current = (mark, unsure)
             color = f"\\with-color {GREY} " if unsure else ""
@@ -155,12 +175,12 @@ def _chart(meta, segments, key_name, mode) -> str:
             if bar_count % BARS_PER_LINE == 0 and i + 1 < len(beats):
                 tokens.append("\\break")
                 line_start = True
-    partial = f"\\partial 4*{pickup} " if pickup else ""
+    partial = f"\\partial {beat_dur}*{pickup} " if pickup else ""
     lines = " ".join(tokens)
     return (
         "\\score {\n"
         "  \\new Staff {\n"
-        f"    \\clef treble \\key {key_name} \\{mode} \\time {bpb}/4 {partial}\n"
+        f"    \\clef treble \\key {key_name} \\{mode} \\time {time_sig} {partial}\n"
         "    \\improvisationOn\n"
         f"    {lines}\n"
         "    \\bar \"|.\"\n"
@@ -182,20 +202,23 @@ def _chart(meta, segments, key_name, mode) -> str:
     )
 
 
-def _pattern_score(pattern, bpb) -> str:
+def _pattern_score(pattern, bpb, time_sig=None) -> str:
+    unit = 2 if pattern.get("subdiv") == 3 else 1  # compound meters: slots are eighths
+    time_sig = time_sig or f"{bpb}/4"
+
     def voice(slots, pitch):
         """Each hit lasts until the next one: readable rhythm instead of 16th rests."""
         hits = [i for i, s in enumerate(slots) if s]
         if not hits:
-            return " ".join(f"r{d}" for d in ly_durations(len(slots)))
-        out = [f"r{d}" for d in ly_durations(hits[0])]
+            return " ".join(f"r{d}" for d in ly_durations(len(slots) * unit))
+        out = [f"r{d}" for d in ly_durations(hits[0] * unit)]
         for a, b in zip(hits, hits[1:] + [len(slots)]):
-            out.append(" ~ ".join(f"{pitch}{d}" for d in ly_durations(b - a)))
+            out.append(" ~ ".join(f"{pitch}{d}" for d in ly_durations((b - a) * unit)))
         return " ".join(out)
 
     return (
         "\\score {\n"
-        f"  \\new RhythmicStaff {{ \\time {bpb}/4 << \\new Voice {{ \\voiceOne {voice(pattern['treble'], 'c')} }}"
+        f"  \\new RhythmicStaff {{ \\time {time_sig} << \\new Voice {{ \\voiceOne {voice(pattern['treble'], 'c')} }}"
         f" \\new Voice {{ \\voiceTwo {voice(pattern['bass'], 'c')} }} >> \\bar \"|.\" }}\n"
         "  \\layout { indent = 0 ragged-right = ##t line-width = 72\\mm }\n"
         "}\n"
@@ -204,22 +227,27 @@ def _pattern_score(pattern, bpb) -> str:
 
 def _midi_music(meta, segments, flats) -> str:
     """The voicings, as played, for listening back."""
-    bar16 = meta["beats_per_bar"] * 4
-    pickup16 = meta.get("pickup_beats", 0) * 4
+    per_beat = 6 if meta.get("beat_unit") == 8 else 4
+    bar16 = meta["beats_per_bar"] * per_beat
+    pickup16 = meta.get("pickup_beats", 0) * per_beat
     pos, body = -pickup16, []
     for seg in segments:
-        length16 = seg["beats"] * 4
+        length16 = seg["beats"] * per_beat
         ev = chord_event(seg["shape"], flats)
         tokens = [ev + d for piece in _split_at_bars(pos, length16, bar16) for d in ly_durations(piece)]
         body.append(" ~ ".join(tokens))
         pos += length16
     partial = f"\\partial 16*{pickup16} " if pickup16 else ""
-    return (f"\\time {meta['beats_per_bar']}/4 \\tempo 4 = {round(meta['bpm'])} {partial}"
+    time_sig, beat_dur = _time_sig(meta)
+    return (f"\\time {time_sig} \\tempo {beat_dur} = {round(meta['bpm'])} {partial}"
             + " ".join(body))
 
 
-def lily_source(meta, segments, vocab, pattern, flats) -> str:
+def lily_source(res, with_tab=False) -> str:
+    meta, segments, vocab, pattern = res["meta"], res["segments"], res["vocab"], res["pattern"]
+    flats = meta["tonality"]["flats"]
     bpb = meta["beats_per_bar"]
+    time_sig, beat_dur = _time_sig(meta)
     tonal = meta["tonality"]
     key_name = (LY_FLAT if flats else LY_SHARP)[tonal["tonic"]]
     mode = tonal["ly_mode"]
@@ -250,13 +278,13 @@ def lily_source(meta, segments, vocab, pattern, flats) -> str:
             "\\markup \\vspace #1.2\n"
             + _heading("Right hand", f"The most common bar, {pattern['bars']} of them. "
                        "Stems up: fingers on the chord. Stems down: thumb on the bass.") + "\n"
-            + _pattern_score(pattern, bpb)
+            + _pattern_score(pattern, bpb, time_sig)
         )
 
     info = (
         f"\\line {{ \\sans \\fontsize #-0.5 {{ \\with-color {GREY} \"Key\" \"{meta['key']}\" "
-        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{bpb}/4\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
-        f"\\concat {{ \\fontsize #-2 \\raise #0.6 \\note-by-number #2 #0 #UP \" = {bpm}\" }} }} }}"
+        f"\\hspace #2 \\with-color {GREY} \"Meter\" \"{time_sig}\" \\hspace #2 \\with-color {GREY} \"Tempo\" "
+        f"\\concat {{ \\fontsize #-2 \\raise #0.6 \\note-by-number #2 #{1 if beat_dur == '4.' else 0} #UP \" = {bpm}\" }} }} }}"
     )
     return f"""\\version "2.24.0"
 \\header {{
@@ -297,8 +325,20 @@ def lily_source(meta, segments, vocab, pattern, flats) -> str:
 {heard_once}{pattern_part}\\markup \\vspace #0.8
 {_heading("Chart", "Grey chords were heard only once and may be wrong." if any(s.get("uncertain") for s in segments) else "")}
 {_chart(meta, segments, key_name, mode)}
-\\score {{ \\new Staff {{ {_midi_music(meta, segments, flats)} }} \\midi {{ }} }}
+{_tab_part(res, key_name, mode) if with_tab else ""}\\score {{ \\new Staff {{ {_midi_music(meta, segments, flats)} }} \\midi {{ }} }}
 """
+
+
+def _tab_part(res, key_name, mode) -> str:
+    from . import tabrender
+    meta = res["meta"]
+    score = tabrender.lily_score(res.get("tab", []), res["beats"], res["beat_pos"], meta["beats_per_bar"],
+                                 meta["tonality"]["flats"], key_name, mode, meta["bpm"])
+    if not score:
+        return ""
+    return ("\\markup \\vspace #1.2\n"
+            + _heading("Tablature", "Every note heard, on the string it most likely sounds on.") + "\n"
+            + score)
 
 
 def render_pdf(ly_text: str, out_dir: Path, stem: str = "leadsheet") -> Path:
@@ -311,10 +351,15 @@ def render_pdf(ly_text: str, out_dir: Path, stem: str = "leadsheet") -> Path:
     return out_dir / f"{stem}.pdf"
 
 
-def markdown_summary(meta, segments, vocab, pattern) -> str:
+def markdown_summary(res) -> str:
+    from . import tabrender
+    meta, segments, vocab, pattern = res["meta"], res["segments"], res["vocab"], res["pattern"]
+    time_sig, beat_dur = _time_sig(meta)
+    unit = "dotted quarter" if beat_dur == "4." else "quarter note"
     lines = [f"# {meta['title']}", "",
              f"- **Key:** {meta['key']}",
-             f"- **Tempo:** {meta['bpm']} BPM (quarter note), {meta['beats_per_bar']}/4",
+             f"- **Tempo:** {meta['bpm']} BPM ({unit})",
+             f"- **Meter:** {time_sig}",
              f"- **Chord changes:** {len(segments)}", "",
              "## Chords used", "", "| Chord | Shape (low E → high E) | Times played |", "|---|---|---|"]
     for c in vocab:
@@ -322,10 +367,14 @@ def markdown_summary(meta, segments, vocab, pattern) -> str:
     if pattern:
         def row(slots):
             return " ".join("x" if s else "." for s in slots)
-        lines += ["", "## Right-hand pattern (16th-note grid, one bar)", "", "```",
+        grid = "eighth" if pattern.get("subdiv") == 3 else "16th-note"
+        lines += ["", f"## Right-hand pattern ({grid} grid, one bar)", "", "```",
                   "chord: " + row(pattern["treble"]), "bass:  " + row(pattern["bass"]), "```"]
-    lines += ["", "## Timeline", "", "| Bar | Time | Chord | Shape | madmom |", "|---|---|---|---|---|"]
+    lines += ["", "## Timeline", "", "| Bar | Beat | Time | Chord | Shape |", "|---|---|---|---|---|"]
     for s in segments:
         name = s["chord"] + (" (?)" if s.get("uncertain") else "")
-        lines.append(f"| {s['bar']} | {s['start']:.1f}s | {name} | `{tab_text(s['shape'])}` | {s['coarse']} |")
+        lines.append(f"| {s['bar']} | {s.get('beat_in_bar', 1)} | {s['start']:.1f}s | {name} | `{tab_text(s['shape'])}` |")
+    tab = tabrender.ascii_tab(res.get("tab", []), res["beats"], res["beat_pos"], meta["beats_per_bar"])
+    if tab:
+        lines += ["", "## Tablature", "", "One column per 16th note; high E on top.", "", "```", tab, "```"]
     return "\n".join(lines) + "\n"

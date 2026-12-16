@@ -13,3 +13,10 @@ work/
 # Rust app build output
 app/target/
 app/dist/
+
+# benchmark data and runs stay local (recordings, sheets, caches)
+bench/data/
+bench/runs/
+bench/results/tmp-*
+bench/results/tune-*
+bench/results/tempo_lab.json
