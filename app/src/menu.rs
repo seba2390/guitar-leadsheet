@@ -23,10 +23,12 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &Hide, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    // Cmd on macOS, Ctrl elsewhere (gpui no longer parses "secondary-" here)
+    let mac = cfg!(target_os = "macos");
     cx.bind_keys([
-        KeyBinding::new("secondary-q", Quit, None),
-        KeyBinding::new("secondary-,", OpenSettings, None),
-        KeyBinding::new("secondary-w", CloseWindow, None),
+        KeyBinding::new(if mac { "cmd-q" } else { "ctrl-q" }, Quit, None),
+        KeyBinding::new(if mac { "cmd-," } else { "ctrl-," }, OpenSettings, None),
+        KeyBinding::new(if mac { "cmd-w" } else { "ctrl-w" }, CloseWindow, None),
         KeyBinding::new("cmd-h", Hide, None),
         KeyBinding::new("alt-cmd-h", HideOthers, None),
         KeyBinding::new("cmd-m", Minimize, None),

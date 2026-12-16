@@ -3,6 +3,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from . import tabrender
+
 TUNING = (40, 45, 50, 55, 59, 64)  # E2 A2 D3 G3 B3 E4, string 6 -> 1
 
 
