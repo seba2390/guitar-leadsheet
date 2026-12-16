@@ -83,8 +83,10 @@ impl AppView {
         });
         let link = cx.new(|cx| InputState::new(window, cx).placeholder("https://www.youtube.com/watch?v=…"));
         let link_events = cx.subscribe_in(&link, window, |this, _, event: &InputEvent, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.submit_link(window, cx);
+            match event {
+                InputEvent::PressEnter { .. } => this.submit_link(window, cx),
+                InputEvent::Change => cx.notify(),
+                _ => {}
             }
         });
         link_events.detach();
@@ -495,50 +497,91 @@ impl AppView {
         if !self.engine_ready {
             return self.setup_page(p, cx);
         }
-        let drop = div()
+        let site = Site::of(&self.link.read(cx).value());
+        let file_half = div()
             .id("drop")
+            .flex_1()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
-            .gap_4()
-            .h(px(320.))
-            .rounded(px(10.))
-            .border_1()
-            .border_dashed()
-            .border_color(p.faint.opacity(0.6))
-            .bg(p.surface)
+            .gap_2()
+            .p_6()
+            .rounded_l(px(10.))
             .drag_over::<ExternalPaths>({
                 let p = *p;
-                move |style, _, _, _| style.border_color(p.accent).bg(p.hover)
+                move |style, _, _, _| style.bg(p.hover)
             })
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 if let Some(path) = paths.paths().first() {
                     this.start(path.clone(), cx);
                 }
             }))
-            .child(Icon::new(IconName::FileMusic).size(px(28.)).text_color(p.faint))
+            .child(Icon::new(IconName::Upload).size(px(22.)).text_color(p.faint))
+            .child(div().text_base().font_medium().text_color(p.ink).child("Drop a file"))
+            .child(div().text_xs().text_color(p.faint).child("MP3, WAV, FLAC, M4A, MP4, MOV"))
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_1()
-                    .child(div().text_base().font_medium().text_color(p.ink).child("Drop a recording here"))
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(p.muted)
-                            .child("MP3, WAV, FLAC, M4A, MP4 or MOV. Only the sound is used."),
-                    ),
-            )
-            .child(
-                div().pt_2().child(
+                div().pt_1().child(
                     Button::new("pick")
                         .primary()
                         .label("Choose file…")
                         .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx))),
                 ),
+            );
+        let field_icon = match site {
+            Some(site) => site.icon(p),
+            None => Icon::new(IconName::Link).size(px(14.)).text_color(p.faint),
+        };
+        let link_half = div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap_2()
+            .p_6()
+            .child(Icon::new(IconName::Link).size(px(22.)).text_color(p.faint))
+            .child(div().text_base().font_medium().text_color(p.ink).child("Paste a link"))
+            .child(
+                div()
+                    .flex()
+                    .gap_1p5()
+                    .children([Site::YouTube, Site::Instagram].map(|s| site_chip(s, site == Some(s), p))),
+            )
+            .child(div().w_full().pt_1().child(Input::new(&self.link).prefix(field_icon)))
+            .child(
+                div().pt_1().child(
+                    Button::new("link-go")
+                        .primary()
+                        .label("Transcribe")
+                        .on_click(cx.listener(|this, _, window, cx| this.submit_link(window, cx))),
+                ),
+            )
+            .child(div().text_xs().text_color(p.faint).child("Only the sound is downloaded"));
+        let divider = div()
+            .relative()
+            .w(px(1.))
+            .my_6()
+            .bg(p.border)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .w(px(28.))
+                    .flex()
+                    .justify_center()
+                    .py_0p5()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.surface)
+                    .text_xs()
+                    .text_color(p.faint)
+                    .child("or"),
             );
         div()
             .flex()
@@ -549,31 +592,17 @@ impl AppView {
                 Some("Get the key, tempo, chords with voicings and the strumming pattern of a recording."),
                 p,
             ))
-            .child(drop)
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(div().text_sm().font_medium().text_color(p.ink).child("Or paste a YouTube or Instagram link"))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(div().flex_1().child(Input::new(&self.link)))
-                            .child(
-                                Button::new("link-go")
-                                    .outline()
-                                    .label("Transcribe")
-                                    .on_click(cx.listener(|this, _, window, cx| this.submit_link(window, cx))),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(p.faint)
-                            .child("Only the sound is downloaded. Use links to recordings you're allowed to download."),
-                    ),
+                    .min_h(px(280.))
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.surface)
+                    .child(file_half)
+                    .child(divider)
+                    .child(link_half),
             )
             .children(self.error.as_ref().map(|e| error_box("Transcription failed", e, p)))
             .into_any_element()
@@ -1248,4 +1277,61 @@ impl Render for AppView {
                     ),
             )
     }
+}
+
+/// The sites a pasted link can come from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Site {
+    YouTube,
+    Instagram,
+}
+
+impl Site {
+    fn of(url: &str) -> Option<Site> {
+        let url = url.to_ascii_lowercase();
+        if url.contains("youtube.com") || url.contains("youtu.be") {
+            Some(Site::YouTube)
+        } else if url.contains("instagram.com") {
+            Some(Site::Instagram)
+        } else {
+            None
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Site::YouTube => "YouTube",
+            Site::Instagram => "Instagram",
+        }
+    }
+
+    fn color(self) -> Hsla {
+        match self {
+            Site::YouTube => rgb(0xE5484D).into(),
+            Site::Instagram => rgb(0xD6366F).into(),
+        }
+    }
+
+    fn icon(self, _p: &Palette) -> Icon {
+        let path = match self {
+            Site::YouTube => "icons/youtube.svg",
+            Site::Instagram => "icons/instagram.svg",
+        };
+        Icon::empty().path(path).size(px(14.)).text_color(self.color())
+    }
+}
+
+fn site_chip(site: Site, on: bool, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .px_2p5()
+        .py_0p5()
+        .rounded_full()
+        .border_1()
+        .text_xs()
+        .map(|d| if on { d.border_color(p.accent).text_color(p.ink) } else { d.border_color(p.border).text_color(p.muted) })
+        .child(if on { site.icon(p) } else { site.icon(p).text_color(p.muted) })
+        .child(site.name())
 }

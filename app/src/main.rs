@@ -19,8 +19,29 @@ mod view;
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
+/// The kit's icons, plus the app's own (brand marks the kit doesn't ship).
+struct Assets;
+
+impl gpui::AssetSource for Assets {
+    fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        let own: Option<&'static [u8]> = match path {
+            "icons/youtube.svg" => Some(include_bytes!("../assets/icons/youtube.svg")),
+            "icons/instagram.svg" => Some(include_bytes!("../assets/icons/instagram.svg")),
+            _ => None,
+        };
+        match own {
+            Some(bytes) => Ok(Some(std::borrow::Cow::Borrowed(bytes))),
+            None => gpui_kit::assets::AllAssets.load(path),
+        }
+    }
+
+    fn list(&self, path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
+        gpui_kit::assets::AllAssets.list(path)
+    }
+}
+
 fn main() {
-    gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(|cx| {
+    gpui_kit::application().with_assets(Assets).run(|cx| {
         gpui_kit::init(cx);
         let bounds = Bounds::centered(None, size(px(1080.), px(860.)), cx);
         let options = WindowOptions {
