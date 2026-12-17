@@ -109,6 +109,16 @@ Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network
 
 Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard, and 6/8 is often read as 3/4.
 
+## Releasing
+
+Describe the changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), then, from the branch with them:
+
+```bash
+app/script/release.sh 0.1.2
+```
+
+It sets the version, dates the changelog section, runs fmt and clippy, opens a pull request into `main` and merges it once CI passes. GitHub then tags the release, builds the macOS and Linux downloads, publishes them with the changelog section as notes and updates the Homebrew cask. The app offers the new version to everyone at their next launch. `--dry-run` checks everything without changing anything.
+
 ## License
 
 MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial.

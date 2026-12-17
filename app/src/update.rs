@@ -101,12 +101,22 @@ pub fn latest() -> anyhow::Result<Release> {
 /// The release notes as plain lines: Markdown marks, links and tables dropped.
 fn plain_notes(body: &str) -> String {
     let mut lines = Vec::new();
+    let mut code = false;
     for line in body.lines() {
         let t = line.trim();
-        if t.starts_with('|') || t.starts_with("```") || t.starts_with("<") {
+        if t.starts_with("```") {
+            code = !code;
             continue;
         }
+        if code || t.starts_with('|') || t.starts_with('<') {
+            continue;
+        }
+        let heading = t.starts_with('#');
         let t = t.trim_start_matches('#').trim();
+        // How to install is for the release page; the app installs it itself.
+        if heading && t == "Install" {
+            break;
+        }
         let t = t
             .strip_prefix("- ")
             .or_else(|| t.strip_prefix("* "))
@@ -304,7 +314,7 @@ mod tests {
     #[test]
     fn notes_are_plain() {
         let notes = plain_notes(
-            "## What's new\n\n- **Faster** voicings, see [the README](https://x.y)\n\n| a | b |\n|---|---|\n",
+            "## What's new\n\n- **Faster** voicings, see [the README](https://x.y)\n\n| a | b |\n|---|---|\n\n## Install\n\n- brew\n",
         );
         assert_eq!(notes, "What's new\n\n• Faster voicings, see the README");
     }
