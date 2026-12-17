@@ -1158,7 +1158,7 @@ impl AppView {
                     .flex_col()
                     .mt_10()
                     .child(label(
-                        "Right hand",
+                        "Strumming pattern",
                         Some(if a.meta.subdivision() == 3 {
                             "The most common bar, in eighths"
                         } else {

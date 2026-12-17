@@ -1,7 +1,7 @@
 //! Leadsheet: a small desktop UI for the guitar-leadsheet pipeline.
 //!
 //! Drop a song (audio or video; only the sound is used) and get its tonality,
-//! tempo, chords with voicings, right-hand pattern and a PDF lead sheet.
+//! tempo, chords with voicings, strumming pattern and a PDF lead sheet.
 
 // A GUI app: no console window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]

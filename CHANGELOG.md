@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Lead sheet**: the chord diagrams and the strumming pattern are centred on the page, and "Right hand" is now called "Strumming pattern" (also in the app).
+
 ## [0.1.1] - 2026-12-17
 
 A much more accurate engine, a tab mode, and a Settings page with the models to download.
