@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
 A much more accurate engine, a tab mode, and a Settings page with the models to download.
 
 - **Tab**: every note on its string and fret, engraved with the bars on the downbeats. Turn it on in Settings > Transcription, or switch a song to its Tab view.
@@ -23,5 +25,6 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/seba2390/guitar-leadsheet/releases/tag/v0.1.0
