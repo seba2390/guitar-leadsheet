@@ -1,0 +1,799 @@
+{
+ "summary": {
+  "key_exact": [
+   0.5660377358490566,
+   53
+  ],
+  "key_weighted": [
+   0.6396226415094338,
+   53
+  ],
+  "meter_acc": [
+   0.8181818181818182,
+   66
+  ],
+  "seconds": [
+   62.51614239285974,
+   68
+  ],
+  "tempo_acc1": [
+   0.6875,
+   16
+  ],
+  "tempo_acc2": [
+   0.9375,
+   16
+  ],
+  "time_on_sheet_chords": [
+   0.8264732945417949,
+   68
+  ],
+  "time_on_sheet_chords_7": [
+   0.7053507179532627,
+   68
+  ],
+  "transition_f1": [
+   0.527917545576423,
+   68
+  ],
+  "vocab_majmin_f1": [
+   0.7919652795301583,
+   68
+  ],
+  "vocab_sevenths_f1": [
+   0.6679580455748275,
+   68
+  ]
+ },
+ "tracks": {
+  "ben-e-king-stand-by-me": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 0.8304998587969502,
+   "vocab_sevenths_f1": 0.888888888888889,
+   "time_on_sheet_chords_7": 0.8304998587969502,
+   "transition_f1": 0.5333333333333333,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 7.439617872238159
+  },
+  "bill-withers-aint-no-sunshine": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 0.8392886683209264,
+   "vocab_sevenths_f1": 0.6,
+   "time_on_sheet_chords_7": 0.7750206782464847,
+   "transition_f1": 0.5000000000000001,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 37.37520146369934
+  },
+  "amy-winehouse-valerie": {
+   "vocab_majmin_f1": 0.9090909090909091,
+   "time_on_sheet_chords": 0.9291382430739246,
+   "vocab_sevenths_f1": 0.3076923076923077,
+   "time_on_sheet_chords_7": 0.16353427073182056,
+   "transition_f1": 0.56,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 59.88045406341553
+  },
+  "antonio-carlos-jobim-corcovado": {
+   "vocab_majmin_f1": 0.8333333333333334,
+   "time_on_sheet_chords": 0.8103015575827589,
+   "vocab_sevenths_f1": 0.5185185185185186,
+   "time_on_sheet_chords_7": 0.5414492291757959,
+   "transition_f1": 0.4235294117647059,
+   "meter_acc": 1.0,
+   "seconds": 76.72976779937744
+  },
+  "bill-withers-lovely-day": {
+   "vocab_majmin_f1": 0.923076923076923,
+   "time_on_sheet_chords": 0.9273174018150833,
+   "vocab_sevenths_f1": 0.7499999999999999,
+   "time_on_sheet_chords_7": 0.6702730551262234,
+   "transition_f1": 0.45454545454545453,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 75.93552589416504
+  },
+  "b-b-king-the-thrill-is-gone": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 0.9295044059746264,
+   "vocab_sevenths_f1": 0.3636363636363636,
+   "time_on_sheet_chords_7": 0.8136991438035119,
+   "transition_f1": 0.5882352941176471,
+   "meter_acc": 1.0,
+   "seconds": 86.4605565071106
+  },
+  "antonio-carlos-jobim-the-girl-from-ipanema": {
+   "vocab_majmin_f1": 0.4000000000000001,
+   "time_on_sheet_chords": 0.3424300688457485,
+   "vocab_sevenths_f1": 0.28571428571428564,
+   "time_on_sheet_chords_7": 0.20591701296284845,
+   "transition_f1": 0.038461538461538464,
+   "meter_acc": 1.0,
+   "seconds": 93.81542301177979
+  },
+  "bob-dylan-blowin-in-the-wind": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9922957477305305,
+   "vocab_sevenths_f1": 0.8571428571428571,
+   "time_on_sheet_chords_7": 0.9131032011466794,
+   "transition_f1": 0.7272727272727273,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 51.04996371269226
+  },
+  "billie-eilish-happier-than-ever": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.8957579069608579,
+   "vocab_sevenths_f1": 0.75,
+   "time_on_sheet_chords_7": 0.6310198784069952,
+   "transition_f1": 0.41025641025641024,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "seconds": 86.49728918075562
+  },
+  "bob-dylan-knockin-on-heavens-door": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 0.941148680569616,
+   "vocab_sevenths_f1": 0.8,
+   "time_on_sheet_chords_7": 0.8945130593237498,
+   "transition_f1": 0.7692307692307693,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 45.642428398132324
+  },
+  "bob-dylan-the-times-they-are-a-changin": {
+   "vocab_majmin_f1": 0.8000000000000002,
+   "time_on_sheet_chords": 0.6910165237398033,
+   "vocab_sevenths_f1": 0.8000000000000002,
+   "time_on_sheet_chords_7": 0.6857874921564525,
+   "transition_f1": 0.6,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 62.539515256881714
+  },
+  "bob-marley-three-little-birds": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 1.0,
+   "vocab_sevenths_f1": 1.0,
+   "time_on_sheet_chords_7": 0.9819607843137255,
+   "transition_f1": 1.0,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 50.115148067474365
+  },
+  "bob-marley-redemption-song": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9767802543537025,
+   "vocab_sevenths_f1": 0.9090909090909091,
+   "time_on_sheet_chords_7": 0.9625559445207605,
+   "transition_f1": 0.7586206896551724,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 72.08311796188354
+  },
+  "buena-vista-social-club-chan-chan": {
+   "vocab_majmin_f1": 0.6,
+   "time_on_sheet_chords": 0.8010346043813922,
+   "vocab_sevenths_f1": 0.4615384615384615,
+   "time_on_sheet_chords_7": 0.5316847591801541,
+   "transition_f1": 0.2857142857142857,
+   "meter_acc": 1.0,
+   "seconds": 83.8057188987732
+  },
+  "dolly-parton-jolene": {
+   "vocab_majmin_f1": 0.7499999999999999,
+   "time_on_sheet_chords": 0.8911333459190737,
+   "vocab_sevenths_f1": 0.8571428571428571,
+   "time_on_sheet_chords_7": 0.8702410169278207,
+   "transition_f1": 0.6153846153846153,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 46.28160572052002
+  },
+  "chris-stapleton-tennessee-whiskey": {
+   "vocab_majmin_f1": 0.6666666666666666,
+   "time_on_sheet_chords": 0.9287423280973683,
+   "vocab_sevenths_f1": 0.5714285714285715,
+   "time_on_sheet_chords_7": 0.8964596553278547,
+   "transition_f1": 0.26666666666666666,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 74.31357455253601
+  },
+  "childish-gambino-redbone": {
+   "vocab_majmin_f1": 0.16666666666666666,
+   "time_on_sheet_chords": 0.13235959679078388,
+   "vocab_sevenths_f1": 0.125,
+   "time_on_sheet_chords_7": 0.08010697387368867,
+   "transition_f1": 0.0,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 81.17699909210205
+  },
+  "daniel-caesar-get-you": {
+   "vocab_majmin_f1": 0.7272727272727273,
+   "time_on_sheet_chords": 0.6233365109628215,
+   "vocab_sevenths_f1": 0.6666666666666666,
+   "time_on_sheet_chords_7": 0.419218303145853,
+   "transition_f1": 0.1777777777777778,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 76.21521615982056
+  },
+  "edith-piaf-la-vie-en-rose": {
+   "vocab_majmin_f1": 0.1818181818181818,
+   "time_on_sheet_chords": 0.1730044166756437,
+   "vocab_sevenths_f1": 0.0,
+   "time_on_sheet_chords_7": 0.036733814499622895,
+   "transition_f1": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 48.44985103607178
+  },
+  "elvis-presley-cant-help-falling-in-love": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.970986353045601,
+   "vocab_sevenths_f1": 0.625,
+   "time_on_sheet_chords_7": 0.6500610229668254,
+   "transition_f1": 0.4,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 52.222712993621826
+  },
+  "eagles-hotel-california": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9770599969311033,
+   "vocab_sevenths_f1": 0.8571428571428571,
+   "time_on_sheet_chords_7": 0.7196818577054884,
+   "transition_f1": 0.7333333333333334,
+   "key_weighted": 0.5,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 0.0,
+   "tempo_acc2": 1.0,
+   "seconds": 113.65281581878662
+  },
+  "ed-sheeran-thinking-out-loud": {
+   "vocab_majmin_f1": 0.0,
+   "time_on_sheet_chords": 0.0,
+   "vocab_sevenths_f1": 0.0,
+   "time_on_sheet_chords_7": 0.0,
+   "transition_f1": 0.0,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 0.0,
+   "tempo_acc2": 0.0,
+   "seconds": 74.76394438743591
+  },
+  "eric-clapton-before-you-accuse-me": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.9199492933940562,
+   "vocab_sevenths_f1": 0.6666666666666666,
+   "time_on_sheet_chords_7": 0.25015258932344253,
+   "transition_f1": 0.5882352941176471,
+   "meter_acc": 0.0,
+   "seconds": 67.29012703895569
+  },
+  "ed-sheeran-perfect": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9728441944613622,
+   "vocab_sevenths_f1": 0.8,
+   "time_on_sheet_chords_7": 0.8185791566653532,
+   "transition_f1": 0.6666666666666666,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 79.92819666862488
+  },
+  "frank-sinatra-fly-me-to-the-moon": {
+   "vocab_majmin_f1": 0.875,
+   "time_on_sheet_chords": 0.9442641066371985,
+   "vocab_sevenths_f1": 0.5454545454545454,
+   "time_on_sheet_chords_7": 0.8669797637958422,
+   "transition_f1": 0.3703703703703704,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 0.0,
+   "seconds": 40.70917224884033
+  },
+  "eric-clapton-tears-in-heaven": {
+   "vocab_majmin_f1": 0.9411764705882353,
+   "time_on_sheet_chords": 0.9974799881411204,
+   "vocab_sevenths_f1": 0.9,
+   "time_on_sheet_chords_7": 0.8794100207530392,
+   "transition_f1": 0.8260869565217391,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 83.25856971740723
+  },
+  "extreme-more-than-words": {
+   "vocab_majmin_f1": 0.9090909090909091,
+   "time_on_sheet_chords": 0.8991850168482097,
+   "vocab_sevenths_f1": 0.923076923076923,
+   "time_on_sheet_chords_7": 0.8888409999216367,
+   "transition_f1": 0.6530612244897959,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 72.88797950744629
+  },
+  "eva-cassidy-autumn-leaves": {
+   "vocab_majmin_f1": 0.923076923076923,
+   "time_on_sheet_chords": 0.7709505317025372,
+   "vocab_sevenths_f1": 0.5882352941176471,
+   "time_on_sheet_chords_7": 0.6077015207055494,
+   "transition_f1": 0.5714285714285714,
+   "seconds": 78.3221607208252
+  },
+  "fleetwood-mac-landslide": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9923675852883925,
+   "vocab_sevenths_f1": 0.7692307692307692,
+   "time_on_sheet_chords_7": 0.8959635283270156,
+   "transition_f1": 0.75,
+   "key_weighted": 0.5,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 65.44652390480042
+  },
+  "foo-fighters-everlong": {
+   "vocab_majmin_f1": 0.7272727272727272,
+   "time_on_sheet_chords": 0.5424592663937716,
+   "vocab_sevenths_f1": 0.5454545454545454,
+   "time_on_sheet_chords_7": 0.21964042057950067,
+   "transition_f1": 0.3125,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 70.1314492225647
+  },
+  "gipsy-kings-bamboleo": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.9509823182711198,
+   "vocab_sevenths_f1": 0.6666666666666665,
+   "time_on_sheet_chords_7": 0.7728880157170921,
+   "transition_f1": 0.6666666666666666,
+   "meter_acc": 1.0,
+   "seconds": 57.03720831871033
+  },
+  "harry-styles-watermelon-sugar": {
+   "vocab_majmin_f1": 0.8,
+   "time_on_sheet_chords": 0.888213851761847,
+   "vocab_sevenths_f1": 0.6666666666666666,
+   "time_on_sheet_chords_7": 0.6142452120580917,
+   "transition_f1": 0.42105263157894735,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 51.1978702545166
+  },
+  "jack-johnson-banana-pancakes": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 0.9781905457581135,
+   "vocab_sevenths_f1": 0.7692307692307692,
+   "time_on_sheet_chords_7": 0.9127621830324535,
+   "transition_f1": 0.5714285714285714,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 55.09466528892517
+  },
+  "jason-mraz-im-yours": {
+   "vocab_majmin_f1": 0.7272727272727272,
+   "time_on_sheet_chords": 0.9055706198563339,
+   "vocab_sevenths_f1": 0.7272727272727272,
+   "time_on_sheet_chords_7": 0.8866847438276011,
+   "transition_f1": 0.5384615384615384,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 63.86377811431885
+  },
+  "guns-n-roses-sweet-child-o-mine": {
+   "vocab_majmin_f1": 0.6666666666666666,
+   "time_on_sheet_chords": 0.8932042157131127,
+   "vocab_sevenths_f1": 0.6666666666666666,
+   "time_on_sheet_chords_7": 0.7926704078839308,
+   "transition_f1": 0.40740740740740744,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 86.85746502876282
+  },
+  "john-denver-annies-song": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.9591541457985531,
+   "vocab_sevenths_f1": 0.7058823529411765,
+   "time_on_sheet_chords_7": 0.9046744574290484,
+   "transition_f1": 0.5853658536585366,
+   "meter_acc": 1.0,
+   "seconds": 56.08814358711243
+  },
+  "john-denver-take-me-home-country-roads": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 1.0,
+   "vocab_sevenths_f1": 1.0,
+   "time_on_sheet_chords_7": 0.9613393894581177,
+   "transition_f1": 1.0,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 0.0,
+   "tempo_acc2": 1.0,
+   "seconds": 56.022226333618164
+  },
+  "joni-mitchell-big-yellow-taxi": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.8965212264150944,
+   "vocab_sevenths_f1": 0.8000000000000002,
+   "time_on_sheet_chords_7": 0.8965212264150944,
+   "transition_f1": 0.6666666666666666,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 39.35450220108032
+  },
+  "jeff-buckley-hallelujah": {
+   "vocab_majmin_f1": 0.8000000000000002,
+   "time_on_sheet_chords": 0.9139350510748588,
+   "vocab_sevenths_f1": 0.8000000000000002,
+   "time_on_sheet_chords_7": 0.8447934136301265,
+   "transition_f1": 0.6857142857142856,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 110.62079620361328
+  },
+  "john-mayer-gravity": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9939749092109607,
+   "vocab_sevenths_f1": 1.0,
+   "time_on_sheet_chords_7": 0.8924562561901618,
+   "transition_f1": 0.8,
+   "key_weighted": 0.5,
+   "key_exact": 0.0,
+   "meter_acc": 0.0,
+   "seconds": 67.4435441493988
+  },
+  "kansas-dust-in-the-wind": {
+   "vocab_majmin_f1": 0.7692307692307692,
+   "time_on_sheet_chords": 0.8079602987618427,
+   "vocab_sevenths_f1": 0.6666666666666666,
+   "time_on_sheet_chords_7": 0.7436964258860091,
+   "transition_f1": 0.7272727272727273,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 58.89611840248108
+  },
+  "kyu-sakamoto-sukiyaki": {
+   "vocab_majmin_f1": 0.7999999999999999,
+   "time_on_sheet_chords": 0.8918517703980645,
+   "vocab_sevenths_f1": 0.47619047619047616,
+   "time_on_sheet_chords_7": 0.7382889817462062,
+   "transition_f1": 0.6060606060606061,
+   "meter_acc": 1.0,
+   "seconds": 55.900455474853516
+  },
+  "led-zeppelin-going-to-california": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 1.0,
+   "vocab_sevenths_f1": 0.8,
+   "time_on_sheet_chords_7": 0.9563834836260086,
+   "transition_f1": 0.7999999999999999,
+   "meter_acc": 1.0,
+   "seconds": 56.67939233779907
+  },
+  "manu-chao-clandestino": {
+   "vocab_majmin_f1": 0.6666666666666665,
+   "time_on_sheet_chords": 0.8722795758928574,
+   "vocab_sevenths_f1": 0.6,
+   "time_on_sheet_chords_7": 0.7640206473214288,
+   "transition_f1": 0.5,
+   "meter_acc": 1.0,
+   "seconds": 42.432536602020264
+  },
+  "lynyrd-skynyrd-sweet-home-alabama": {
+   "vocab_majmin_f1": 0.75,
+   "time_on_sheet_chords": 0.9484012140890798,
+   "vocab_sevenths_f1": 0.75,
+   "time_on_sheet_chords_7": 0.8889673184160368,
+   "transition_f1": 0.25,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 80.88909721374512
+  },
+  "nick-drake-pink-moon": {
+   "vocab_majmin_f1": 0.16666666666666666,
+   "time_on_sheet_chords": 0.06093579978237191,
+   "vocab_sevenths_f1": 0.0,
+   "time_on_sheet_chords_7": 0.0609357997823719,
+   "transition_f1": 0.0,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 44.584721088409424
+  },
+  "oasis-wonderwall": {
+   "vocab_majmin_f1": 0.8333333333333333,
+   "time_on_sheet_chords": 0.8668494223614647,
+   "vocab_sevenths_f1": 0.625,
+   "time_on_sheet_chords_7": 0.3808498139808107,
+   "transition_f1": 0.48648648648648657,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 0.0,
+   "tempo_acc2": 1.0,
+   "seconds": 19.001787185668945
+  },
+  "neil-young-heart-of-gold": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.992432780550636,
+   "vocab_sevenths_f1": 0.8000000000000002,
+   "time_on_sheet_chords_7": 0.9468147909622716,
+   "transition_f1": 0.9,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 52.230910301208496
+  },
+  "radiohead-creep": {
+   "vocab_majmin_f1": 0.8,
+   "time_on_sheet_chords": 0.91198984986255,
+   "vocab_sevenths_f1": 0.888888888888889,
+   "time_on_sheet_chords_7": 0.8682173821103825,
+   "transition_f1": 0.4444444444444445,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 12.88213300704956
+  },
+  "passenger-let-her-go": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9929548450889913,
+   "vocab_sevenths_f1": 0.9090909090909091,
+   "time_on_sheet_chords_7": 0.9929548450889913,
+   "transition_f1": 0.8181818181818181,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 22.329193115234375
+  },
+  "pink-floyd-wish-you-were-here": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.8635486818504856,
+   "vocab_sevenths_f1": 0.6666666666666667,
+   "time_on_sheet_chords_7": 0.6463162881992622,
+   "transition_f1": 0.6341463414634146,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 0.0,
+   "tempo_acc2": 1.0,
+   "seconds": 11.919143199920654
+  },
+  "metallica-nothing-else-matters": {
+   "vocab_majmin_f1": 0.6666666666666666,
+   "time_on_sheet_chords": 0.931441654661453,
+   "vocab_sevenths_f1": 0.6666666666666666,
+   "time_on_sheet_chords_7": 0.8933679769499902,
+   "transition_f1": 0.5777777777777777,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 129.20008444786072
+  },
+  "simon-garfunkel-scarborough-fair": {
+   "vocab_majmin_f1": 0.888888888888889,
+   "time_on_sheet_chords": 0.7155909382346652,
+   "vocab_sevenths_f1": 0.8,
+   "time_on_sheet_chords_7": 0.6685189142979269,
+   "transition_f1": 0.48,
+   "meter_acc": 1.0,
+   "seconds": 15.875288248062134
+  },
+  "nirvana-smells-like-teen-spirit": {
+   "vocab_majmin_f1": 0.4444444444444445,
+   "time_on_sheet_chords": 0.3199519871965854,
+   "vocab_sevenths_f1": 0.4444444444444445,
+   "time_on_sheet_chords_7": 0.24789943985062657,
+   "transition_f1": 0.12903225806451613,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 118.59833717346191
+  },
+  "simon-garfunkel-the-sound-of-silence": {
+   "vocab_majmin_f1": 0.0,
+   "time_on_sheet_chords": 0.005132047199850175,
+   "vocab_sevenths_f1": 0.0,
+   "time_on_sheet_chords_7": 0.005132047199850176,
+   "transition_f1": 0.0,
+   "key_weighted": 0.0,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 19.40459632873535
+  },
+  "sam-cooke-a-change-is-gonna-come": {
+   "vocab_majmin_f1": 0.9090909090909091,
+   "time_on_sheet_chords": 0.9528163093736863,
+   "vocab_sevenths_f1": 0.5454545454545454,
+   "time_on_sheet_chords_7": 0.8177280369903319,
+   "transition_f1": 0.6896551724137931,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 75.72042393684387
+  },
+  "red-hot-chili-peppers-snow-hey-oh": {
+   "vocab_majmin_f1": 0.9090909090909091,
+   "time_on_sheet_chords": 0.852556222431123,
+   "vocab_sevenths_f1": 0.7692307692307693,
+   "time_on_sheet_chords_7": 0.7638296333791307,
+   "transition_f1": 0.6206896551724138,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 118.55821704864502
+  },
+  "stevie-ray-vaughan-pride-and-joy": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.8589931350114415,
+   "vocab_sevenths_f1": 0.7272727272727272,
+   "time_on_sheet_chords_7": 0.8415102974828373,
+   "transition_f1": 0.5,
+   "meter_acc": 0.0,
+   "seconds": 88.27117109298706
+  },
+  "simon-garfunkel-the-boxer": {
+   "vocab_majmin_f1": 0.8333333333333333,
+   "time_on_sheet_chords": 0.7708238802100216,
+   "vocab_sevenths_f1": 0.6153846153846153,
+   "time_on_sheet_chords_7": 0.7461917417514748,
+   "transition_f1": 0.4736842105263157,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 123.60614204406738
+  },
+  "stevie-wonder-isnt-she-lovely": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.994227197429848,
+   "vocab_sevenths_f1": 0.75,
+   "time_on_sheet_chords_7": 0.9026655288389139,
+   "transition_f1": 0.6086956521739131,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 0.0,
+   "seconds": 78.93944811820984
+  },
+  "the-beatles-norwegian-wood": {
+   "vocab_majmin_f1": 0.9090909090909091,
+   "time_on_sheet_chords": 1.0,
+   "vocab_sevenths_f1": 0.9090909090909091,
+   "time_on_sheet_chords_7": 1.0,
+   "transition_f1": 0.2926829268292683,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 30.675827503204346
+  },
+  "the-animals-house-of-the-rising-sun": {
+   "vocab_majmin_f1": 0.8333333333333333,
+   "time_on_sheet_chords": 0.9583929992044552,
+   "vocab_sevenths_f1": 0.8333333333333333,
+   "time_on_sheet_chords_7": 0.9352824184566431,
+   "transition_f1": 0.7499999999999999,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 0.0,
+   "seconds": 26.16469931602478
+  },
+  "tame-impala-the-less-i-know-the-better": {
+   "vocab_majmin_f1": 0.7272727272727272,
+   "time_on_sheet_chords": 0.9266549880140144,
+   "vocab_sevenths_f1": 0.6153846153846153,
+   "time_on_sheet_chords_7": 0.7895076525908169,
+   "transition_f1": 0.7142857142857142,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 85.44437575340271
+  },
+  "taylor-swift-love-story": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.9264737314581287,
+   "vocab_sevenths_f1": 0.8,
+   "time_on_sheet_chords_7": 0.8231949728551277,
+   "transition_f1": 0.7727272727272727,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 87.3046190738678
+  },
+  "tracy-chapman-fast-car": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9956346796234438,
+   "vocab_sevenths_f1": 0.7272727272727272,
+   "time_on_sheet_chords_7": 0.8465305192833283,
+   "transition_f1": 0.35294117647058826,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "tempo_acc1": 1.0,
+   "tempo_acc2": 1.0,
+   "seconds": 16.04927086830139
+  },
+  "the-rolling-stones-honky-tonk-women": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.9390670721211773,
+   "vocab_sevenths_f1": 0.75,
+   "time_on_sheet_chords_7": 0.8119226576395663,
+   "transition_f1": 0.5,
+   "key_weighted": 1.0,
+   "key_exact": 1.0,
+   "meter_acc": 1.0,
+   "seconds": 35.12393617630005
+  },
+  "vance-joy-riptide": {
+   "vocab_majmin_f1": 0.8571428571428571,
+   "time_on_sheet_chords": 0.8459255533199196,
+   "vocab_sevenths_f1": 0.7499999999999999,
+   "time_on_sheet_chords_7": 0.7497987927565393,
+   "transition_f1": 0.5000000000000001,
+   "key_weighted": 0.3,
+   "key_exact": 0.0,
+   "meter_acc": 1.0,
+   "seconds": 38.52826118469238
+  },
+  "zaz-je-veux": {
+   "vocab_majmin_f1": 1.0,
+   "time_on_sheet_chords": 0.9749140574189351,
+   "vocab_sevenths_f1": 1.0,
+   "time_on_sheet_chords_7": 0.9534980953265816,
+   "transition_f1": 0.846153846153846,
+   "meter_acc": 1.0,
+   "seconds": 47.88667011260986
+  }
+ },
+ "opts": {}
+}

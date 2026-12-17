@@ -35,6 +35,7 @@ fn c(hex: u32) -> Hsla {
     rgb(hex).into()
 }
 
+#[allow(clippy::mistyped_literal_suffixes)] // 0xRR_GG_BB reads as a colour
 impl Palette {
     pub fn light() -> Self {
         Self {
@@ -79,7 +80,11 @@ impl Palette {
     }
 
     pub fn current(cx: &App) -> Self {
-        if cx.theme().mode.is_dark() { Self::dark() } else { Self::light() }
+        if cx.theme().mode.is_dark() {
+            Self::dark()
+        } else {
+            Self::light()
+        }
     }
 
     /// The shadow of a PDF page.
@@ -105,8 +110,20 @@ impl Palette {
 
 /// Switch light/dark and repaint gpui-component's tokens with our palette.
 pub fn apply(dark: bool, window: &mut Window, cx: &mut App) {
-    Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, Some(window), cx);
-    let p = if dark { Palette::dark() } else { Palette::light() };
+    Theme::change(
+        if dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        },
+        Some(window),
+        cx,
+    );
+    let p = if dark {
+        Palette::dark()
+    } else {
+        Palette::light()
+    };
     let t = &mut Theme::global_mut(cx).colors;
     t.background = p.bg;
     t.foreground = p.ink;

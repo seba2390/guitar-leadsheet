@@ -58,16 +58,36 @@ def extract_audio(src: Path, dst: Path, sr: int = 44100) -> Path:
 
 
 def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htdemucs") -> dict:
-    """Split the mix into vocals and accompaniment (the guitar, for a solo performer).
-
-    Two-stem mode is the cheapest Demucs configuration and is all we need here.
-    """
+    """Isolate the guitar. Two-stem Demucs: for the 4-source models the voice is split
+    off and everything else is "guitar" (right for a solo performer); the six-source
+    model (htdemucs_6s) has a guitar source of its own, for band recordings."""
     stem_dir = outdir / model / mix_wav.stem
-    guitar, vocals = stem_dir / "no_vocals.wav", stem_dir / "vocals.wav"
-    if not guitar.exists():
-        subprocess.run(
-            [sys.executable, "-m", "demucs", "-n", model, "--two-stems", "vocals",
+    six = model.endswith("_6s")
+    stem = "guitar" if six else "vocals"
+    keep = stem_dir / ("guitar.wav" if six else "no_vocals.wav")
+    if not keep.exists():
+        if device == "auto":
+            device = _best_device()
+        res = subprocess.run(
+            [sys.executable, "-m", "demucs", "-n", model, "--two-stems", stem,
              "-d", device, "-o", str(outdir), str(mix_wav)],
-            check=True,
+            capture_output=True, text=True,
         )
-    return {"guitar": guitar, "vocals": vocals}
+        if res.returncode != 0 and device != "cpu":
+            # MPS / CUDA hiccups: CPU always works
+            return separate(mix_wav, outdir, "cpu", model)
+        if res.returncode != 0:
+            raise RuntimeError(res.stderr[-3000:])
+    return {"guitar": keep, "vocals": stem_dir / "vocals.wav"}
+
+
+def _best_device() -> str:
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return "cuda"
+        if torch.backends.mps.is_available():
+            return "mps"
+    except Exception:
+        pass
+    return "cpu"

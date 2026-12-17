@@ -8,6 +8,35 @@ pub struct Analysis {
     pub segments: Vec<Segment>,
     pub vocab: Vec<ChordShape>,
     pub pattern: Option<Pattern>,
+    /// Plain-text tab of every note (`tab.txt` beside `analysis.json`).
+    #[serde(skip)]
+    pub tab: Option<String>,
+    /// The same tab as data, for the engraved view (`tab.json`).
+    #[serde(skip)]
+    pub tab_data: Option<TabData>,
+}
+
+/// Every note on a grid, bar by bar (`tab.json`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct TabData {
+    /// Columns per beat: 4 (sixteenths) or 3 (eighths in compound meters).
+    pub subdiv: u32,
+    pub beats_per_bar: u32,
+    pub bars: Vec<TabBar>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TabBar {
+    /// (column, string with 0 = low E, fret, columns long)
+    pub notes: Vec<(u32, u8, u32, u32)>,
+    /// (column, chord name): the chords that start in this bar.
+    pub chords: Vec<(u32, String)>,
+}
+
+impl TabData {
+    pub fn columns(&self) -> u32 {
+        (self.subdiv * self.beats_per_bar).max(1)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -17,6 +46,64 @@ pub struct Meta {
     pub key: String,
     pub bpm: f64,
     pub beats_per_bar: u32,
+    /// The time signature, e.g. "6/8" (engine v2); older songs have none.
+    #[serde(default)]
+    pub meter: Option<String>,
+    /// 8 in compound meters, where a beat is a dotted quarter.
+    #[serde(default)]
+    pub beat_unit: Option<u32>,
+    /// "straight", "swing", "shuffle" or "compound".
+    #[serde(default)]
+    pub feel: Option<String>,
+    /// The tempos the engine weighed (the one it chose, half, double), scored.
+    #[serde(default)]
+    pub tempo_alternatives: Vec<TempoAlt>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TempoAlt {
+    pub bpm: f64,
+    #[serde(default)]
+    pub score: Option<f64>,
+}
+
+impl Meta {
+    /// Another way to count the beat that came close (half or double tempo).
+    pub fn close_tempo(&self) -> Option<f64> {
+        let chosen = self
+            .tempo_alternatives
+            .iter()
+            .find(|t| (t.bpm - self.bpm).abs() < 1.0)?
+            .score?;
+        self.tempo_alternatives
+            .iter()
+            .filter(|t| (t.bpm - self.bpm).abs() >= 1.0)
+            .filter_map(|t| Some((t.bpm, t.score?)))
+            .filter(|&(_, s)| s > chosen - 1.0)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(bpm, _)| bpm)
+    }
+
+    /// "4/4", "3/4", "6/8".
+    pub fn time_signature(&self) -> String {
+        self.meter
+            .clone()
+            .unwrap_or_else(|| format!("{}/4", self.beats_per_bar))
+    }
+
+    /// "4/4 swing", "6/8".
+    pub fn meter_label(&self) -> String {
+        match self.feel.as_deref() {
+            Some(feel @ ("swing" | "shuffle")) => format!("{} {feel}", self.time_signature()),
+            _ => self.time_signature(),
+        }
+    }
+
+    /// Slots per beat in the right-hand pattern and the tab: 16ths, or 8ths in
+    /// compound meters.
+    pub fn subdivision(&self) -> usize {
+        if self.beat_unit == Some(8) { 3 } else { 4 }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -47,6 +134,13 @@ pub struct Pattern {
     pub treble: Vec<bool>,
     /// 16th-note slots of one bar: bass (thumb) hits.
     pub bass: Vec<bool>,
+    /// Slots per beat: 4 (16ths), or 3 (8ths) in compound meters.
+    #[serde(default = "four")]
+    pub subdiv: usize,
+}
+
+fn four() -> usize {
+    4
 }
 
 fn one() -> i32 {
@@ -70,17 +164,31 @@ impl Analysis {
         let end_beat = (last.bar - 1) * bpb + (last.beat_in_bar - 1) + last.beats;
         let last_bar = (end_beat - 1).div_euclid(bpb) + 1;
         let mut bars: Vec<Bar> = (first.bar..=last_bar.max(first.bar))
-            .map(|number| Bar { number, chords: Vec::new() })
+            .map(|number| Bar {
+                number,
+                chords: Vec::new(),
+            })
             .collect();
         for s in &self.segments {
             if let Some(bar) = bars.get_mut((s.bar - first.bar) as usize) {
-                bar.chords.push((s.beat_in_bar, s.chord.clone(), s.uncertain));
+                bar.chords
+                    .push((s.beat_in_bar, s.chord.clone(), s.uncertain));
             }
         }
         bars
     }
 
     pub fn load(path: &std::path::Path) -> anyhow::Result<Self> {
-        Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+        let mut analysis: Self = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+        analysis.tab = path
+            .parent()
+            .and_then(|dir| std::fs::read_to_string(dir.join("tab.txt")).ok())
+            .filter(|t| !t.trim().is_empty());
+        analysis.tab_data = path
+            .parent()
+            .and_then(|dir| std::fs::read_to_string(dir.join("tab.json")).ok())
+            .and_then(|t| serde_json::from_str::<TabData>(&t).ok())
+            .filter(|t| !t.bars.is_empty());
+        Ok(analysis)
     }
 }

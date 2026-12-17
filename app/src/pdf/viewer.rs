@@ -72,13 +72,17 @@ impl EventEmitter<Close> for PdfViewer {}
 
 impl PdfViewer {
     pub fn new(path: PathBuf, title: SharedString, cx: &mut Context<Self>) -> Self {
-        let opened = cx.background_executor().spawn(async move { Document::open(&path) });
+        let opened = cx
+            .background_executor()
+            .spawn(async move { Document::open(&path) });
         let opening = cx.spawn(async move |this, cx| {
             let opened = opened.await;
             let _ = this.update(cx, |this, cx| {
                 this.state = match opened {
                     Ok((doc, sizes)) => State::Open { doc, sizes },
-                    Err(error) => State::Failed(format!("The sheet can't be shown: {error}.").into()),
+                    Err(error) => {
+                        State::Failed(format!("The sheet can't be shown: {error}.").into())
+                    }
                 };
                 cx.notify();
             });
@@ -111,7 +115,8 @@ impl PdfViewer {
     }
 
     fn is_dark(&self, cx: &App) -> bool {
-        self.dark_pages.unwrap_or_else(|| gpui_kit::component::ActiveTheme::theme(cx).mode.is_dark())
+        self.dark_pages
+            .unwrap_or_else(|| gpui_kit::component::ActiveTheme::theme(cx).mode.is_dark())
     }
 
     fn top(&self) -> f32 {
@@ -184,8 +189,20 @@ impl PdfViewer {
                 "space" | "pagedown" => self.scroll_to(top + view * 0.9),
                 "home" => self.scroll_to(0.),
                 "end" => self.scroll_to(height),
-                "left" => self.go(Place { page: page.saturating_sub(1), y: 0. }, cx),
-                "right" => self.go(Place { page: page + 1, y: 0. }, cx),
+                "left" => self.go(
+                    Place {
+                        page: page.saturating_sub(1),
+                        y: 0.,
+                    },
+                    cx,
+                ),
+                "right" => self.go(
+                    Place {
+                        page: page + 1,
+                        y: 0.,
+                    },
+                    cx,
+                ),
                 _ => return,
             }
         }
@@ -195,7 +212,9 @@ impl PdfViewer {
 
     /// The layout in a view `width` wide, scrolled to where it was before it changed.
     fn lay_out(&mut self, width: f32) -> Option<Layout> {
-        let State::Open { sizes, .. } = &self.state else { return None };
+        let State::Open { sizes, .. } = &self.state else {
+            return None;
+        };
         let scale = self.zoom.unwrap_or_else(|| layout::fit(sizes, width));
         let new = Layout::new(sizes, scale, width);
         if let Some(old) = self.layout.take()
@@ -213,18 +232,29 @@ impl PdfViewer {
     }
 
     /// Starts drawing the first of `wanted` that does not look like `look`.
-    fn draw(&mut self, wanted: impl IntoIterator<Item = usize>, look: Look, cx: &mut Context<Self>) {
-        let State::Open { doc, .. } = &self.state else { return };
-        let next = wanted
-            .into_iter()
-            .find(|page| !self.broken.contains(page) && self.pages.get(page).is_none_or(|p| p.look != look));
-        let Some(page) = next.filter(|_| self.drawing.is_none()) else { return };
+    fn draw(
+        &mut self,
+        wanted: impl IntoIterator<Item = usize>,
+        look: Look,
+        cx: &mut Context<Self>,
+    ) {
+        let State::Open { doc, .. } = &self.state else {
+            return;
+        };
+        let next = wanted.into_iter().find(|page| {
+            !self.broken.contains(page) && self.pages.get(page).is_none_or(|p| p.look != look)
+        });
+        let Some(page) = next.filter(|_| self.drawing.is_none()) else {
+            return;
+        };
         let doc = doc.clone();
         let drawn = cx.background_executor().spawn(async move {
             let picture = doc.draw(page, look.scale, look.dark)?;
             let buffer = image::RgbaImage::from_raw(picture.width, picture.height, picture.pixels)
                 .ok_or("its picture has another size")?;
-            Ok::<_, String>(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)])))
+            Ok::<_, String>(Arc::new(RenderImage::new(smallvec::smallvec![
+                image::Frame::new(buffer)
+            ])))
         });
         self.drawing = Some(cx.spawn(async move |this, cx| {
             let drawn = drawn.await;
@@ -246,16 +276,32 @@ impl PdfViewer {
         }));
     }
 
-    fn render_pages(&mut self, view: Size<Pixels>, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_pages(
+        &mut self,
+        view: Size<Pixels>,
+        p: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(layout) = self.lay_out(view.width.as_f32()) else {
             return self.render_message(p).into_any_element();
         };
         let visible = layout.visible(self.top(), view.height.as_f32());
         let count = layout.count();
-        let look = Look { scale: layout.scale() * window.scale_factor(), dark: self.is_dark(cx) };
-        let around = |range: &std::ops::Range<usize>, by: usize| range.start.saturating_sub(by)..(range.end + by).min(count);
+        let look = Look {
+            scale: layout.scale() * window.scale_factor(),
+            dark: self.is_dark(cx),
+        };
+        let around = |range: &std::ops::Range<usize>, by: usize| {
+            range.start.saturating_sub(by)..(range.end + by).min(count)
+        };
         let kept = around(&visible, KEPT);
-        let gone: Vec<usize> = self.pages.keys().copied().filter(|page| !kept.contains(page)).collect();
+        let gone: Vec<usize> = self
+            .pages
+            .keys()
+            .copied()
+            .filter(|page| !kept.contains(page))
+            .collect();
         for page in gone {
             if let Some(page) = self.pages.remove(&page) {
                 cx.drop_image(page.image, Some(window));
@@ -263,7 +309,9 @@ impl PdfViewer {
         }
         let wanted = visible.clone().chain(around(&visible, AHEAD));
         self.draw(wanted, look, cx);
-        let pages: Vec<_> = visible.map(|page| self.render_page(page, layout.frame(page), look.dark, p)).collect();
+        let pages: Vec<_> = visible
+            .map(|page| self.render_page(page, layout.frame(page), look.dark, p))
+            .collect();
         div()
             .relative()
             .flex_1()
@@ -278,7 +326,14 @@ impl PdfViewer {
                     .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
                         this.zoom_by(1. + event.delta, event.position, cx);
                     }))
-                    .child(div().relative().flex_none().w(px(layout.width)).h(px(layout.height)).children(pages)),
+                    .child(
+                        div()
+                            .relative()
+                            .flex_none()
+                            .w(px(layout.width))
+                            .h(px(layout.height))
+                            .children(pages),
+                    ),
             )
             .child(Scrollbar::vertical(&self.scroll))
             .into_any_element()
@@ -295,7 +350,13 @@ impl PdfViewer {
             .h(px(frame.height))
             .shadow(p.page_shadow())
             .bg(if dark { rgb(DARK_PAGE).into() } else { white() })
-            .when_some(drawn, |this, page| this.child(img(page.image.clone()).size_full().object_fit(ObjectFit::Fill)))
+            .when_some(drawn, |this, page| {
+                this.child(
+                    img(page.image.clone())
+                        .size_full()
+                        .object_fit(ObjectFit::Fill),
+                )
+            })
             .when(self.broken.contains(&page), |this| {
                 this.child(
                     div()
@@ -314,10 +375,20 @@ impl PdfViewer {
 
     fn render_message(&self, p: &Palette) -> impl IntoElement {
         let body: AnyElement = match &self.state {
-            State::Failed(error) => div().text_sm().text_color(p.muted).child(error.clone()).into_any_element(),
+            State::Failed(error) => div()
+                .text_sm()
+                .text_color(p.muted)
+                .child(error.clone())
+                .into_any_element(),
             _ => Spinner::new().color(p.muted).into_any_element(),
         };
-        div().flex_1().flex().items_center().justify_center().bg(p.sunken).child(body)
+        div()
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(p.sunken)
+            .child(body)
     }
 
     fn render_toolbar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -326,7 +397,9 @@ impl PdfViewer {
             let page = layout.page_at(self.top() + self.scroll.bounds().size.height.as_f32() / 3.);
             (page + 1, layout.count(), layout.scale())
         });
-        let icon = |id: &'static str, icon: IconName, tip: &'static str| Button::new(id).ghost().small().icon(icon).tooltip(tip);
+        let icon = |id: &'static str, icon: IconName, tip: &'static str| {
+            Button::new(id).ghost().small().icon(icon).tooltip(tip)
+        };
         div()
             .flex()
             .flex_none()
@@ -346,37 +419,56 @@ impl PdfViewer {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Close))),
             )
             .child(div().w(px(1.)).h(px(18.)).mx_2().bg(p.border))
-            .child(div().flex_1().min_w_0().text_sm().font_medium().text_color(p.ink).truncate().child(self.title.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_sm()
+                    .font_medium()
+                    .text_color(p.ink)
+                    .truncate()
+                    .child(self.title.clone()),
+            )
             .when_some(open, |this, (page, count, scale)| {
-                this.child(div().px_2().text_xs().text_color(p.muted).child(format!("Page {page} of {count}")))
-                    .child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.border))
-                    .child(
-                        icon("pdf-zoom-out", IconName::Minus, "Zoom out")
-                            .disabled(scale <= layout::MIN_SCALE)
-                            .on_click(cx.listener(|this, _, _, cx| this.zoom_step(false, cx))),
-                    )
-                    .child(
-                        Button::new("pdf-fit")
-                            .ghost()
-                            .small()
-                            .w(px(56.))
-                            .label(format!("{:.0}%", scale * 100.))
-                            .tooltip("Fit to width")
-                            .on_click(cx.listener(|this, _, _, cx| this.zoom_to(None, 0., cx))),
-                    )
-                    .child(
-                        icon("pdf-zoom-in", IconName::Plus, "Zoom in")
-                            .disabled(scale >= layout::MAX_SCALE)
-                            .on_click(cx.listener(|this, _, _, cx| this.zoom_step(true, cx))),
-                    )
-                    .child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.border))
-                    .child(
-                        if dark { icon("pdf-dark", IconName::Sun, "Light pages") } else { icon("pdf-dark", IconName::Moon, "Dark pages") }
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.dark_pages = Some(!dark);
-                                cx.notify();
-                            })),
-                    )
+                this.child(
+                    div()
+                        .px_2()
+                        .text_xs()
+                        .text_color(p.muted)
+                        .child(format!("Page {page} of {count}")),
+                )
+                .child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.border))
+                .child(
+                    icon("pdf-zoom-out", IconName::Minus, "Zoom out")
+                        .disabled(scale <= layout::MIN_SCALE)
+                        .on_click(cx.listener(|this, _, _, cx| this.zoom_step(false, cx))),
+                )
+                .child(
+                    Button::new("pdf-fit")
+                        .ghost()
+                        .small()
+                        .w(px(56.))
+                        .label(format!("{:.0}%", scale * 100.))
+                        .tooltip("Fit to width")
+                        .on_click(cx.listener(|this, _, _, cx| this.zoom_to(None, 0., cx))),
+                )
+                .child(
+                    icon("pdf-zoom-in", IconName::Plus, "Zoom in")
+                        .disabled(scale >= layout::MAX_SCALE)
+                        .on_click(cx.listener(|this, _, _, cx| this.zoom_step(true, cx))),
+                )
+                .child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.border))
+                .child(
+                    if dark {
+                        icon("pdf-dark", IconName::Sun, "Light pages")
+                    } else {
+                        icon("pdf-dark", IconName::Moon, "Dark pages")
+                    }
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.dark_pages = Some(!dark);
+                        cx.notify();
+                    })),
+                )
             })
     }
 }

@@ -1,9 +1,4 @@
-"""Chord naming from transcribed notes.
-
-madmom gives reliable *roots* (major/minor only). Basic Pitch gives the actual
-notes, so for each chord segment we weigh the pitch classes that sound and pick
-the richest chord quality that explains them (7ths, 9ths, 6ths, dim, ...).
-"""
+"""Chord symbols, and the key and mode a song is in."""
 import numpy as np
 
 PC_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -29,103 +24,105 @@ def pc_name(pc: int, flats: bool) -> str:
     return (PC_FLAT if flats else PC_SHARP)[pc % 12]
 
 
-def parse_madmom(label: str):
-    """'G:min' -> (7, 'm'); 'N' -> (None, None)."""
-    if label == "N" or ":" not in label:
-        return None, None
-    root, q = label.split(":")
-    return NAME_TO_PC[root], ("m" if q == "min" else "")
-
-
-def segment_notes(notes, start, end):
-    """Notes sounding in [start, end) with their overlap-weighted salience."""
-    out = []
-    for n in notes:
-        ov = min(n["end"], end) - max(n["start"], start)
-        if ov > 0.02:
-            out.append({**n, "w": ov * n["amp"]})
-    return out
-
-
-def pc_profile(seg_notes) -> np.ndarray:
-    w = np.zeros(12)
-    for n in seg_notes:
-        w[n["pitch"] % 12] += n["w"]
-    s = w.sum()
-    return w / s if s > 0 else w
-
-
-def bass_pc(seg_notes, below=55):
-    low = [n for n in seg_notes if n["pitch"] < below] or seg_notes
-    if not low:
-        return None
-    by_pitch = {}
-    for n in low:
-        by_pitch[n["pitch"]] = by_pitch.get(n["pitch"], 0) + n["w"]
-    # strongest of the low notes, ties go to the lowest
-    best = max(by_pitch.items(), key=lambda kv: (kv[1], -kv[0]))
-    return best[0] % 12
-
-
-def name_chord(profile: np.ndarray, bass, prior_root, prior_q):
-    best = None
-    for root in range(12):
-        for q, ivs in QUALITIES.items():
-            tones = {(root + i) % 12 for i in ivs}
-            covered = sum(profile[t] for t in tones)
-            missing = sum(1 for i in ivs if i not in OPTIONAL and profile[(root + i) % 12] < 0.04)
-            score = 2 * covered - 1 - 0.18 * missing - 0.05 * len(ivs)
-            if prior_root is not None and root == prior_root:
-                score += 0.20
-                if prior_q == ("m" if 3 in ivs and 4 not in ivs else ""):
-                    score += 0.05
-            if bass is not None and root == bass:
-                score += 0.06
-            if best is None or score > best[0]:
-                best = (score, root, q)
-    _, root, q = best
-    return root, q
-
-
 def label(root, q, bass, flats):
     """Chord symbol; a slash bass is shown only when it is not a chord tone."""
+    from .chords import QUALITIES as Q2
     s = pc_name(root, flats) + q
-    tones = {(root + i) % 12 for i in QUALITIES[q]}
+    ivs = Q2[q][0] if q in Q2 else QUALITIES.get(q, (0, 4, 7))
+    tones = {(root + i) % 12 for i in ivs}
     if bass is not None and bass not in tones:
         s += "/" + pc_name(bass, flats)
     return s
 
 
-def voicing_profile(pitches, seg_notes) -> np.ndarray:
-    """Pitch-class weights restricted to the notes actually in the chosen shape."""
-    keep = set(pitches)
-    return pc_profile([n for n in seg_notes if n["pitch"] in keep])
-
-
 MODES = {0: "Ionian (major)", 2: "Dorian", 4: "Phrygian", 5: "Lydian",
          7: "Mixolydian", 9: "Aeolian (natural minor)", 11: "Locrian"}
 LY_MODES = {0: "major", 2: "dorian", 4: "phrygian", 5: "lydian", 7: "mixolydian", 9: "minor", 11: "locrian"}
+# chords of the major scale, by degree
+DIATONIC_MAJOR = {0: "", 2: "m", 4: "m", 5: "", 7: "", 9: "m", 11: "dim"}
 
 
-def tonality(segments, key_label: str) -> dict:
-    """Combine madmom's key (= the scale / key signature) with the chord that
-    the music actually rests on (= the tonal centre) to get tonic + mode.
+def _third(q):
+    if q in ("", "7", "maj7", "6", "9", "maj9", "6/9", "13", "add9", "7(#9)", "7(b9)", "aug",
+             "7(#5)", "maj7(#11)"):
+        return "maj"
+    if q in ("m", "m7", "m6", "m9", "m11", "m(add9)", "m(maj7)", "m7(b5)", "dim", "dim7"):
+        return "min"
+    return None
 
-    e.g. madmom says 'F major' but most time is spent on Gm -> G Dorian.
-    """
-    tonic_name, mode = key_label.split()
-    k = NAME_TO_PC[tonic_name]
-    scale_major = (k + 3) % 12 if mode == "minor" else k
+
+def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.06,
+                quality_check=0.6, cadence=0.5, last=0.15, first=0.25) -> dict:
+    """Key from madmom's key network and the chords' fit to each major scale,
+    then the mode from the chord the music rests on (as in `tonality`)."""
+    dur = np.zeros(12)       # beats per root
+    fit = np.zeros(12)       # per major scale: share of chord-time that is diatonic
+    total = sum(s["beats"] for s in segments) or 1
+    for s in segments:
+        dur[s["root"]] += s["beats"]
+    for k in range(12):
+        good = 0.0
+        for s in segments:
+            deg = (s["root"] - k) % 12
+            if deg in DIATONIC_MAJOR:
+                want = DIATONIC_MAJOR[deg]
+                th = _third(s["quality"])
+                if th is None or (want == "" and th == "maj") or (want == "m" and th == "min") \
+                        or (want == "dim" and s["quality"] in ("dim", "m7(b5)")):
+                    good += s["beats"]
+                else:
+                    good += 0.3 * s["beats"]
+            # V7 of the relative minor (harmonic minor) is common enough to forgive
+            elif deg == 4 and _third(s["quality"]) == "maj":
+                good += 0.5 * s["beats"]
+        fit[k] = good / total
+    p = np.asarray(key_probs, float).ravel()
+    net = np.zeros(12)  # per major-scale (relative minor folded in)
+    for c in range(24):
+        tonic = (c % 12 + 9) % 12
+        scale = tonic if c < 12 else (tonic + 3) % 12
+        net[scale] += p[c]
+    score = w_net * np.log(net + 1e-3) + w_chords * 4 * fit
+    scale_major = int(np.argmax(score))
     scale = {(scale_major + i) % 12 for i in (0, 2, 4, 5, 7, 9, 11)}
+    # tonal centre: where the music rests (time, the final chord, the network's tonic)
     weight = np.zeros(12)
     for s in segments:
-        weight[s["root"]] += s["beats"] * (1.5 if s is segments[-1] else 1.0)
+        # a chord counts for its root as tonic only with the third the scale gives
+        # that degree (F# major in B minor is the dominant, not an F# Phrygian tonic)
+        want = DIATONIC_MAJOR.get((s["root"] - scale_major) % 12)
+        th = _third(s["quality"])
+        clash = th is not None and ((want == "" and th != "maj") or (want == "m" and th != "min"))
+        weight[s["root"]] += s["beats"] * (1 - quality_check if clash else 1.0)
+    # cadences: a major chord a fifth above resolving down (V-I), or a fourth (IV-I)
+    for a, b in zip(segments, segments[1:]):
+        if a["root"] == b["root"]:
+            continue
+        step = (a["root"] - b["root"]) % 12
+        if step == 7 and _third(a["quality"]) in ("maj", None):
+            weight[b["root"]] += cadence * b["beats"]
+        elif step == 5:
+            weight[b["root"]] += 0.5 * cadence * b["beats"]
+    if segments:
+        weight[segments[-1]["root"]] += last * total
+        weight[segments[0]["root"]] += first * total
+    for c in range(24):
+        tonic = (c % 12 + 9) % 12
+        weight[tonic] += net_tonic * total * p[c]
     for pc in range(12):
         if pc not in scale:
             weight[pc] = 0
+    # only Ionian / Aeolian unless a modal centre is clearly where the music rests
     tonic = int(np.argmax(weight))
     degree = (tonic - scale_major) % 12
+    if degree not in (0, 9):
+        ion, aeo = weight[scale_major], weight[(scale_major + 9) % 12]
+        if weight[tonic] < 1.6 * max(ion, aeo):
+            tonic = scale_major if ion >= aeo else (scale_major + 9) % 12
+            degree = (tonic - scale_major) % 12
     flats = scale_major in {5, 10, 3, 8, 1, 6}
+    madmom_label = ["A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab"]
+    c = int(np.argmax(p))
     return {"tonic": tonic, "tonic_name": pc_name(tonic, flats), "mode": MODES[degree],
             "ly_mode": LY_MODES[degree], "scale_major": scale_major, "flats": flats,
-            "madmom_key": key_label}
+            "madmom_key": f"{madmom_label[c % 12]} {'major' if c < 12 else 'minor'}"}

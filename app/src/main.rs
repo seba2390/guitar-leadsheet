@@ -6,14 +6,17 @@
 // A GUI app: no console window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod components;
 mod diagram;
 mod library;
+mod menu;
 mod model;
 mod palette;
 mod paths;
 mod pdf;
 mod pipeline;
 mod settings;
+mod update;
 mod view;
 
 use gpui_kit::component::TitleBar;
@@ -43,6 +46,7 @@ impl gpui::AssetSource for Assets {
 fn main() {
     gpui_kit::application().with_assets(Assets).run(|cx| {
         gpui_kit::init(cx);
+        menu::install(cx);
         let bounds = Bounds::centered(None, size(px(1080.), px(860.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),

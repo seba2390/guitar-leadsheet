@@ -25,7 +25,12 @@ pub enum Event {
 /// The repository root: `LEADSHEET_HOME`, or the folder this app was built from.
 pub fn repo_root() -> PathBuf {
     std::env::var_os("LEADSHEET_HOME").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap_or(Path::new(".")).to_path_buf(),
+        || {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap_or(Path::new("."))
+                .to_path_buf()
+        },
         PathBuf::from,
     )
 }
@@ -43,7 +48,10 @@ fn source() -> Option<PathBuf> {
         return None;
     }
     let root = repo_root();
-    root.join("leadsheet").join("__main__.py").exists().then_some(root)
+    root.join("leadsheet")
+        .join("__main__.py")
+        .exists()
+        .then_some(root)
 }
 
 /// The pipeline's code (`leadsheet/` and `requirements.txt`): the checkout, or
@@ -55,13 +63,21 @@ pub fn code_dir() -> Option<PathBuf> {
     }
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    [dir.join("../Resources/engine"), dir.join("engine"), dir.join("../share/leadsheet/engine")]
-        .into_iter()
-        .find(|d| d.join("leadsheet").join("__main__.py").exists())
+    [
+        dir.join("../Resources/engine"),
+        dir.join("engine"),
+        dir.join("../share/leadsheet/engine"),
+    ]
+    .into_iter()
+    .find(|d| d.join("leadsheet").join("__main__.py").exists())
 }
 
 fn venv_python(venv: &Path) -> PathBuf {
-    if cfg!(windows) { venv.join("Scripts").join("python.exe") } else { venv.join("bin").join("python") }
+    if cfg!(windows) {
+        venv.join("Scripts").join("python.exe")
+    } else {
+        venv.join("bin").join("python")
+    }
 }
 
 /// The engine the app installs on first run.
@@ -92,11 +108,15 @@ pub fn engine_ready() -> bool {
 /// `PATH` for the pipeline: apps started from the Dock or Finder do not get the
 /// shell's, so Homebrew's folders (ffmpeg, LilyPond) are added.
 fn child_path() -> std::ffi::OsString {
-    let mut dirs: Vec<PathBuf> = ["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"]
-        .iter()
-        .map(PathBuf::from)
-        .filter(|d| d.is_dir())
-        .collect();
+    let mut dirs: Vec<PathBuf> = [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/home/linuxbrew/.linuxbrew/bin",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .filter(|d| d.is_dir())
+    .collect();
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
@@ -136,7 +156,11 @@ fn base_python() -> Option<PathBuf> {
     let path = child_path();
     for name in ["python3.11", "python3.12", "python3.10"] {
         for dir in std::env::split_paths(&path) {
-            let candidate = dir.join(if cfg!(windows) { format!("{name}.exe") } else { name.to_string() });
+            let candidate = dir.join(if cfg!(windows) {
+                format!("{name}.exe")
+            } else {
+                name.to_string()
+            });
             if candidate.exists() {
                 return Some(candidate);
             }
@@ -157,9 +181,12 @@ pub fn setup(tx: async_channel::Sender<SetupEvent>) {
 }
 
 fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> {
-    let code = code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
+    let code =
+        code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
     let base = base_python().ok_or_else(|| {
-        anyhow::anyhow!("Python 3.11 was not found. Install it with `brew install python@3.11` and try again.")
+        anyhow::anyhow!(
+            "Python 3.11 was not found. Install it with `brew install python@3.11` and try again."
+        )
     })?;
     let engine = engine_dir();
     let _ = std::fs::remove_dir_all(&engine);
@@ -173,10 +200,29 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
     stream(Command::new(&base).arg("-m").arg("venv").arg(&engine), tx)?;
     let py = venv_python(&engine);
     step(1);
-    stream(Command::new(&py).args(["-m", "pip", "install", "--upgrade", "pip"]), tx)?;
-    stream(Command::new(&py).args(["-m", "pip", "install", "cython", "numpy<2", "setuptools<81", "wheel"]), tx)?;
+    stream(
+        Command::new(&py).args(["-m", "pip", "install", "--upgrade", "pip"]),
+        tx,
+    )?;
+    stream(
+        Command::new(&py).args([
+            "-m",
+            "pip",
+            "install",
+            "cython",
+            "numpy<2",
+            "setuptools<81",
+            "wheel",
+        ]),
+        tx,
+    )?;
     step(2);
-    stream(Command::new(&py).args(["-m", "pip", "install", "-r"]).arg(code.join("requirements.txt")), tx)?;
+    stream(
+        Command::new(&py)
+            .args(["-m", "pip", "install", "-r"])
+            .arg(code.join("requirements.txt")),
+        tx,
+    )?;
     // madmom builds against the numpy and cython installed above.
     stream(
         Command::new(&py)
@@ -184,15 +230,63 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
             .arg(code.join("requirements-madmom.txt")),
         tx,
     )?;
+    // The default separation model, into the app's own models folder.
+    stream(
+        Command::new(&py)
+            .args(["-c", &fetch_model_code("htdemucs")])
+            .env("TORCH_HOME", crate::components::torch_home()),
+        tx,
+    )?;
     step(3);
     stream(
         Command::new(&py)
-            .args(["-c", "import demucs, madmom, basic_pitch, soundfile; print('ok')"])
+            .args([
+                "-c",
+                "import demucs, madmom, basic_pitch, soundfile; print('ok')",
+            ])
             .current_dir(&code),
         tx,
     )?;
     std::fs::write(engine.join(READY), env!("CARGO_PKG_VERSION"))?;
     Ok(())
+}
+
+fn fetch_model_code(id: &str) -> String {
+    format!(
+        "from demucs.pretrained import get_model; get_model('{id}'); print('Successfully downloaded {id}')"
+    )
+}
+
+/// Removes the installed engine (not the models or the library).
+pub fn remove_engine() -> std::io::Result<()> {
+    let dir = engine_dir();
+    if dir.exists() {
+        std::fs::remove_dir_all(dir)?;
+    }
+    Ok(())
+}
+
+/// Where the installed engine lives.
+pub fn engine_path() -> PathBuf {
+    engine_dir()
+}
+
+/// Downloads a separation model on a background thread; `Ok` or the error
+/// arrives on `tx`.
+pub fn download_model(id: &'static str, tx: async_channel::Sender<Result<(), String>>) {
+    std::thread::spawn(move || {
+        let result = (|| -> anyhow::Result<()> {
+            let py = python().ok_or_else(|| anyhow::anyhow!("the engine is not set up yet"))?;
+            let (dummy, _) = async_channel::unbounded();
+            stream(
+                Command::new(&py)
+                    .args(["-c", &fetch_model_code(id)])
+                    .env("TORCH_HOME", crate::components::torch_home()),
+                &dummy,
+            )
+        })();
+        let _ = tx.send_blocking(result.map_err(|e| format!("{e:#}")));
+    });
 }
 
 /// Runs `cmd`, passing on what it is doing; fails with its last lines.
@@ -220,9 +314,15 @@ fn stream(cmd: &mut Command, tx: &async_channel::Sender<SetupEvent>) -> anyhow::
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             let line = line.trim();
-            let shown = ["Collecting ", "Downloading ", "Building wheel", "Installing collected", "Successfully"]
-                .iter()
-                .any(|p| line.starts_with(p));
+            let shown = [
+                "Collecting ",
+                "Downloading ",
+                "Building wheel",
+                "Installing collected",
+                "Successfully",
+            ]
+            .iter()
+            .any(|p| line.starts_with(p));
             if shown {
                 let short: String = line.chars().take(90).collect();
                 let _ = tx.send_blocking(SetupEvent::Line(short));
@@ -248,7 +348,8 @@ pub fn pretty_title(stem: &str) -> String {
         .split_whitespace()
         .map(|w| {
             let mut c = w.chars();
-            c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+            c.next()
+                .map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -264,16 +365,26 @@ pub enum Source {
 impl Source {
     pub fn label(&self) -> String {
         match self {
-            Source::File(p) => p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
-            Source::Link(url) => url.trim_start_matches("https://").trim_start_matches("www.").to_string(),
+            Source::File(p) => p
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            Source::Link(url) => url
+                .trim_start_matches("https://")
+                .trim_start_matches("www.")
+                .to_string(),
         }
     }
 }
 
 /// `browser`: read its sign-in cookies, for links that need it (Instagram).
-pub fn run(source: Source, browser: Option<String>, tx: async_channel::Sender<Event>) {
+pub fn run(
+    source: Source,
+    browser: Option<String>,
+    options: crate::settings::Transcription,
+    tx: async_channel::Sender<Event>,
+) {
     std::thread::spawn(move || {
-        let result = run_blocking(&source, browser.as_deref(), &tx);
+        let result = run_blocking(&source, browser.as_deref(), &options, &tx);
         let event = match result {
             Ok(dir) => Event::Done(dir),
             Err(e) => Event::Failed(format!("{e:#}")),
@@ -282,8 +393,14 @@ pub fn run(source: Source, browser: Option<String>, tx: async_channel::Sender<Ev
     });
 }
 
-fn run_blocking(source: &Source, browser: Option<&str>, tx: &async_channel::Sender<Event>) -> anyhow::Result<PathBuf> {
-    let root = code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
+fn run_blocking(
+    source: &Source,
+    browser: Option<&str>,
+    options: &crate::settings::Transcription,
+    tx: &async_channel::Sender<Event>,
+) -> anyhow::Result<PathBuf> {
+    let root =
+        code_dir().ok_or_else(|| anyhow::anyhow!("the pipeline's code is missing from the app"))?;
     let py = python().ok_or_else(|| anyhow::anyhow!("the engine is not set up yet"))?;
     let work = crate::paths::library_dir();
     let mut cmd = Command::new(&py);
@@ -306,11 +423,25 @@ fn run_blocking(source: &Source, browser: Option<&str>, tx: &async_channel::Send
             }
         }
     }
+    let device = match options.device.as_str() {
+        "cpu" => "cpu",
+        "gpu" if cfg!(target_os = "macos") => "mps",
+        "gpu" => "cuda",
+        _ => "auto",
+    };
+    cmd.args(["--separation", &options.separation])
+        .args(["--detail", &options.detail])
+        .args(["--meter", &options.meter])
+        .args(["--device", device]);
+    if options.tab {
+        cmd.arg("--tab");
+    }
     let mut child = cmd
         .arg("--work")
         .arg(&work)
         .current_dir(&root)
         .env("PATH", child_path())
+        .env("TORCH_HOME", crate::components::torch_home())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -338,10 +469,10 @@ fn run_blocking(source: &Source, browser: Option<&str>, tx: &async_channel::Send
             if let Some(dir) = line.strip_prefix("result: ") {
                 result = Some(PathBuf::from(dir.trim()));
             }
-            if let Some((n, _)) = line.split_once('/') {
-                if let Ok(n) = n.trim().parse::<usize>() {
-                    let _ = tx.send_blocking(Event::Stage(n.saturating_sub(1)));
-                }
+            if let Some((n, _)) = line.split_once('/')
+                && let Ok(n) = n.trim().parse::<usize>()
+            {
+                let _ = tx.send_blocking(Event::Stage(n.saturating_sub(1)));
             }
         }
     }

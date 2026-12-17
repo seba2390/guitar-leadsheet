@@ -11,7 +11,9 @@ const MAX_FIT_WIDTH: f32 = 900.;
 pub const MIN_SCALE: f32 = 0.2;
 pub const MAX_SCALE: f32 = 6.;
 /// The steps of the zoom buttons.
-const STEPS: [f32; 13] = [0.25, 0.5, 0.67, 0.75, 0.9, 1., 1.25, 1.5, 2., 2.5, 3., 4., 6.];
+const STEPS: [f32; 13] = [
+    0.25, 0.5, 0.67, 0.75, 0.9, 1., 1.25, 1.5, 2., 2.5, 3., 4., 6.,
+];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layout {
@@ -68,7 +70,13 @@ impl Layout {
             y += size.height * scale + GAP;
             widest = widest.max(size.width * scale);
         }
-        Self { scale, sizes: sizes.to_vec(), tops, width: view.max(widest + 2. * GAP), height: y }
+        Self {
+            scale,
+            sizes: sizes.to_vec(),
+            tops,
+            width: view.max(widest + 2. * GAP),
+            height: y,
+        }
     }
 
     pub fn count(&self) -> usize {
@@ -82,7 +90,12 @@ impl Layout {
     pub fn frame(&self, page: usize) -> Frame {
         let size = self.sizes[page];
         let width = size.width * self.scale;
-        Frame { x: (self.width - width) / 2., y: self.tops[page], width, height: size.height * self.scale }
+        Frame {
+            x: (self.width - width) / 2.,
+            y: self.tops[page],
+            width,
+            height: size.height * self.scale,
+        }
     }
 
     /// The pages between `top` and `top + height`.
@@ -99,11 +112,16 @@ impl Layout {
 
     pub fn place(&self, y: f32) -> Place {
         let page = self.page_at(y);
-        Place { page, y: self.tops.get(page).map_or(0., |top| (y - top) / self.scale) }
+        Place {
+            page,
+            y: self.tops.get(page).map_or(0., |top| (y - top) / self.scale),
+        }
     }
 
     pub fn y(&self, place: Place) -> f32 {
-        self.tops.get(place.page).map_or(0., |top| top + place.y * self.scale)
+        self.tops
+            .get(place.page)
+            .map_or(0., |top| top + place.y * self.scale)
     }
 }
 
@@ -113,7 +131,10 @@ mod tests {
 
     #[test]
     fn pages_are_below_each_other() {
-        let sizes = [PageSize { width: 100., height: 200. }; 2];
+        let sizes = [PageSize {
+            width: 100.,
+            height: 200.,
+        }; 2];
         let layout = Layout::new(&sizes, 2., 300.);
         assert_eq!(layout.frame(1).y, GAP + 400. + GAP);
         assert_eq!(layout.visible(0., 100.), 0..1);

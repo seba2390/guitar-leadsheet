@@ -1,0 +1,194 @@
+# Builds the downloads and publishes a release: macOS (universal .zip) and Linux (.tar.gz, .deb,
+# .rpm for x86_64 and ARM64), with the version's CHANGELOG.md section as its notes; then updates
+# the Homebrew cask. tag-release.yml starts it on the tag of a merged release; it can also be run
+# by hand on a tag (Run workflow, "Use workflow from": the tag) to build and publish it again.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Runs on a release tag
+        run: |
+          [[ "$GITHUB_REF_TYPE" == tag && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            { echo "Run this on a release tag (v1.2.3), not $GITHUB_REF_NAME" >&2; exit 1; }
+
+  macos:
+    name: macOS (universal)
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Build, bundle and zip
+        run: script/release-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-macos
+          path: app/dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries (GPUI)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libzstd-dev libasound2-dev rpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb,cargo-generate-rpm
+      - name: Build
+        run: LEADSHEET_RELEASE=1 cargo build --release --locked
+      - name: Package (.tar.gz, .deb, .rpm)
+        run: |
+          version="${TAG#v}"
+          dir="leadsheet-$TAG-linux-${{ matrix.arch }}"
+          mkdir -p dist "$dir/engine/leadsheet/data"
+          cp target/release/leadsheet packaging/linux/leadsheet.desktop packaging/linux/install.sh "$dir/"
+          cp assets/icon.png "$dir/leadsheet.png"
+          cp ../leadsheet/*.py "$dir/engine/leadsheet/"
+          cp ../leadsheet/data/*.json ../leadsheet/data/*.pt "$dir/engine/leadsheet/data/"
+          cp ../requirements.txt ../requirements-madmom.txt "$dir/engine/"
+          cp ../README.md ../LICENSE "$dir/"
+          tar -czf "dist/$dir.tar.gz" "$dir"
+          cargo deb --no-build --output dist/
+          cargo generate-rpm --output dist/
+          ls -l dist
+      - name: Check the packages
+        run: |
+          rpm -qpl dist/*.rpm
+          rpm -qpR dist/*.rpm
+          dpkg-deb -c dist/*.deb
+          dpkg-deb -I dist/*.deb
+          tar -tzf dist/*.tar.gz
+          # The per-user install, into a scratch home.
+          home=$(mktemp -d); tar -xzf dist/*.tar.gz -C "$home"
+          HOME="$home" "$home"/leadsheet-*/install.sh
+          test -x "$home/.local/bin/leadsheet"
+          test -f "$home/.local/share/leadsheet/engine/leadsheet/__main__.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-linux-${{ matrix.arch }}
+          path: app/dist/*
+          if-no-files-found: error
+
+  # Installs the engine the way the app does on first launch, then transcribes a short
+  # test tone, so a Linux engine that no longer installs or runs shows up here.
+  engine:
+    name: Engine (Ubuntu 24.04)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages (what the .deb depends on)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3 python3-venv python3-dev build-essential ffmpeg lilypond fonts-urw-base35 git
+      - name: Install the engine
+        run: |
+          python3 -m venv engine
+          engine/bin/pip install -q --upgrade pip
+          engine/bin/pip install -q cython "numpy<2" "setuptools<81" wheel
+          engine/bin/pip install -q -r requirements.txt
+          engine/bin/pip install -q --no-build-isolation -r requirements-madmom.txt
+      - name: Transcribe a test recording
+        run: |
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=196:duration=12" \
+            -f lavfi -i "sine=frequency=247:duration=12" -filter_complex amix=inputs=2 test.wav
+          engine/bin/python -u -m leadsheet test.wav --work work
+          ls work/test
+          test -f work/test/leadsheet.pdf
+
+  publish:
+    name: Publish the release
+    needs: [macos, linux, engine]
+    runs-on: ubuntu-latest
+    env:
+      # Whether there is a deploy key, not the key: that goes to its step only.
+      HAS_TAP_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: asset-*
+          path: dist
+          merge-multiple: true
+      - name: Publish (or update) the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          app/script/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+          ls -l dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "Leadsheet $version" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" dist/* --verify-tag --latest \
+              --title "Leadsheet $version" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+      # `brew install --cask seba2390/tap/leadsheet` follows the newest release.
+      - name: Update the Homebrew cask
+        if: env.HAS_TAP_KEY == 'true'
+        env:
+          # A deploy key with write access to seba2390/homebrew-tap.
+          TAP_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          version="${TAG#v}"
+          sha=$(sha256sum "dist/Leadsheet-$TAG-macos-universal.zip" | cut -d' ' -f1)
+          mkdir -p ~/.ssh
+          printf '%s\n' "$TAP_KEY" > ~/.ssh/tap && chmod 600 ~/.ssh/tap
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/tap -o StrictHostKeyChecking=accept-new"
+          git clone --depth 1 git@github.com:seba2390/homebrew-tap.git tap
+          cd tap
+          sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$sha/" -e '/^#/d' \
+            ../app/packaging/homebrew/leadsheet.rb > Casks/leadsheet.rb
+          ruby -c Casks/leadsheet.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || { git commit -am "leadsheet $version" && git push; }
+      - name: No Homebrew key
+        if: env.HAS_TAP_KEY != 'true'
+        run: echo "::warning::HOMEBREW_TAP_DEPLOY_KEY is not set, so the Homebrew cask still names the previous version"

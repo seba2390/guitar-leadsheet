@@ -33,6 +33,8 @@ def fingering(pitches):
         if best:
             return best
         # drop a non-bass note closest to another (likely a duplicate/overtone)
+        if len(pitches) == 1:
+            return None  # (0.1.1 looped forever here on a note above the 15th fret)
         if len(pitches) <= 2:
             pitches = pitches[:1]
         else:
