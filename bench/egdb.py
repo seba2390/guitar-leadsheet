@@ -108,9 +108,7 @@ def score(args):
     import torch
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    net = fn.build().to(dev)
-    net.load_state_dict(torch.load(args.weights, map_location=dev))
-    net.eval()
+    net = fn.load(args.weights, dev)
     rows = []
     for d, truth in tracks(args.tone):
         x = np.load(d / "cqt.npy")

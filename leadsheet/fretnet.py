@@ -88,15 +88,19 @@ def build(hidden=192, ch=48):
     return FretNet()
 
 
-@lru_cache(maxsize=1)
-def _model(device):
+def load(path, device="cpu"):
+    """A FretNet from saved weights, built at the size they were trained at."""
     import torch
 
-    state = torch.load(WEIGHTS, map_location="cpu")
-    # the sizes the weights were trained at
+    state = torch.load(path, map_location="cpu")
     net = build(hidden=state["rnn.weight_hh_l0"].shape[1], ch=state["conv.0.0.weight"].shape[0])
     net.load_state_dict(state)
     return net.to(device).eval()
+
+
+@lru_cache(maxsize=1)
+def _model(device):
+    return load(WEIGHTS, device)
 
 
 @functools.lru_cache(maxsize=None)

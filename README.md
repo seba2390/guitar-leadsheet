@@ -77,29 +77,37 @@ The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tab
 
 ## Accuracy
 
-Measured with `bench/` (see its scripts) on two references, never on data the engine was tuned on:
+Measured with `bench/` (see its scripts) on three references. GuitarSet's held-out players and EGDB were never tuned or trained on; the songs guided a few settings for band recordings (how much the chord network counts, how costly a chord change is, and the tempo chooser, checked leave-one-out), so their numbers flatter the engine a little:
 
 - **GuitarSet**, solo acoustic guitar with exact annotations; tuned and trained on players 00–02, scored on players 03–05.
 - **EGDB**, electric guitar played through several amps, labelled string by string; only scored, never trained or tuned on.
-- **68 well-known recordings** across 30 genres (pop, rock, folk, soul, country, reggae, blues, jazz, bossa nova, Latin, chanson, metal, open tunings), scored against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each (rated 4.5+ by at least 100 people). Community sheets are sometimes simplified or wrong, and 7 recordings are pitched away from their sheet (tuned down, live in another key); those are set aside below.
+- **68 well-known recordings** across 30 genres (pop, rock, folk, soul, country, reggae, blues, jazz, bossa nova, Latin, chanson, metal, open tunings), scored against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each (rated 4.5+ by at least 100 people), with the sheet's chords and key moved to sounding pitch (capo, lowered tuning). Community sheets are sometimes simplified or wrong; 7 recordings are pitched away from their sheet (tuned down, live in another key) and are scored in the sheet's key.
 
 | | 0.1.0 | Now |
 |---|---|---|
-| GuitarSet held-out: chord root right (share of time) | 72% | 77% |
-| GuitarSet held-out: major/minor right | 75% | 80% |
-| GuitarSet held-out: key right | 50% | 79% |
-| GuitarSet held-out: voicing exactly right | 23% | 36% |
-| GuitarSet held-out: voicing has the right notes | 30% | 38% |
-| GuitarSet held-out: chord-shape strings right | 61% | 77% |
-| GuitarSet held-out: tab notes on the right string | no tab | 89% |
-| EGDB (electric): tab notes on the right string | no tab | 76–80% |
-| Songs: time on chords the sheet uses | | 90% |
-| Songs: key right | | 65% |
-| Songs: meter right | | 92% |
+| GuitarSet held-out: chord root right (share of time) | 72% | 78% |
+| GuitarSet held-out: major/minor right | 75% | 82% |
+| GuitarSet held-out: sevenths right | 70% | 78% |
+| GuitarSet held-out: key right | 50% | 80% |
+| GuitarSet held-out: tempo right (within 4%) | 68% | 76% |
+| GuitarSet held-out: bar lines (downbeat F) | 0.63 | 0.69 |
+| GuitarSet held-out: voicing exactly right | 23% | 44% |
+| GuitarSet held-out: voicing as held (diagram) right | 31% | 49% |
+| GuitarSet held-out: voicing has the right notes | 30% | 46% |
+| GuitarSet held-out: chord-shape strings right | 61% | 80% |
+| GuitarSet held-out: notes heard that were played (precision) | 65% | 73% |
+| GuitarSet held-out: tab notes on the right string | no tab | 90% |
+| EGDB (electric): tab notes on the right string | no tab | 73–76% |
+| Songs: time on chords the sheet uses | 83% | 90% |
+| Songs: chord changes the sheet has (F) | 0.38 | 0.58 |
+| Songs: sevenths vocabulary (F) | 0.60 | 0.72 |
+| Songs: key right | 45% | 79% |
+| Songs: meter right | 88% | 92% |
+| Songs: tempo right (16 with a tempo on the sheet) | 69% | 75% |
 
-Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well.
+Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from madmom's beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`, from `bench/rhythm_lab.py`).
 
-Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard.
+Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard, and 6/8 is often read as 3/4.
 
 ## License
 
