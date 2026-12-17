@@ -190,6 +190,21 @@ def evidence_vector(sal88, deharm=0.0):
     return e
 
 
+LOW, HIGH = 40, 88  # the pitches a library shape can play
+
+
+@lru_cache(maxsize=1)
+def _plays():
+    """Per shape, which pitches it plays: bool (S, HIGH - LOW), and how many."""
+    f, pitches = library()
+    has = np.zeros((len(f), HIGH - LOW), bool)
+    rows = np.repeat(np.arange(len(f)), 6)
+    cols = pitches.ravel().astype(np.int64)
+    m = cols >= 0
+    has[rows[m], cols[m] - LOW] = True
+    return has, has.sum(1)
+
+
 def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=None,
                tau=0.35, miss=0.9, q_bonus=None, free=None, heard=None, heard_bonus=0.0,
                fret_ll=None, w_fret=0.0, match=None, match_bonus=0.0):
@@ -202,50 +217,50 @@ def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=
     at a cost of `free`."""
     f, pitches = library()
     pcmask, lowest, qual, prior = shape_tables()
+    has, n_pitches = _plays()
     q = qual[root]
     ok = q >= 0
     if allowed_q is not None:
         ok &= allowed_q[np.clip(q, 0, NQ - 1)]
-    sounding = pitches >= 0
-    ev = np.where(sounding, evidence[np.clip(pitches, 0, 127)], 0)
-    gain = np.where(sounding, ev - tau, 0).sum(1)
+    # score only the shapes that can win
+    sub = np.flatnonzero(ok) if free is None else np.arange(len(f))
+    if len(sub) == 0:
+        return np.array([], int), np.array([])
+    pt = pitches[sub]
+    sounding = pt >= 0
+    ev = np.where(sounding, evidence[np.clip(pt, 0, 127)], 0)
+    score = np.where(sounding, ev - tau, 0).sum(1)
     # strong pitches the shape doesn't play (guitar range only)
     strong = np.nonzero(evidence[40:89] > 0.35)[0] + 40
-    played = np.zeros(len(f), np.float32)
     if len(strong):
-        for p in strong:
-            played += evidence[p] * (pitches == p).any(1)
-        unexplained = evidence[strong].sum() - played
-    else:
-        unexplained = 0
-    score = gain - miss * unexplained + prior
+        inside = strong[strong < HIGH]
+        played = has[sub][:, inside - LOW] @ evidence[inside].astype(np.float64)
+        score = score - miss * (evidence[strong].sum() - played)
+    score = score + prior[sub]
     if bass_pitch is not None:
-        score -= 0.5 * (lowest != bass_pitch) + 0.06 * np.abs(lowest - bass_pitch).clip(0, 12)
+        lo = lowest[sub]
+        score -= 0.5 * (lo != bass_pitch) + 0.06 * np.abs(lo - bass_pitch).clip(0, 12)
     if q_bonus is not None:
-        score += q_bonus[np.clip(q, 0, NQ - 1)]
+        score += q_bonus[np.clip(q[sub], 0, NQ - 1)]
     if fret_ll is not None and w_fret:
-        score = score + w_fret * fret_ll
+        score = score + w_fret * fret_ll[sub]
     if match is not None and match_bonus:
         # the shape FretNet reads off the strings, exactly
         want = np.array([-1 if x is None else x for x in match], np.int8)
-        score = score + match_bonus * (f == want[None, :]).all(1)
+        score = score + match_bonus * (f[sub] == want[None, :]).all(1)
     if heard and heard_bonus:
         # shapes that play exactly the pitches picked out of the note events
-        exact = (np.isin(pitches, heard) | ~sounding).all(1)
-        for p in heard:
-            exact &= (pitches == p).any(1)
-        score = score + heard_bonus * exact
-    if free is None:
-        score = np.where(ok, score, -1e9)
-    else:
-        score = np.where(ok, score, score - free)
-        ok = np.ones(len(f), bool)
-    k = min(top, int(ok.sum()))
-    if k == 0:
-        return np.array([], int), np.array([])
+        hp = sorted(set(int(x) for x in heard))
+        if all(LOW <= x < HIGH for x in hp):
+            n_in = has[sub][:, np.array(hp) - LOW].sum(1)
+            exact = (n_in == len(hp)) & (n_pitches[sub] == len(hp))
+            score = score + heard_bonus * exact
+    if free is not None:
+        score = np.where(ok[sub], score, score - free)
+    k = min(top, len(sub))
     best = np.argpartition(-score, k - 1)[:k]
-    best = best[np.argsort(-score[best])]
-    return best, score[best]
+    best = best[np.argsort(-score[best], kind="stable")]
+    return sub[best], score[best]
 
 
 def fret_loglik(p, played=0.2, floor=1e-3):

@@ -868,6 +868,9 @@ impl AppView {
             .child(a.meta.key.clone())
             .child(dot())
             .child(format!("{:.0} BPM", a.meta.bpm))
+            .when_some(a.meta.close_tempo(), |d, t| {
+                d.child(div().text_color(p.faint).child(format!("or {t:.0}")))
+            })
             .child(dot())
             .child(a.meta.meter_label())
             .child(dot())

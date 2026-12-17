@@ -76,6 +76,11 @@ def _job(args):
         t0 = time.time()
         res = ENGINES[engine](track, out, truth, opts)
         res.setdefault("seconds", time.time() - t0)
+        if "take" not in truth:  # what a song's scores come from, to score again later
+            keep = {k: res.get(k) for k in ("segments", "key", "bpm", "meter_label", "seconds")}
+            keep["segments"] = [{k: s.get(k) for k in ("root", "quality", "start", "end", "beats")}
+                                for s in keep["segments"] or []]
+            (out / f"songres_{opts.get('_tag', 'last')}.json").write_text(json.dumps(keep))
         sc = evaluate_gs(truth, res) if "take" in truth else evaluate_song(truth, res)
         return track.name, sc, None
     except Exception:
@@ -132,7 +137,7 @@ def main():
     outroot = BENCH / "runs" / args.engine
     if opts.get("separation", "htdemucs") != "htdemucs":  # the guitar features differ
         outroot = BENCH / "runs" / f"{args.engine}-{opts['separation']}"
-    jobs = [(args.engine, t, outroot, opts) for t in tracks]
+    jobs = [(args.engine, t, outroot, {**opts, "_tag": tag}) for t in tracks]
     rows = {}
     t0 = time.time()
     if args.jobs > 1:

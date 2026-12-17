@@ -349,6 +349,10 @@ def score_song(truth, res):
         shifted = [((r + t) % 12, f) for r, f in est_mm]
         shift_cov.append(vocab_f1(ug_mm, shifted, est_w)[1])
     best_t = int(np.argmax(shift_cov))
+    pitched = best_t != 0 and shift_cov[best_t] > shift_cov[0] + 0.3
+    if pitched:  # score the chords as the recording has them, moved to the sheet's key
+        est_mm = [((r + best_t) % 12, f) for r, f in est_mm]
+        est_7 = [((r + best_t) % 12, f, sv) for r, f, sv in est_7]
     f_mm, cov_mm = vocab_f1(ug_mm, est_mm, est_w)
     f_7, cov_7 = vocab_f1(ug_7, est_7, est_w)
     tr_ref, tr_est = transitions(ug_mm), transitions(est_mm)
@@ -358,8 +362,9 @@ def score_song(truth, res):
     sc = {"vocab_majmin_f1": f_mm, "time_on_sheet_chords": cov_mm, "vocab_sevenths_f1": f_7,
           "time_on_sheet_chords_7": cov_7,
           "transition_f1": 2 * tr_p * tr_r / (tr_p + tr_r) if tr_p + tr_r else 0.0,
+          "transition_p": tr_p, "transition_r": tr_r,
           "time_on_sheet_chords_any_key": shift_cov[best_t],
-          "pitched_away": float(best_t != 0 and shift_cov[best_t] > shift_cov[0] + 0.3)}
+          "pitched_away": float(pitched)}
     # key: the sheet's tonality (sounding), compared on tonic + major/minor
     sk = sounding_key(truth)
     if sk:

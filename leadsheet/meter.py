@@ -101,9 +101,9 @@ def subdivision(act, beats):
 
 # ---- choosing the beat level: the tracker's tempo or a related one
 
-# tempos to try against the tracker's: half and double, and the 2:3 / 3:4
-# relations it falls into when strumming divides the beat unevenly
-TEMPO_RATIOS = (0.5, 2 / 3, 0.75, 4 / 3, 1.5, 2.0)
+# tempos to try against the tracker's: half and double. (2:3 and 3:4 grids
+# added nothing on GuitarSet and broke the meter of songs in 6/8 and 3/4.)
+TEMPO_RATIOS = (0.5, 2.0)
 
 
 def grid_features(act, beats, notes, phases, bpb, bpm, ratio):

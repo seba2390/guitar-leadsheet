@@ -5,6 +5,7 @@ grid's chords look like in each bar phase; then score choosing rules in seconds.
     python -m bench.rhythm_lab dump [jobs]        # bench/results/rhythm_lab.pkl
     python -m bench.rhythm_lab score key=value ...
 """
+import json
 import pickle
 import sys
 from multiprocessing import Pool
@@ -49,9 +50,12 @@ def _dump_one(item):
     try:
         out = Path(__file__).resolve().parent / "runs" / "v2" / track.name
         out.mkdir(parents=True, exist_ok=True)
-        wav = engines._audio(track)
-        act = features.downbeat_activations(wav, out)
-        crf = features.chord_potentials(wav, out)
+        if split == "songs":  # the mix for rhythm, the separated guitar for notes
+            mix, wav = engines._song_audio(track, out, {})
+        else:
+            mix = wav = engines._audio(track)
+        act = features.downbeat_activations(mix, out)
+        crf = features.chord_potentials(mix, out)
         chroma = features.deep_chroma(wav, out)
         bp = features.basic_pitch(wav, out)
         duration = float(len(act) / 100.0)
@@ -68,8 +72,10 @@ def _dump_one(item):
                       {"min_bpm": t * 0.9, "max_bpm": t * 1.1}, params, r)
             if g is not None:
                 grids[r] = g
-        import json
         truth = json.loads((track / "truth.json").read_text())
+        if split == "songs":  # a tempo and meter from the sheet, no beat times
+            return {"split": split, "name": track.name, "grids": grids, "ref_beats": [], "ref_down": [],
+                    "tempo": float(truth["bpm"]), "meter": truth.get("meter")}
         return {"split": split, "name": track.name, "grids": grids,
                 "ref_beats": [b["time"] for b in truth["beats"]],
                 "ref_down": [b["time"] for b in truth["beats"] if b["position"] == 1],
@@ -81,6 +87,9 @@ def _dump_one(item):
 
 def dump(jobs=8):
     items = [(s, t) for s in ("dev", "test") for t in gs_tracks(s, "comp")]
+    songs = Path(__file__).resolve().parent / "data" / "songs"
+    items += [("songs", t) for t in sorted(songs.glob("*"))
+              if (t / "truth.json").exists() and json.loads((t / "truth.json").read_text()).get("bpm")]
     with Pool(jobs) as pool:
         rows = [r for r in pool.imap_unordered(_dump_one, items) if r]
     with open(OUT, "wb") as f:
@@ -92,7 +101,11 @@ def choose(row, o, model=None):
     """The grid and bar phase a rule picks: (ratio, phase)."""
     if model is not None:
         from leadsheet import meter
-        r = max((r for r, g in row["grids"].items() if g), key=lambda r: meter.grid_score(model, row["grids"][r]["x"]))
+        if row["grids"][1.0]["meter"].endswith("/8"):  # as the engine: a compound beat stays
+            return 1.0, int(np.argmax([p["total"] for p in row["grids"][1.0]["phases"]]))
+        ok = [1.0] + list(model.get("ratios", meter.TEMPO_RATIOS))
+        r = max((r for r, g in row["grids"].items() if g and any(abs(r - q) < 1e-6 for q in ok)),
+                key=lambda r: meter.grid_score(model, row["grids"][r]["x"]))
         totals = [p["total"] for p in row["grids"][r]["phases"]]
         return r, int(np.argmax(totals))
     best = None
@@ -123,7 +136,7 @@ def _eval(row, r, ph):
     beats = np.asarray(g["beats"])
     pos = [((i - ph) % g["bpb"]) + 1 for i in range(len(beats))]
     down = beats[[p == 1 for p in pos]]
-    sc = metrics.beat_scores(row["ref_beats"], row["ref_down"], beats, down)
+    sc = metrics.beat_scores(row["ref_beats"], row["ref_down"], beats, down) if row["ref_beats"] else {}
     sc.update(metrics.tempo_scores(row["tempo"], g["bpm"]))
     return sc
 
@@ -147,30 +160,33 @@ def score(o):
         beats = np.asarray(g["beats"])
         pos = [((i - ph) % g["bpb"]) + 1 for i in range(len(beats))]
         down = beats[[p == 1 for p in pos]]
-        sc = metrics.beat_scores(row["ref_beats"], row["ref_down"], beats, down)
+        sc = metrics.beat_scores(row["ref_beats"], row["ref_down"], beats, down) if row["ref_beats"] else {}
         sc.update(metrics.tempo_scores(row["tempo"], g["bpm"]))
         for k, v in sc.items():
             by.setdefault(row["split"], {}).setdefault(k, []).append(v)
     return {s: {k: round(float(np.mean(v)), 3) for k, v in d.items()} for s, d in by.items()}
 
 
-def fit(C=0.3, splits=("dev", "test")):
-    """Fit the grid chooser on the given splits: leadsheet/data/tempo_choice.json."""
-    import json
+def fit(C=1.0, splits=("dev", "songs"), ratios=(0.5, 2.0), w_songs=4.0):
+    """Fit the grid chooser: leadsheet/data/tempo_choice.json. GuitarSet's tempos
+    run fast (bossa, jazz); the songs with a tempo on their sheet, weighted up,
+    teach it how slow pop is counted."""
     from sklearn.linear_model import LogisticRegression
-    X, y = [], []
+    X, y, w = [], [], []
     for row in pickle.load(open(OUT, "rb")):
         if row["split"] not in splits:
             continue
         for r, g in row["grids"].items():
-            if g:
+            if g and (r == 1.0 or any(abs(r - q) < 1e-6 for q in ratios)):
                 X.append(g["x"])
                 y.append(abs(g["bpm"] - row["tempo"]) <= 0.04 * row["tempo"])
+                w.append(w_songs if row["split"] == "songs" else 1.0)
     X, y = np.asarray(X), np.asarray(y)
     mu, sd = X.mean(0), X.std(0) + 1e-6
-    m = LogisticRegression(C=C, max_iter=5000, class_weight="balanced").fit((X - mu) / sd, y)
+    m = LogisticRegression(C=C, max_iter=5000, class_weight="balanced").fit((X - mu) / sd, y, sample_weight=w)
     model = {"mu": mu.tolist(), "sd": sd.tolist(), "coef": m.coef_[0].tolist(),
-             "intercept": float(m.intercept_[0]), "C": C, "splits": list(splits), "n": int(len(y))}
+             "intercept": float(m.intercept_[0]), "C": C, "ratios": list(ratios), "w_songs": w_songs,
+             "splits": list(splits), "n": int(len(y))}
     f = Path(__file__).resolve().parents[1] / "leadsheet" / "data" / "tempo_choice.json"
     f.write_text(json.dumps(model, indent=1))
     print("wrote", f, len(y), "grids")
@@ -178,7 +194,7 @@ def fit(C=0.3, splits=("dev", "test")):
 
 if __name__ == "__main__":
     if sys.argv[1] == "fit":
-        fit(splits=tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("dev", "test"))
+        fit(splits=tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("dev", "songs"))
     elif sys.argv[1] == "dump":
         dump(int(sys.argv[2]) if len(sys.argv) > 2 else 8)
     else:

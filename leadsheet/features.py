@@ -112,6 +112,25 @@ def basic_pitch(wav: Path, out: Path, fresh=False, onset_threshold=0.5, frame_th
     if fresh or not notes_json.exists():
         npz.unlink(missing_ok=True)
     data = _cache_npz(npz, run, fresh)
-    notes = json.loads(notes_json.read_text())
+    if (onset_threshold, frame_threshold, min_note_ms) == BP_RUN:
+        notes = json.loads(notes_json.read_text())
+    else:  # other thresholds: note events again from the cached posteriorgrams
+        notes = notes_from_posteriorgrams(data, onset_threshold, frame_threshold, min_note_ms)
     return {"note": data["note"].astype(np.float32), "onset": data["onset"].astype(np.float32),
             "times": data["times"], "notes": notes}
+
+
+BP_RUN = (0.5, 0.3, 60)  # the thresholds notes.json is made with
+
+
+def notes_from_posteriorgrams(data, onset=0.5, frame=0.3, min_ms=60):
+    from basic_pitch.constants import AUDIO_SAMPLE_RATE, FFT_HOP
+    from basic_pitch.note_creation import model_output_to_notes
+    out = {"note": np.asarray(data["note"], np.float32), "onset": np.asarray(data["onset"], np.float32),
+           "contour": np.zeros((len(data["note"]), 264), np.float32)}
+    frames = int(np.round(min_ms / 1000 * AUDIO_SAMPLE_RATE / FFT_HOP))
+    _, ev = model_output_to_notes(out, onset_thresh=onset, frame_thresh=frame, min_note_len=frames,
+                                  min_freq=70.0, max_freq=1400.0, include_pitch_bends=False)
+    notes = [{"start": float(s), "end": float(e), "pitch": int(p), "amp": float(a)} for s, e, p, a, *_ in ev]
+    notes.sort(key=lambda n: (n["start"], n["pitch"]))
+    return notes

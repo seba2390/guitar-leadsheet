@@ -55,9 +55,35 @@ pub struct Meta {
     /// "straight", "swing", "shuffle" or "compound".
     #[serde(default)]
     pub feel: Option<String>,
+    /// The tempos the engine weighed (the one it chose, half, double), scored.
+    #[serde(default)]
+    pub tempo_alternatives: Vec<TempoAlt>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TempoAlt {
+    pub bpm: f64,
+    #[serde(default)]
+    pub score: Option<f64>,
 }
 
 impl Meta {
+    /// Another way to count the beat that came close (half or double tempo).
+    pub fn close_tempo(&self) -> Option<f64> {
+        let chosen = self
+            .tempo_alternatives
+            .iter()
+            .find(|t| (t.bpm - self.bpm).abs() < 1.0)?
+            .score?;
+        self.tempo_alternatives
+            .iter()
+            .filter(|t| (t.bpm - self.bpm).abs() >= 1.0)
+            .filter_map(|t| Some((t.bpm, t.score?)))
+            .filter(|&(_, s)| s > chosen - 1.0)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(bpm, _)| bpm)
+    }
+
     /// "4/4", "3/4", "6/8".
     pub fn time_signature(&self) -> String {
         self.meter

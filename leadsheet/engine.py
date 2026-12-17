@@ -51,7 +51,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     keyp = features.key_probabilities(mix, out, fresh)
     timings["harmony_nets"] = time.time() - t; t = time.time()
     progress("3/5 transcribing guitar notes (Basic Pitch)")
-    bp = features.basic_pitch(guitar, out, fresh)
+    bp = features.basic_pitch(guitar, out, fresh, onset_threshold=float(options.get("bp_onset", 0.5)),
+                              frame_threshold=float(options.get("bp_frame", 0.4)))
     use_fn = options.get("fretnet", "on") != "off"
     fnet = features.fretnet(guitar, out, fresh, options.get("fn_device")) if use_fn else None
     timings["notes_net"] = time.time() - t; t = time.time()
@@ -84,15 +85,19 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
 
     rh = meter.track(act, options)
     grid, phases = decode(rh)
-    # the beat level: the tracker locks on to half, double or 2:3 of the beat a
-    # reader counts; a fitted chooser weighs those grids against each other
+    # the beat level: the tracker locks on to half or double the beat a reader
+    # counts; a fitted chooser weighs those grids against each other. Not for
+    # a beat heard in three (6/8, 12/8): doubling that loses the compound meter.
     model = meter.tempo_model()
+    tempo_alts = [{"bpm": rh["bpm"], "meter": rh["meter"], "score": None}]
     if (model is not None and options.get("tempo_choice", "auto") != "off"
-            and "min_bpm" not in options and "max_bpm" not in options and len(rh["beats"]) >= 8):
+            and "min_bpm" not in options and "max_bpm" not in options and len(rh["beats"]) >= 8
+            and rh["beat_unit"] == 4):
         def x_of(g, ph, ratio):
             return meter.grid_features(act, g[1], bp["notes"], ph, g[4], g[0]["bpm"], ratio)
         best_s = meter.grid_score(model, x_of(grid, phases, 1.0))
-        for ratio in meter.TEMPO_RATIOS:
+        tempo_alts[0]["score"] = round(best_s, 3)
+        for ratio in model.get("ratios", meter.TEMPO_RATIOS):
             target = rh["bpm"] * ratio
             if not 30 <= target <= 320:
                 continue
@@ -101,6 +106,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                 continue
             g2, ph2 = decode(rh2)
             s2 = meter.grid_score(model, x_of(g2, ph2, ratio))
+            tempo_alts.append({"bpm": rh2["bpm"], "meter": rh2["meter"], "score": round(s2, 3)})
             if s2 > best_s:
                 best_s, grid = s2, g2
     rh, beats, intervals, feats, bpb, phase, beat_pos, path = grid
@@ -134,7 +140,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         by_root = tmpl.max(axis=1)
         others = [int(r) for r in np.argsort(-by_root) if r != s["root"]][:int(options.get("alt_roots", 2))]
         ids, scs, roots = [], [], []
-        w_fret = float(options.get("w_fret", 0.15))
+        w_fret = float(options.get("w_fret", 0.3))
         lock = options.get("fn_lock", "auto")
         fn_lock = lock == "on" or (lock == "auto" and Path(guitar).resolve() != Path(mix).resolve())
         for r in [s["root"]] + others:
@@ -249,7 +255,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     downbeats = [float(beats[i]) for i, p in enumerate(beat_pos) if p == 1]
     first_seg_beat = segs[0]["b0"] if segs else 0
     meta = {"title": title, "key": f"{tonal['tonic_name']} {tonal['mode']}", "tonality": tonal,
-            "bpm": rh["bpm"], "beats_per_bar": bpb, "meter": rh["meter"],
+            "bpm": rh["bpm"], "tempo_alternatives": tempo_alts, "beats_per_bar": bpb, "meter": rh["meter"],
             "beat_unit": rh["beat_unit"], "swing": rh.get("swing"), "feel": rh.get("feel", "straight"),
             "pickup_beats": (first_down - first_seg_beat) % bpb,
             "downbeat_shift_beats": (phase - rh["first_downbeat"]) % bpb,
