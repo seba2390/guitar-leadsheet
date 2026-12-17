@@ -54,9 +54,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+      # Restores what release-cache.yml saved on main (a tag's run can't use its own caches
+      # later); keep the build commands the same in both.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app
+          shared-key: release-macos
+          save-if: false
       - name: Build, bundle and zip
         run: script/release-macos.sh
       - uses: actions/upload-artifact@v4
@@ -92,6 +96,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app
+          shared-key: release-linux-${{ matrix.arch }}
+          save-if: false
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deb,cargo-generate-rpm
