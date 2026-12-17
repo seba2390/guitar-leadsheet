@@ -16,6 +16,7 @@ mod paths;
 mod pdf;
 mod pipeline;
 mod settings;
+mod update;
 mod view;
 
 use gpui_kit::component::TitleBar;

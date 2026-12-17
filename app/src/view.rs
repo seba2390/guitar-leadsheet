@@ -33,6 +33,7 @@ const MONO: &str = "Menlo";
 const MONO: &str = "DejaVu Sans Mono";
 
 mod settings_page;
+mod update_dialog;
 
 const SIDEBAR: f32 = 232.;
 const BARS_PER_LINE: usize = 4;
@@ -90,6 +91,9 @@ pub struct AppView {
     /// The engine folder's size, once measured.
     engine_size: Option<u64>,
     _download_task: Option<Task<()>>,
+    /// A newer version offered, downloading or installed.
+    update: update_dialog::UpdateState,
+    _update_task: Option<Task<()>>,
     /// The "paste a link" field.
     link: Entity<InputState>,
     engine_ready: bool,
@@ -137,6 +141,8 @@ impl AppView {
             removing: None,
             engine_size: None,
             _download_task: None,
+            update: update_dialog::UpdateState::None,
+            _update_task: None,
             engine_ready: pipeline::engine_ready(),
             setup: None,
             setup_error: None,
@@ -147,6 +153,11 @@ impl AppView {
             _appearance: appearance,
         };
         view.apply_appearance(window, cx);
+        // The app an update replaced, kept until now.
+        let _ = std::fs::remove_dir_all(crate::update::staging());
+        if view.settings.check_updates && crate::update::checks_at_launch() {
+            view.check_for_updates(false, window, cx);
+        }
         view
     }
 
@@ -1876,8 +1887,8 @@ impl Render for AppView {
                 cx.notify();
             }))
             .on_action(
-                cx.listener(|_, _: &crate::menu::CheckForUpdates, window, cx| {
-                    check_for_updates(window, cx);
+                cx.listener(|this, _: &crate::menu::CheckForUpdates, window, cx| {
+                    this.check_for_updates(true, window, cx);
                 }),
             )
             .on_action(|_: &crate::menu::Minimize, window, _| window.minimize_window())
@@ -1981,45 +1992,4 @@ fn site_chip(site: Site, on: bool, p: &Palette) -> impl IntoElement {
             site.icon(p).text_color(p.muted)
         })
         .child(site.name())
-}
-
-/// Asks GitHub for the newest release and says whether this copy is up to date.
-fn check_for_updates(window: &mut Window, cx: &mut Context<AppView>) {
-    let latest = cx.background_spawn(async { crate::menu::latest_version() });
-    cx.spawn_in(window, async move |_, cx| {
-        let current = env!("CARGO_PKG_VERSION");
-        let (message, detail, newer) = match latest.await {
-            Ok(v) if crate::menu::newer(&v, current) => (
-                format!("Leadsheet {v} is available"),
-                format!(
-                    "You have {current}. With Homebrew, update with: brew upgrade --cask leadsheet"
-                ),
-                true,
-            ),
-            Ok(_) => (
-                "Leadsheet is up to date".to_string(),
-                format!("You have the newest version, {current}."),
-                false,
-            ),
-            Err(e) => (
-                "Couldn't check for updates".to_string(),
-                format!("{e:#}"),
-                false,
-            ),
-        };
-        let buttons: &[&str] = if newer {
-            &["Open download page", "Later"]
-        } else {
-            &["OK"]
-        };
-        let Ok(answer) = cx.update(|window, cx| {
-            window.prompt(PromptLevel::Info, &message, Some(&detail), buttons, cx)
-        }) else {
-            return;
-        };
-        if newer && answer.await == Ok(0) {
-            let _ = cx.update(|_, cx| cx.open_url(crate::menu::RELEASES));
-        }
-    })
-    .detach();
 }

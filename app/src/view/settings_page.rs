@@ -181,6 +181,19 @@ impl AppView {
             p,
             cx,
         );
+        let updates = self.segmented(
+            "updates",
+            vec![("At launch", true), ("Only when asked", false)],
+            &self.settings.check_updates,
+            |this, v| this.settings.check_updates = v,
+            p,
+            cx,
+        );
+        let check_now = Button::new("check-updates")
+            .outline()
+            .small()
+            .label("Check Now")
+            .on_click(cx.listener(|this, _, window, cx| this.check_for_updates(true, window, cx)));
         let library = crate::paths::library_dir();
         let shown = library.clone();
 
@@ -291,6 +304,19 @@ impl AppView {
                          Basic Pitch transcribes the notes, and Leadsheet picks the voicings \
                          and the tab from what it heard. LilyPond engraves the sheet.",
                         div(),
+                        p,
+                    )
+                    .into_any_element(),
+                    setting_row(
+                        "Check for new versions",
+                        "When a new Leadsheet is out, it is offered at launch with what \
+                         changed, and installed with one click.",
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(updates)
+                            .child(check_now),
                         p,
                     )
                     .into_any_element(),

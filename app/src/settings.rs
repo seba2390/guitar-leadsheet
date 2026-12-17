@@ -11,7 +11,7 @@ pub enum Appearance {
     Dark,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
     pub appearance: Appearance,
@@ -21,6 +21,16 @@ pub struct Settings {
     /// How new songs are transcribed.
     #[serde(default)]
     pub transcription: Transcription,
+    /// Look for a new version at launch.
+    #[serde(default = "yes")]
+    pub check_updates: bool,
+    /// A version the user chose to skip: not offered again at launch.
+    #[serde(default)]
+    pub skipped_version: Option<String>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// The engine's choices for new songs, passed to `python -m leadsheet`.
@@ -47,6 +57,18 @@ impl Default for Transcription {
             meter: "auto".into(),
             tab: false,
             device: "auto".into(),
+        }
+    }
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            appearance: Appearance::default(),
+            browser: None,
+            transcription: Transcription::default(),
+            check_updates: true,
+            skipped_version: None,
         }
     }
 }
