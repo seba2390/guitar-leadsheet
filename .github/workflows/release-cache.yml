@@ -1,0 +1,79 @@
+name: Release build cache
+
+# Release builds run for a tag, and a run for a tag can restore only caches saved on main (or for
+# that tag). This builds the release binaries on main exactly as release.yml does (same commands,
+# env and cache keys) and saves their dependencies, so a release compiles little more than the
+# app itself: the universal macOS build went from about 40 minutes to a few. rust-cache keeps
+# dependencies only, so this runs when they change (app/Cargo.lock, or this workflow) and
+# weekly: for a new stable Rust, and because caches not used for 7 days are deleted.
+on:
+  push:
+    branches: [main]
+    paths: [app/Cargo.lock, .github/workflows/release-cache.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: "37 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Release build (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          shared-key: release-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The same commands as script/release-macos.sh.
+      - name: Build
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            LEADSHEET_RELEASE=1 cargo build --release --target "$target"
+          done
+
+  linux:
+    name: Release build (Linux ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries (GPUI)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libzstd-dev libasound2-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          shared-key: release-linux-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        run: LEADSHEET_RELEASE=1 cargo build --release --locked

@@ -118,7 +118,7 @@ Describe the changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), th
 app/script/release.sh 0.1.2
 ```
 
-It sets the version, dates the changelog section, runs fmt and clippy, opens a pull request into `main` and merges it once CI passes. GitHub then tags the release, builds the macOS and Linux downloads, publishes them with the changelog section as notes and updates the Homebrew cask. The app offers the new version to everyone at their next launch. `--dry-run` checks everything without changing anything.
+It sets the version, dates the changelog section, runs fmt and clippy, opens a pull request into `main` and merges it once CI passes. GitHub then tags the release, builds the macOS and Linux downloads, publishes them with the changelog section as notes and updates the Homebrew cask. When GitHub has no macOS runner free, a job is cancelled without running; the release re-runs such jobs by itself (`release-retry.yml`). The builds start from dependencies compiled on `main` (`release-cache.yml`), so a release takes minutes, not most of an hour. The app offers the new version to everyone at their next launch. `--dry-run` checks everything without changing anything.
 
 ## License
 
