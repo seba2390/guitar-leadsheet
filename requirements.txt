@@ -5,6 +5,17 @@ setuptools<81   # resampy (via basic-pitch) still imports pkg_resources
 wheel
 
 demucs==4.1.0
-basic-pitch==0.4.0
+# Basic Pitch runs its Core ML model on macOS. Elsewhere its TensorFlow pin has no build for
+# Python 3.12, so it comes from requirements-basic-pitch.txt (with --no-deps) and runs its ONNX
+# model; these are its other dependencies.
+basic-pitch==0.4.0 ; sys_platform == "darwin"
+onnxruntime ; sys_platform != "darwin"
+librosa>=0.8.0 ; sys_platform != "darwin"
+mir-eval>=0.6 ; sys_platform != "darwin"
+pretty-midi>=0.2.9 ; sys_platform != "darwin"
+resampy>=0.2.2,<0.4.3 ; sys_platform != "darwin"
+scikit-learn ; sys_platform != "darwin"
+scipy>=1.4.1 ; sys_platform != "darwin"
+typing-extensions ; sys_platform != "darwin"
 soundfile
 yt-dlp            # YouTube / Instagram links

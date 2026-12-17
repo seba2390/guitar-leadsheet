@@ -12,7 +12,7 @@ cp "$bin" "$app/Contents/MacOS/leadsheet"
 cp assets/icon.icns "$app/Contents/Resources/Leadsheet.icns"
 cp ../leadsheet/*.py "$app/Contents/Resources/engine/leadsheet/"
 cp ../leadsheet/data/*.json ../leadsheet/data/*.pt "$app/Contents/Resources/engine/leadsheet/data/"
-cp ../requirements.txt ../requirements-madmom.txt "$app/Contents/Resources/engine/"
+cp ../requirements.txt ../requirements-madmom.txt ../requirements-basic-pitch.txt "$app/Contents/Resources/engine/"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

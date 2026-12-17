@@ -174,7 +174,10 @@ pub fn setup(tx: async_channel::Sender<SetupEvent>) {
     std::thread::spawn(move || {
         let event = match setup_blocking(&tx) {
             Ok(()) => SetupEvent::Done,
-            Err(e) => SetupEvent::Failed(format!("{e:#}")),
+            Err(e) => {
+                crate::diagnostics::error(format!("engine setup failed: {e:#}"));
+                SetupEvent::Failed(format!("{e:#}"))
+            }
         };
         let _ = tx.send_blocking(event);
     });
@@ -221,6 +224,13 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
         Command::new(&py)
             .args(["-m", "pip", "install", "-r"])
             .arg(code.join("requirements.txt")),
+        tx,
+    )?;
+    // Basic Pitch without its TensorFlow pin, outside macOS (see the file).
+    stream(
+        Command::new(&py)
+            .args(["-m", "pip", "install", "--no-deps", "-r"])
+            .arg(code.join("requirements-basic-pitch.txt")),
         tx,
     )?;
     // madmom builds against the numpy and cython installed above.
@@ -285,6 +295,12 @@ pub fn download_model(id: &'static str, tx: async_channel::Sender<Result<(), Str
                 &dummy,
             )
         })();
+        match &result {
+            Ok(()) => crate::diagnostics::info(format!("downloaded the {id} model")),
+            Err(e) => {
+                crate::diagnostics::error(format!("downloading the {id} model failed: {e:#}"))
+            }
+        }
         let _ = tx.send_blocking(result.map_err(|e| format!("{e:#}")));
     });
 }
@@ -305,7 +321,7 @@ fn stream(cmd: &mut Command, tx: &async_channel::Sender<SetupEvent>) -> anyhow::
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 let mut t = tail_writer.lock().unwrap_or_else(|e| e.into_inner());
                 t.push_back(line);
-                if t.len() > 12 {
+                if t.len() > 40 {
                     t.pop_front();
                 }
             }
@@ -384,10 +400,30 @@ pub fn run(
     tx: async_channel::Sender<Event>,
 ) {
     std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        crate::diagnostics::info(format!(
+            "transcribing {} (separation {}, detail {}, meter {}, tab {}, device {})",
+            source.label(),
+            options.separation,
+            options.detail,
+            options.meter,
+            options.tab,
+            options.device
+        ));
         let result = run_blocking(&source, browser.as_deref(), &options, &tx);
         let event = match result {
-            Ok(dir) => Event::Done(dir),
-            Err(e) => Event::Failed(format!("{e:#}")),
+            Ok(dir) => {
+                crate::diagnostics::info(format!(
+                    "done in {:.0} s: {}",
+                    started.elapsed().as_secs_f64(),
+                    dir.display()
+                ));
+                Event::Done(dir)
+            }
+            Err(e) => {
+                crate::diagnostics::error(format!("transcription failed: {e:#}"));
+                Event::Failed(format!("{e:#}"))
+            }
         };
         let _ = tx.send_blocking(event);
     });
@@ -456,7 +492,7 @@ fn run_blocking(
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 let mut t = tail_writer.lock().unwrap_or_else(|e| e.into_inner());
                 t.push_back(line);
-                if t.len() > 12 {
+                if t.len() > 40 {
                     t.pop_front();
                 }
             }

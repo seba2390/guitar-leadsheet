@@ -5,6 +5,16 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-17
+
+Crash reports you can send with one click, clearer Settings, and Linux fixed on Ubuntu 24.04.
+
+- **Crash reports**: if Leadsheet quits unexpectedly, it says so the next time it opens and offers to report it. Report on GitHub opens a new issue with what happened filled in, for you to read and send. A song or a setup that fails has the same button. Leadsheet now keeps a log (Show log).
+- **Settings**: buttons are easier to see. Download is the one green button; Use is filled, with a clear hover; Remove is red; the model in use is marked.
+- **Guitar separation**: a short "Which one?" guide, a Recommended mark, and how fast and how accurate each model is, from the song benchmark.
+- **Linux**: the engine installs again on Ubuntu 24.04 and other systems with Python 3.12. Basic Pitch runs on ONNX there, with the same notes.
+- **Lead sheet**: the chord diagrams and the strumming pattern are centred on the page, and "Right hand" is now called "Strumming pattern" (also in the app).
+
 ## [0.1.1] - 2026-12-17
 
 A much more accurate engine, a tab mode, and a Settings page with the models to download.
@@ -25,6 +35,7 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/seba2390/guitar-leadsheet/releases/tag/v0.1.0

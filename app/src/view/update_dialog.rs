@@ -170,8 +170,7 @@ impl AppView {
                                 });
                             })
                     };
-                    let later = Button::new("update-later")
-                        .outline()
+                    let later = super::buttons::secondary("update-later", &p, cx)
                         .label("Later")
                         .on_click(|_, window, cx| window.close_dialog(cx));
                     let download = {
@@ -203,8 +202,7 @@ impl AppView {
                         .map(|a| (update::downloaded(a).min(a.size), a.size))
                         .unwrap_or((0, 0));
                     let unpacking = total > 0 && got >= total;
-                    let hide = Button::new("update-hide")
-                        .outline()
+                    let hide = super::buttons::secondary("update-hide", &p, cx)
                         .label("Hide")
                         .on_click(|_, window, cx| window.close_dialog(cx));
                     let wait = Button::new("update-wait")
@@ -223,8 +221,7 @@ impl AppView {
                 }
                 UpdateState::Done(_, Installed::Replaced(bundle)) => {
                     let bundle = bundle.clone();
-                    let later = Button::new("update-later")
-                        .outline()
+                    let later = super::buttons::secondary("update-later", &p, cx)
                         .label("Later")
                         .on_click(|_, window, cx| window.close_dialog(cx));
                     let restart = Button::new("update-restart")
@@ -259,8 +256,7 @@ impl AppView {
                     } else {
                         "Open it to install it with your software installer."
                     };
-                    let done = Button::new("update-done")
-                        .outline()
+                    let done = super::buttons::secondary("update-done", &p, cx)
                         .label("Done")
                         .on_click(|_, window, cx| window.close_dialog(cx));
                     let open = Button::new("update-open").primary().label("Open").on_click(
@@ -278,12 +274,10 @@ impl AppView {
                 }
                 UpdateState::Failed(_, error) => {
                     let page = release.page.clone();
-                    let close = Button::new("update-close")
-                        .outline()
+                    let close = super::buttons::secondary("update-close", &p, cx)
                         .label("Close")
                         .on_click(|_, window, cx| window.close_dialog(cx));
-                    let site = Button::new("update-page")
-                        .outline()
+                    let site = super::buttons::secondary("update-page", &p, cx)
                         .label("Open Download Page")
                         .on_click(move |_, _, cx| cx.open_url(&page));
                     let retry = {

@@ -1,12 +1,13 @@
 //! Leadsheet: a small desktop UI for the guitar-leadsheet pipeline.
 //!
 //! Drop a song (audio or video; only the sound is used) and get its tonality,
-//! tempo, chords with voicings, right-hand pattern and a PDF lead sheet.
+//! tempo, chords with voicings, strumming pattern and a PDF lead sheet.
 
 // A GUI app: no console window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod components;
+mod diagnostics;
 mod diagram;
 mod library;
 mod menu;
@@ -44,7 +45,14 @@ impl gpui::AssetSource for Assets {
 }
 
 fn main() {
-    gpui_kit::application().with_assets(Assets).run(|cx| {
+    // The log, and what the last run left if it crashed.
+    let crash = diagnostics::init();
+    gpui_kit::application().with_assets(Assets).run(move |cx| {
+        cx.on_app_quit(|_| {
+            diagnostics::clean_exit();
+            async {}
+        })
+        .detach();
         gpui_kit::init(cx);
         menu::install(cx);
         let bounds = Bounds::centered(None, size(px(1080.), px(860.)), cx);
@@ -60,8 +68,12 @@ fn main() {
             }
             // `leadsheet song.mp3` starts on that file right away.
             let arg = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+            let crash = crash.clone();
             cx.new(|cx| {
                 let mut view = view::AppView::new(window, cx);
+                if let Some(report) = crash {
+                    view.show_crash(report, window, cx);
+                }
                 if let Some(arg) = arg {
                     let text = arg.to_string_lossy();
                     let source = if text.starts_with("http://") || text.starts_with("https://") {
@@ -75,9 +87,22 @@ fn main() {
             })
         });
         if let Err(e) = opened {
+            diagnostics::error(format!("failed to open the window: {e:#}"));
             eprintln!("failed to open the window: {e:#}");
             cx.quit();
         }
         cx.on_window_closed(|cx, _| cx.quit()).detach();
+        if let Some(kind) = diagnostics::crash_test() {
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(3))
+                    .await;
+                if kind == "abort" {
+                    std::process::abort();
+                }
+                panic!("crash test ({kind})");
+            })
+            .detach();
+        }
     });
 }

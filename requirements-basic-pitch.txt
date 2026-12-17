@@ -1,0 +1,4 @@
+# Install with `pip install --no-deps -r requirements-basic-pitch.txt` after requirements.txt.
+# Outside macOS, Basic Pitch's own dependencies pin a TensorFlow with no build for Python 3.12;
+# requirements.txt has the others, and onnxruntime to run its ONNX model.
+basic-pitch==0.4.0 ; sys_platform != "darwin"

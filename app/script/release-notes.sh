@@ -1,19 +1,35 @@
 #!/usr/bin/env bash
 # Prints the GitHub release notes (Markdown) for a version: its section of CHANGELOG.md, then how
-# to install it. The app's update dialog shows the part before "Install".
-# Usage: app/script/release-notes.sh 0.2.0
+# to install it. With a second version, the last one published, the sections of any versions in
+# between (tagged but never published) come too. The app's update dialog shows the part before
+# "Install". Usage: app/script/release-notes.sh 0.2.0 [0.1.9]
 set -euo pipefail
-version="${1:?usage: app/script/release-notes.sh <version>}"
+version="${1:?usage: app/script/release-notes.sh <version> [<last published version>]}"
+since="${2:-}"
 cd "$(dirname "$0")/../.."
-changes="$(awk -v heading="## [$version]" '
-  index($0, heading) == 1 { on = 1; next }
-  on && (/^## / || /^\[[^]]+\]: /) { exit }
-  on' CHANGELOG.md)"
+section() {
+  awk -v heading="## [$1]" '
+    index($0, heading) == 1 { on = 1; next }
+    on && (/^## / || /^\[[^]]+\]: /) { exit }
+    on' CHANGELOG.md
+}
+changes="$(section "$version")"
 [[ -n "${changes//[[:space:]]/}" ]] || { echo "CHANGELOG.md has no section for $version" >&2; exit 1; }
+earlier=""
+if [[ -n "$since" ]]; then
+  for v in $(grep -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | tr -d '#[] '); do
+    [[ "$v" == "$version" || "$v" == "$since" ]] && continue
+    # Newer than the last published one and older than this one.
+    if [[ "$(printf '%s\n%s\n' "$since" "$v" | sort -V | tail -1)" == "$v" &&
+          "$(printf '%s\n%s\n' "$version" "$v" | sort -V | tail -1)" == "$version" ]]; then
+      earlier+=$'\n'"## What's new in $v"$'\n'"$(section "$v")"$'\n'
+    fi
+  done
+fi
 cat <<NOTES
 ## What's new in $version
 $changes
-
+$earlier
 ## Install
 
 Already using Leadsheet? Press **Download** when it offers $version (or Leadsheet > Check for Updates…).

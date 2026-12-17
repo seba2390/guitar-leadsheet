@@ -172,6 +172,14 @@ pub struct Separation {
     pub files: &'static [ModelFile],
     pub license: &'static str,
     pub link: &'static str,
+    /// How fast it is, 1 (slowest) to 4 (fastest), for the row's meter.
+    pub speed: u8,
+    /// How right the chords come out on band recordings, 1 to 4, from the
+    /// song benchmark (`bench/songs.py`): six stems 0.814 vs 0.825 for
+    /// Demucs, no separation 0.839 vs 0.876 on 18 songs (chord changes 0.45
+    /// vs 0.54). Fine-tuned is not measured yet: shown as Demucs, which
+    /// it refines.
+    pub accuracy: u8,
 }
 
 /// One file a separation model downloads.
@@ -200,6 +208,8 @@ pub const SEPARATIONS: [Separation; 4] = [
         }],
         license: "MIT",
         link: DEMUCS,
+        speed: 3,
+        accuracy: 4,
     },
     Separation {
         id: "htdemucs_6s",
@@ -214,6 +224,8 @@ pub const SEPARATIONS: [Separation; 4] = [
         }],
         license: "MIT",
         link: DEMUCS,
+        speed: 3,
+        accuracy: 3,
     },
     Separation {
         id: "htdemucs_ft",
@@ -248,6 +260,8 @@ pub const SEPARATIONS: [Separation; 4] = [
         ],
         license: "MIT",
         link: DEMUCS,
+        speed: 1,
+        accuracy: 4,
     },
     Separation {
         id: "none",
@@ -257,6 +271,8 @@ pub const SEPARATIONS: [Separation; 4] = [
         files: &[],
         license: "",
         link: "",
+        speed: 4,
+        accuracy: 2,
     },
 ];
 

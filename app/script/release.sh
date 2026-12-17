@@ -127,7 +127,7 @@ if [[ "$(gh pr view "$url" --json isDraft --jq .isDraft)" == true ]]; then
   gh pr ready "$url" >/dev/null
 fi
 
-if [[ "$(gh repo view --json autoMergeAllowed --jq .autoMergeAllowed)" == true ]] &&
+if [[ "$(gh api "repos/{owner}/{repo}" --jq .allow_auto_merge 2>/dev/null)" == true ]] &&
   gh pr merge "$url" --auto --merge 2>/dev/null; then
   cat <<DONE
 

@@ -32,6 +32,8 @@ const MONO: &str = "Menlo";
 #[cfg(not(target_os = "macos"))]
 const MONO: &str = "DejaVu Sans Mono";
 
+mod buttons;
+mod crash_dialog;
 mod settings_page;
 mod update_dialog;
 
@@ -399,11 +401,20 @@ impl AppView {
                     .bg(p.surface)
                     .child(body),
             )
-            .children(
-                self.setup_error
-                    .as_ref()
-                    .map(|e| error_box("Setup failed", e, p)),
-            )
+            .children(self.setup_error.as_ref().map(|e| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(error_box("Setup failed", e, p))
+                    .child(crash_dialog::report_button(
+                        "report-setup",
+                        "Engine setup failed",
+                        e,
+                        p,
+                        cx,
+                    ))
+            }))
             .into_any_element()
     }
 
@@ -795,7 +806,20 @@ impl AppView {
                     .child(divider)
                     .child(link_half),
             )
-            .children(self.error.as_ref().map(|e| error_box("Transcription failed", e, p)))
+            .children(self.error.as_ref().map(|e| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(error_box("Transcription failed", e, p))
+                    .child(crash_dialog::report_button(
+                        "report-song",
+                        "Transcription failed",
+                        e,
+                        p,
+                        cx,
+                    ))
+            }))
             .into_any_element()
     }
 
@@ -1158,7 +1182,7 @@ impl AppView {
                     .flex_col()
                     .mt_10()
                     .child(label(
-                        "Right hand",
+                        "Strumming pattern",
                         Some(if a.meta.subdivision() == 3 {
                             "The most common bar, in eighths"
                         } else {

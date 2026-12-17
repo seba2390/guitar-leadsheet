@@ -218,12 +218,13 @@ def _pattern_score(pattern, bpb, time_sig=None) -> str:
             out.append(" ~ ".join(f"{pitch}{d}" for d in ly_durations((b - a) * unit)))
         return " ".join(out)
 
+    # In a markup, so that it can be centred on the page like the chords.
     return (
-        "\\score {\n"
+        "\\markup \\fill-line { \\score {\n"
         f"  \\new RhythmicStaff {{ \\time {time_sig} << \\new Voice {{ \\voiceOne {voice(pattern['treble'], 'c')} }}"
         f" \\new Voice {{ \\voiceTwo {voice(pattern['bass'], 'c')} }} >> \\bar \"|.\" }}\n"
         "  \\layout { indent = 0 ragged-right = ##t line-width = 72\\mm }\n"
-        "}\n"
+        "} }\n"
     )
 
 
@@ -261,7 +262,7 @@ def lily_source(res, with_tab=False) -> str:
     rows = []
     for i in range(0, len(common), CELLS_PER_ROW):
         cells = " ".join(_chord_cell(c) for c in common[i:i + CELLS_PER_ROW])
-        rows.append(f"\\markup \\override #'(word-space . 0) \\line {{ {cells} }}")
+        rows.append(f"\\markup \\fill-line {{ \\override #'(word-space . 0) \\line {{ {cells} }} }}")
     heard_once = ""
     if once:
         items = " \\hspace #2.5 ".join(
@@ -278,7 +279,7 @@ def lily_source(res, with_tab=False) -> str:
     if pattern:
         pattern_part = (
             "\\markup \\vspace #1.2\n"
-            + _heading("Right hand", f"The most common bar, {pattern['bars']} of them. "
+            + _heading("Strumming pattern", f"The most common bar, {pattern['bars']} of them. "
                        "Stems up: fingers on the chord. Stems down: thumb on the bass.") + "\n"
             + _pattern_score(pattern, bpb, time_sig)
         )
