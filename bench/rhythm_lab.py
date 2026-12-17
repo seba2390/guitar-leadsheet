@@ -59,7 +59,7 @@ def _dump_one(item):
         chroma = features.deep_chroma(wav, out)
         bp = features.basic_pitch(wav, out)
         duration = float(len(act) / 100.0)
-        params = engine.chord_params({})
+        params = engine.chord_params({"w_crf": 2.0 if split == "songs" else 1.0})  # as the engine
         base = _grid(act, crf, chroma, bp, duration, {}, params)
         grids = {1.0: base}
         for r in RATIOS:

@@ -60,6 +60,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
 
     # ---- rhythm
     progress("4/5 naming chords and finding voicings")
+    # madmom's chord network hears the whole mix: worth more against notes from
+    # guitar separated out of a band than against a guitar recorded alone
+    separated = Path(guitar).resolve() != Path(mix).resolve()
+    options.setdefault("w_crf", 2.0 if separated else 1.0)
     params = chord_params(options)
 
     def decode(rh):
