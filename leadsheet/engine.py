@@ -65,6 +65,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     separated = Path(guitar).resolve() != Path(mix).resolve()
     options.setdefault("w_crf", 2.0 if separated else 1.0)
     params = chord_params(options)
+    if separated:  # ... and a band's chords change less often than its notes suggest
+        for k in ("change_down", "change_mid", "change_off"):
+            if k not in options:
+                params[k] *= 2.0
 
     def decode(rh):
         """Chords on a beat grid in each bar phase; the tracker's phase unless the

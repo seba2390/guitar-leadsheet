@@ -60,6 +60,9 @@ def _dump_one(item):
         bp = features.basic_pitch(wav, out)
         duration = float(len(act) / 100.0)
         params = engine.chord_params({"w_crf": 2.0 if split == "songs" else 1.0})  # as the engine
+        if split == "songs":
+            for k in ("change_down", "change_mid", "change_off"):
+                params[k] *= 2.0
         base = _grid(act, crf, chroma, bp, duration, {}, params)
         grids = {1.0: base}
         for r in RATIOS:
