@@ -88,7 +88,7 @@ jobs:
           cp assets/icon.png "$dir/leadsheet.png"
           cp ../leadsheet/*.py "$dir/engine/leadsheet/"
           cp ../leadsheet/data/*.json ../leadsheet/data/*.pt "$dir/engine/leadsheet/data/"
-          cp ../requirements.txt ../requirements-madmom.txt "$dir/engine/"
+          cp ../requirements.txt ../requirements-madmom.txt ../requirements-basic-pitch.txt "$dir/engine/"
           cp ../README.md ../LICENSE "$dir/"
           tar -czf "dist/$dir.tar.gz" "$dir"
           cargo deb --no-build --output dist/
@@ -132,6 +132,7 @@ jobs:
           engine/bin/pip install -q --upgrade pip
           engine/bin/pip install -q cython "numpy<2" "setuptools<81" wheel
           engine/bin/pip install -q -r requirements.txt
+          engine/bin/pip install -q --no-deps -r requirements-basic-pitch.txt
           engine/bin/pip install -q --no-build-isolation -r requirements-madmom.txt
       - name: Transcribe a test recording
         run: |
@@ -160,7 +161,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${TAG#v}"
-          app/script/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+          # Versions tagged but never published since the last release are in the notes too.
+          last="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          [[ "$last" == "$TAG" ]] && last=""
+          app/script/release-notes.sh "$version" "${last#v}" > "$RUNNER_TEMP/notes.md"
           ls -l dist
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber

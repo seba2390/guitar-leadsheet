@@ -5,6 +5,12 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+Crash reports you can send with one click, clearer Settings, and Linux fixed on Ubuntu 24.04.
+
+- **Crash reports**: if Leadsheet quits unexpectedly, it says so the next time it opens and offers to report it. Report on GitHub opens a new issue with what happened filled in, for you to read and send. A song or a setup that fails has the same button. Leadsheet now keeps a log (Show log).
+- **Settings**: buttons are easier to see. Download is the one green button; Use is filled, with a clear hover; Remove is red; the model in use is marked.
+- **Guitar separation**: a short "Which one?" guide, a Recommended mark, and how fast and how accurate each model is, from the song benchmark.
+- **Linux**: the engine installs again on Ubuntu 24.04 and other systems with Python 3.12. Basic Pitch runs on ONNX there, with the same notes.
 - **Lead sheet**: the chord diagrams and the strumming pattern are centred on the page, and "Right hand" is now called "Strumming pattern" (also in the app).
 
 ## [0.1.1] - 2026-12-17

@@ -22,6 +22,12 @@ anyhow = "1"
 hayro = "0.9"
 image = { version = "0.25", default-features = false }
 smallvec = "1"
+# Readable Rust names in macOS crash reports (diagnostics.rs).
+rustc-demangle = "0.1"
+
+[target.'cfg(unix)'.dependencies]
+# Writing down a fatal signal from its handler (diagnostics.rs).
+libc = "0.2"
 
 [profile.dev]
 debug = "line-tables-only"
@@ -49,6 +55,7 @@ assets = [
     ["../leadsheet/data/*.pt", "usr/share/leadsheet/engine/leadsheet/data/", "644"],
     ["../requirements.txt", "usr/share/leadsheet/engine/", "644"],
     ["../requirements-madmom.txt", "usr/share/leadsheet/engine/", "644"],
+    ["../requirements-basic-pitch.txt", "usr/share/leadsheet/engine/", "644"],
     ["packaging/linux/leadsheet.desktop", "usr/share/applications/", "644"],
     ["assets/icon.png", "usr/share/icons/hicolor/512x512/apps/leadsheet.png", "644"],
     ["../README.md", "usr/share/doc/leadsheet/", "644"],
@@ -65,6 +72,7 @@ assets = [
     { source = "../leadsheet/data/*.pt", dest = "/usr/share/leadsheet/engine/leadsheet/data/", mode = "644" },
     { source = "../requirements.txt", dest = "/usr/share/leadsheet/engine/requirements.txt", mode = "644" },
     { source = "../requirements-madmom.txt", dest = "/usr/share/leadsheet/engine/requirements-madmom.txt", mode = "644" },
+    { source = "../requirements-basic-pitch.txt", dest = "/usr/share/leadsheet/engine/requirements-basic-pitch.txt", mode = "644" },
     { source = "packaging/linux/leadsheet.desktop", dest = "/usr/share/applications/leadsheet.desktop", mode = "644" },
     { source = "assets/icon.png", dest = "/usr/share/icons/hicolor/512x512/apps/leadsheet.png", mode = "644" },
     { source = "../README.md", dest = "/usr/share/doc/leadsheet/README.md", mode = "644", doc = true },

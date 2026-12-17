@@ -189,9 +189,7 @@ impl AppView {
             p,
             cx,
         );
-        let check_now = Button::new("check-updates")
-            .outline()
-            .small()
+        let check_now = super::buttons::secondary("check-updates", p, cx)
             .label("Check Now")
             .on_click(cx.listener(|this, _, window, cx| this.check_for_updates(true, window, cx)));
         let library = crate::paths::library_dir();
@@ -252,15 +250,20 @@ impl AppView {
                 p,
             )
             .into_any_element(),
-            Section::Separation => group(
-                "",
-                SEPARATIONS
-                    .iter()
-                    .map(|s| self.separation_row(s, p, cx).into_any_element())
-                    .collect(),
-                p,
-            )
-            .into_any_element(),
+            Section::Separation => div()
+                .flex()
+                .flex_col()
+                .gap_6()
+                .child(separation_guide(p))
+                .child(group(
+                    "",
+                    SEPARATIONS
+                        .iter()
+                        .map(|s| self.separation_row(s, p, cx).into_any_element())
+                        .collect(),
+                    p,
+                ))
+                .into_any_element(),
             Section::Links => group(
                 "",
                 vec![
@@ -282,9 +285,7 @@ impl AppView {
                     setting_row(
                         "Location",
                         &library.display().to_string(),
-                        Button::new("show-library")
-                            .outline()
-                            .small()
+                        super::buttons::secondary("show-library", p, cx)
                             .label("Show folder")
                             .on_click(move |_, _, cx| cx.open_with_system(&shown)),
                         p,
@@ -355,9 +356,7 @@ impl AppView {
         if !downloading {
             if !chosen && (installed || s.files.is_empty()) {
                 buttons.push(
-                    Button::new(("sep-use", s.id.len()))
-                        .outline()
-                        .xsmall()
+                    super::buttons::secondary(("sep-use", s.id.len()), p, cx)
                         .label("Use")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.settings.transcription.separation = s.id.into();
@@ -369,9 +368,8 @@ impl AppView {
             }
             if !installed {
                 buttons.push(
-                    Button::new(("sep-download", s.id.len()))
-                        .outline()
-                        .xsmall()
+                    super::buttons::main_action(("sep-download", s.id.len()))
+                        .icon(gpui_kit::assets::IconName::Download)
                         .label(format!("Download {}", size_label(s.size())))
                         .disabled(busy)
                         .on_click(
@@ -383,10 +381,8 @@ impl AppView {
                 );
             } else if !s.files.is_empty() {
                 buttons.push(
-                    Button::new(("sep-remove", s.id.len()))
-                        .ghost()
-                        .xsmall()
-                        .label("Remove…")
+                    super::buttons::remove(("sep-remove", s.id.len()), p, cx)
+                        .label("Remove")
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.ask_remove(s, window, cx)),
                         )
@@ -449,6 +445,21 @@ impl AppView {
                             .font_medium()
                             .text_color(p.ink)
                             .child(s.name)
+                            .when(
+                                s.id == crate::settings::Transcription::default().separation,
+                                |d| {
+                                    d.child(
+                                        div()
+                                            .px_1p5()
+                                            .rounded_sm()
+                                            .bg(p.accent.opacity(0.15))
+                                            .text_color(p.accent)
+                                            .text_xs()
+                                            .font_medium()
+                                            .child("Recommended"),
+                                    )
+                                },
+                            )
                             .when(has_files, |d| {
                                 d.child(
                                     gpui_kit::component::Icon::new(
@@ -460,6 +471,14 @@ impl AppView {
                             }),
                     )
                     .child(div().text_xs().text_color(p.muted).child(s.note))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_4()
+                            .py_0p5()
+                            .child(meter("Speed", s.speed, p))
+                            .child(meter("Accuracy", s.accuracy, p)),
+                    )
                     .when(!s.link.is_empty(), |d| {
                         d.child(
                             div()
@@ -501,9 +520,7 @@ impl AppView {
                     .flex_none()
                     .items_center()
                     .gap_2()
-                    .when(chosen, |d| {
-                        d.child(div().text_xs().text_color(p.accent).child("In use"))
-                    })
+                    .when(chosen, |d| d.child(super::buttons::in_use(p)))
                     .children(buttons),
             )
     }
@@ -557,8 +574,7 @@ impl AppView {
                 )
             };
             let mut buttons: Vec<AnyElement> = Vec::new();
-            let close = Button::new("dialog-close")
-                .outline()
+            let close = super::buttons::secondary("dialog-close", &p, cx)
                 .label(if installed { "Done" } else { "Cancel" })
                 .on_click(|_, window, cx| window.close_dialog(cx));
             if installed {
@@ -725,8 +741,7 @@ impl AppView {
                         .justify_end()
                         .gap_2()
                         .child(
-                            Button::new("remove-cancel")
-                                .outline()
+                            super::buttons::secondary("remove-cancel", &p, cx)
                                 .label("Cancel")
                                 .on_click(|_, window, cx| window.close_dialog(cx)),
                         )
@@ -816,9 +831,7 @@ impl AppView {
                 .flex()
                 .gap_2()
                 .child(
-                    Button::new("engine-keep")
-                        .ghost()
-                        .small()
+                    super::buttons::secondary("engine-keep", p, cx)
                         .label("Keep")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.removing = None;
@@ -851,10 +864,8 @@ impl AppView {
                 .gap_2()
                 .when(self.engine_ready && checkout.is_none(), |d| {
                     d.child(
-                        Button::new("engine-remove")
-                            .ghost()
-                            .small()
-                            .label("Remove…")
+                        super::buttons::remove("engine-remove", p, cx)
+                            .label("Remove")
                             .disabled(locked)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.removing = Some("engine");
@@ -863,16 +874,18 @@ impl AppView {
                     )
                 })
                 .child(
-                    Button::new("reinstall")
-                        .outline()
-                        .small()
-                        .label(if self.engine_ready {
-                            "Reinstall"
-                        } else {
-                            "Set up"
-                        })
-                        .disabled(locked)
-                        .on_click(cx.listener(|this, _, _, cx| this.start_setup(cx))),
+                    if self.engine_ready {
+                        super::buttons::secondary("reinstall", p, cx)
+                    } else {
+                        super::buttons::main_action("reinstall")
+                    }
+                    .label(if self.engine_ready {
+                        "Reinstall"
+                    } else {
+                        "Set up"
+                    })
+                    .disabled(locked)
+                    .on_click(cx.listener(|this, _, _, cx| this.start_setup(cx))),
                 )
         };
         let mut rows = vec![
@@ -1077,4 +1090,69 @@ pub(super) fn parts_list(
             )
             .px_4()
         }))
+}
+
+/// Which separation to pick, by the recording: measured on the 68-song
+/// benchmark and GuitarSet (see the README's Accuracy).
+const SEPARATION_GUIDE: [(&str, &str); 3] = [
+    (
+        "Most recordings",
+        "Demucs. It is what Leadsheet is tuned and tested on.",
+    ),
+    (
+        "Only a guitar playing",
+        "No separation. Fastest, and there is nothing to take out.",
+    ),
+    (
+        "The others",
+        "Worth a try when a song's chords come out wrong. Six stems scores a little lower on average; fine-tuned is four times slower.",
+    ),
+];
+
+/// The short answer to "which one?", above the models.
+fn separation_guide(p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .px_4()
+        .py_3()
+        .rounded_lg()
+        .border_1()
+        .border_color(p.border)
+        .bg(p.surface)
+        .child(
+            div()
+                .text_sm()
+                .font_medium()
+                .text_color(p.ink)
+                .child("Which one?"),
+        )
+        .children(SEPARATION_GUIDE.iter().map(|(when, what)| {
+            div()
+                .w_full()
+                .flex()
+                .gap_3()
+                .text_sm()
+                .child(div().w(px(170.)).flex_none().text_color(p.ink).child(*when))
+                .child(div().flex_1().min_w_0().text_color(p.muted).child(*what))
+        }))
+}
+
+/// A label and four small bars, `level` of them filled.
+fn meter(label: &'static str, level: u8, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .text_xs()
+        .text_color(p.faint)
+        .child(label)
+        .child(div().flex().gap_0p5().children((1..=4u8).map(|i| {
+            div()
+                .w(px(10.))
+                .h(px(4.))
+                .rounded_sm()
+                .bg(if i <= level { p.accent } else { p.chip })
+        })))
 }

@@ -58,6 +58,7 @@ On first launch Leadsheet downloads its models once (about 1.3 GB on disk). Sett
 brew install python@3.11 ffmpeg lilypond
 python3.11 -m venv .venv
 .venv/bin/pip install cython "numpy<2" "setuptools<81" wheel -r requirements.txt
+.venv/bin/pip install --no-deps -r requirements-basic-pitch.txt
 .venv/bin/pip install --no-build-isolation -r requirements-madmom.txt
 cd app && cargo run --release
 ```
