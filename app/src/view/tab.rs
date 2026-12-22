@@ -91,12 +91,14 @@ pub(super) fn slots(t: &TabData, lines: Lines, line: usize, width: f32) -> Vec<S
         .collect()
 }
 
-/// A line of tab, with the picked bar marked.
+/// A line of tab, with the picked bar marked and a line where the song is:
+/// `now`, a bar and how far into it.
 pub(super) fn staff(
     a: &Arc<Analysis>,
     slots: Vec<Slot>,
     width: f32,
     picked: Option<i32>,
+    now: Option<(i32, f64)>,
     p: &Palette,
 ) -> impl IntoElement + use<> {
     let (a, p) = (Arc::clone(a), *p);
@@ -108,7 +110,7 @@ pub(super) fn staff(
             {
                 // one layer: its parts need no sorting among each other
                 window.paint_layer(|window| {
-                    paint_staff(t, &slots, picked, bounds, &p, window, cx);
+                    paint_staff(t, &slots, picked, now, bounds, &p, window, cx);
                 });
             }
         },
@@ -120,10 +122,12 @@ pub(super) fn staff(
     .h(px(HEAD + STAFF_H))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_staff(
     t: &TabData,
     slots: &[Slot],
     picked: Option<i32>,
+    now: Option<(i32, f64)>,
     bounds: Bounds<Pixels>,
     p: &Palette,
     window: &mut Window,
@@ -193,14 +197,28 @@ fn paint_staff(
         let right = x + px(slot.w - 1.);
         quad(right, string_y(0), px(1.), bar_h, bar_line, window);
         let bar = &t.bars[slot.bar];
-        for &(col, string, fret, _) in bar.notes.iter().filter(|n| n.0 < cols) {
-            let l = text(fret.to_string().into(), FRET, &semibold, p.ink, window);
+        // the column being played, in this bar
+        let playing =
+            (now.filter(|now| now.0 == number(slot))).map(|now| now.1 as f32 * cols as f32);
+        for &(col, string, fret, long) in bar.notes.iter().filter(|n| n.0 < cols) {
+            let sounds = playing.is_some_and(|at| {
+                let since = at - col as f32;
+                (-0.2..(long as f32).min(2.)).contains(&since)
+            });
+            let ink = if sounds { p.accent } else { p.ink };
+            let l = text(fret.to_string().into(), FRET, &semibold, ink, window);
             let center = left + px(slot.column(col) + slot.col_w / 2.);
             let y = string_y(5 - string.min(5) as usize) - px(7.);
             let fx = center - l.width / 2.;
             let back = ground(slot);
             quad(fx - px(1.5), y, l.width + px(3.), px(14.), back, window);
             paint(&l, fx, y, 14.5, window, cx);
+        }
+        if let Some(at) = playing {
+            let x =
+                left + px(slot.x + PAD_L + slot.col_w * ((at - slot.from as f32).max(0.) + 0.5));
+            let x = x.min(right);
+            quad(x - px(1.), staff, px(2.), px(STAFF_H), p.accent, window);
         }
     }
 }

@@ -122,7 +122,7 @@ pub const ENGINE: [Part; 9] = [
 ];
 
 /// What comes inside the app itself: nothing to download.
-pub const BUNDLED: [Part; 2] = [
+pub const BUNDLED: [Part; 5] = [
     Part {
         kind: Kind::Model,
         name: "FretNet",
@@ -138,6 +138,30 @@ pub const BUNDLED: [Part; 2] = [
         note: "How often guitarists use each chord shape, learned from GuitarSet",
         link: "https://guitarset.weebly.com",
         license: "MIT, like the app",
+        size: None,
+    },
+    Part {
+        kind: Kind::Notes,
+        name: "FluidR3 guitars",
+        note: "The recorded notes of the sounds Nylon A and Steel, by Frank Wen",
+        link: "https://github.com/gleitz/midi-js-soundfonts",
+        license: "CC BY 3.0",
+        size: Some(2 * MB),
+    },
+    Part {
+        kind: Kind::Notes,
+        name: "Musyng Kite guitar",
+        note: "The recorded notes of the sound Nylon B",
+        link: "https://github.com/gleitz/midi-js-soundfonts",
+        license: "CC BY-SA 3.0",
+        size: Some(MB),
+    },
+    Part {
+        kind: Kind::Library,
+        name: "Symphonia and CPAL",
+        note: "Read the recording and play the sound",
+        link: "https://github.com/pdeljanov/Symphonia",
+        license: "MPL-2.0 and Apache-2.0",
         size: None,
     },
 ];

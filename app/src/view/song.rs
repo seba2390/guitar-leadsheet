@@ -1,8 +1,8 @@
 //! The Song page: a header with the song's facts and a map of every bar, then
 //! the chords or the tab, with a panel for the details beside them.
 //!
-//! The map colors each bar by its chord and frames the bars on screen; a click
-//! goes there. Chart and tab are lists that build only the rows on screen, as
+//! The map colors each bar by its chord; the bars that are not to be played are
+//! dimmed, and a click plays from there. Chart and tab are lists that build only the rows on screen, as
 //! GPUI draws the page anew on every frame of a scroll.
 
 use std::cell::Cell;
@@ -24,8 +24,9 @@ use crate::chord_name::{chord_symbol, fitting_size, painted_symbol, pretty, root
 use crate::diagram::{chord_diagram, fingering};
 use crate::model::{Analysis, Bar, Pattern, Shape};
 use crate::palette::Palette;
+use crate::player::Player;
 
-const MARGIN: f32 = 32.;
+pub(super) const MARGIN: f32 = 32.;
 const PANEL_W: f32 = 280.;
 const PANEL_GAP: f32 = 24.;
 /// Narrower than this, the chart or tab takes the panel's room as well.
@@ -108,6 +109,9 @@ pub(super) struct OpenSong {
     pick: Pick,
     /// Where the map was last painted.
     map: Rc<Cell<Bounds<Pixels>>>,
+    /// None when nothing says when the bars are played.
+    pub player: Option<Player>,
+    pub controls: super::player::Controls,
 }
 
 impl OpenSong {
@@ -124,9 +128,7 @@ impl OpenSong {
         }
         let overdraw = px(60.);
         Self {
-            dir,
             roots: main_roots(&a),
-            span,
             chart_list: ListState::new(1 + chart.count(), ListAlignment::Top, overdraw),
             tab_list: ListState::new(
                 tab_lines.map_or(0, |t| t.count()),
@@ -140,8 +142,12 @@ impl OpenSong {
                 bar: None,
             },
             map: Rc::default(),
+            player: Player::new(&a, &dir, span.clone()),
+            controls: Default::default(),
+            span,
             bars,
             a: Arc::new(a),
+            dir,
         }
     }
 
@@ -178,6 +184,44 @@ impl OpenSong {
             },
             offset_in_item: px(0.),
         });
+    }
+
+    /// Points out the chord and bar being played.
+    pub fn mark(&mut self) {
+        let Some((bar, within)) = self.player.as_ref().map(Player::now) else {
+            return;
+        };
+        let beat = (within * f64::from(self.a.meta.beats_per_bar) + 0.02) as i32 + 1;
+        let chord = (self.a.segments.iter())
+            .take_while(|s| (s.bar, s.beat_in_bar) <= (bar, beat))
+            .last()
+            .map(|s| s.chord.clone());
+        self.pick = Pick {
+            chord,
+            bar: Some(bar),
+        };
+    }
+
+    /// Marks what is being played and turns the page for it.
+    pub fn follow(&mut self, view: SongView) {
+        let before = self.pick.bar;
+        self.mark();
+        if let Some(bar) = self.pick.bar.filter(|bar| before != Some(*bar))
+            && let Some((list, lines, head, _)) = self.list(view)
+        {
+            let line = lines.line_of(bar);
+            let turned = before.is_none_or(|b| lines.line_of(b) != line);
+            let seen = list.bounds_for_item(head + line).is_some_and(|b| {
+                let all = list.viewport_bounds();
+                b.top() >= all.top() - px(1.) && b.bottom() <= all.bottom() + px(1.)
+            });
+            if turned && !seen {
+                list.scroll_to(ListOffset {
+                    item_ix: head + line,
+                    offset_in_item: px(0.),
+                });
+            }
+        }
     }
 
     /// How a chord is played in a bar, or else usually.
@@ -297,7 +341,7 @@ fn columns(width: f32) -> (f32, bool) {
 
 impl AppView {
     /// The tab, or the chords of a song without one.
-    fn shown_view(&self) -> SongView {
+    pub(super) fn shown_view(&self) -> SongView {
         match &self.open {
             Some(song) if song.a.tab.is_none() => SongView::Chords,
             _ => self.song_view,
@@ -314,6 +358,9 @@ impl AppView {
             {
                 song.show_bar(view, bar);
             }
+        }
+        if let Some(bar) = bar {
+            self.play_from(bar);
         }
         cx.notify();
     }
@@ -342,7 +389,12 @@ impl AppView {
             let area = song.map.get();
             let bars = (song.span.end - song.span.start) as f32;
             let along = ((at.x - area.left()) / area.size.width.max(px(1.))).clamp(0., 0.9999);
-            song.show_bar(view, song.span.start + (along * bars) as i32);
+            let bar = song.span.start + (along * bars) as i32;
+            song.show_bar(view, bar);
+            self.play_from(bar);
+            if let Some(song) = &mut self.open {
+                song.mark();
+            }
             cx.notify();
         }
     }
@@ -389,13 +441,20 @@ impl AppView {
             SongView::Chords => self.chord_panel(song, p, cx),
             SongView::Tab => self.shapes_panel(song, p, cx),
         });
+        let player = song.player.as_ref();
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .px(px(MARGIN))
+            .track_focus(&self.song_focus)
+            .on_key_down(cx.listener(Self::song_key))
             .child(self.song_header(song, width - 2. * MARGIN, p, cx))
             .child(self.song_map(song, p, cx))
+            .children(
+                player.map(|player| self.bar_slider(song, player, width - 2. * MARGIN, p, cx)),
+            )
             .child(
                 div()
                     .flex()
@@ -413,6 +472,11 @@ impl AppView {
                     )
                     .children(panel.flatten()),
             )
+            .children(player.map(|player| {
+                let bar = self.player_bar(song, player, width, p, cx);
+                div().flex_none().mx(px(-MARGIN)).child(bar)
+            }))
+            .children(self.menu_backdrop(song, cx))
             .into_any_element()
     }
 
@@ -568,7 +632,7 @@ impl AppView {
             )
     }
 
-    /// Every bar in the color of its chord, with a frame around those on screen.
+    /// Every bar in the color of its chord, dimmed where it is not to be played.
     fn song_map(&self, song: &OpenSong, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let swatch = |color: Hsla, text: String| {
             div()
@@ -578,8 +642,15 @@ impl AppView {
                 .child(div().size(px(10.)).rounded(px(3.)).bg(color))
                 .child(text)
         };
+        // one row high: what does not fit beside the title is left out
         let legend = div()
             .flex()
+            .flex_1()
+            .min_w_0()
+            .flex_wrap()
+            .justify_end()
+            .h(px(16.))
+            .overflow_hidden()
             .gap_4()
             .text_xs()
             .text_color(p.muted)
@@ -597,18 +668,19 @@ impl AppView {
             song.span.clone(),
             Rc::clone(&song.map),
         );
-        let shown = song
-            .list(self.shown_view())
-            .map(|(list, lines, head, h)| (list.clone(), lines, head, h));
+        let playing = (song.player.as_ref()).map(|player| {
+            (
+                *player.bars().start()..*player.bars().end() + 1,
+                player.now(),
+            )
+        });
         let q = *p;
         let painted = canvas(
             move |bounds, _, _| area.set(bounds),
-            move |bounds, (), window, cx| {
-                // the list is laid out by now, so the frame is never a step behind
-                let shown = shown.map(|(list, lines, head, h)| visible_bars(&list, lines, head, h));
+            move |bounds, (), window, _| {
                 // one layer: its parts need no sorting among each other
                 window.paint_layer(|window| {
-                    paint_map(&a, &roots, span, shown, bounds, &q, window, cx);
+                    paint_map(&a, &roots, span, playing.as_ref(), bounds, &q, window);
                 });
             },
         )
@@ -619,16 +691,26 @@ impl AppView {
             .child(
                 div()
                     .flex()
-                    .justify_between()
+                    .gap_4()
                     .items_center()
-                    .child(heading("Song map", p))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_baseline()
+                            .gap_3()
+                            .child(heading("Song map", p))
+                            .children(
+                                (song.player.as_ref()).and_then(|pl| self.chosen_bars(pl, p, cx)),
+                            ),
+                    )
                     .child(legend),
             )
             .child(
                 div()
                     .id("song-map")
                     .mt_1p5()
-                    .h(px(MAP_H + 26.))
+                    .h(px(MAP_H))
                     .cursor_pointer()
                     .on_mouse_down(
                         MouseButton::Left,
@@ -996,7 +1078,8 @@ impl AppView {
             return div().into_any_element();
         };
         let slots = tab::slots(t, lines, ix, width);
-        let staff = tab::staff(&song.a, slots.clone(), width, song.pick.bar, p);
+        let now = song.player.as_ref().map(Player::now);
+        let staff = tab::staff(&song.a, slots.clone(), width, song.pick.bar, now, p);
         let mut bars = Vec::new();
         let mut names = Vec::new();
         for slot in &slots {
@@ -1262,22 +1345,21 @@ fn strumming(pattern: &Pattern, p: &Palette) -> Canvas<()> {
     .h(px(ROW + SLOT_H))
 }
 
-#[allow(clippy::too_many_arguments)]
+/// `playing`: the bars chosen, and the one being played with how far into it.
 fn paint_map(
     a: &Analysis,
     roots: &[String],
     span: Range<i32>,
-    shown: Option<Range<i32>>,
+    playing: Option<&(Range<i32>, (i32, f64))>,
     bounds: Bounds<Pixels>,
     p: &Palette,
     window: &mut Window,
-    cx: &mut App,
 ) {
     let beats = a.meta.beats_per_bar.max(1) as f32;
     let bars = (span.end - span.start).max(1) as f32;
     let bar_w = bounds.size.width / bars;
     let x = |bar: f32| bounds.left() + bar_w * (bar - span.start as f32);
-    let top = bounds.top() + px(4.);
+    let top = bounds.top();
     let band = |from: Pixels, to: Pixels, color: Hsla, window: &mut Window| {
         let area = Bounds::from_corners(point(from, top), point(to, top + px(MAP_H)));
         window.paint_quad(fill(area, color));
@@ -1294,42 +1376,12 @@ fn paint_map(
         let at = x(number as f32);
         band(at, at + w, p.bg, window);
     }
-    if let Some(shown) = shown.filter(|s| !s.is_empty()) {
-        let (from, to) = (x(shown.start as f32), x(shown.end as f32));
-        let veil = p.bg.opacity(0.5);
-        band(bounds.left(), from, veil, window);
-        band(to, bounds.right(), veil, window);
-        let frame = Bounds::from_corners(
-            point(from - px(2.), top - px(4.)),
-            point(to + px(2.), top + px(MAP_H + 4.)),
-        );
-        window.paint_quad(
-            outline(frame, p.ink, BorderStyle::Solid)
-                .border_widths(px(2.))
-                .corner_radii(px(5.)),
-        );
-    }
-
-    // a number every eight bars, or as far apart as leaves them room
-    let mut step = 8;
-    while bar_w * step as f32 <= px(30.) {
-        step *= 2;
-    }
-    let font = window.text_style().font();
-    for number in (span.start..span.end).filter(|n| n.rem_euclid(step) == 1) {
-        let text: SharedString = number.to_string().into();
-        let run = TextRun {
-            len: text.len(),
-            font: font.clone(),
-            color: p.muted,
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let line = window.text_system().shape_line(text, px(11.), &[run], None);
-        let at = point(x(number as f32), top + px(MAP_H + 6.));
-        // a glyph that cannot be drawn leaves a gap; there is nothing better to do
-        let _ = line.paint(at, px(14.), TextAlign::Left, None, window, cx);
+    if let Some((chosen, (bar, within))) = playing {
+        let veil = p.bg.opacity(0.78);
+        band(bounds.left(), x(chosen.start as f32), veil, window);
+        band(x(chosen.end as f32), bounds.right(), veil, window);
+        let at = x(*bar as f32 + *within as f32).min(bounds.right() - px(2.));
+        band(at, at + px(2.), p.ink, window);
     }
 }
 

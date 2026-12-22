@@ -18,6 +18,8 @@
 
 Leadsheet finds the key and mode, tempo, meter (including 6/8, swing and shuffle), chords with voicings, the strumming pattern and every note the guitar plays, and engraves them into a PDF: a header with the tuning, key, feel, tempo, chord shapes and strumming pattern, then the notes with the chord names above and the tab below. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
 
+Play the result in the app: the recording itself, a guitar playing the tab or a guitar strumming the chords, at any speed, with a metronome, and with just the bars you want to practise on repeat.
+
 ## Install
 
 - **macOS:**
@@ -62,7 +64,7 @@ python3.11 -m venv .venv
 cd app && cargo run --release
 ```
 
-The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --title "Artist - Song"`. The first run downloads the two models that are not in a package (`python -m leadsheet.weights` does only that). Options: `--no-tab` (a chart of the chords only), `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
+The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --title "Artist - Song"`. The first run downloads the two models that are not in a package (`python -m leadsheet.weights` does only that). Options: `--no-tab` (a chart of the chords only), `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libasound2-dev`, `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
 
 ## How it works
 
@@ -128,4 +130,4 @@ It sets the version, dates the changelog section, runs fmt and clippy, opens a p
 
 ## License
 
-MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT.
+MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).

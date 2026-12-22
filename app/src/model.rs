@@ -8,12 +8,30 @@ pub struct Analysis {
     pub segments: Vec<Segment>,
     pub vocab: Vec<ChordShape>,
     pub pattern: Option<Pattern>,
+    /// When each beat falls, in seconds (engine v2).
+    #[serde(default)]
+    pub beats: Vec<f64>,
+    /// Every note heard, with its times (engine v2).
+    #[serde(default, rename = "tab")]
+    pub heard: Vec<Heard>,
     /// Plain-text tab of every note (`tab.txt` beside `analysis.json`).
     #[serde(skip)]
     pub tab: Option<String>,
     /// The same tab as data, for the engraved view (`tab.json`).
     #[serde(skip)]
     pub tab_data: Option<TabData>,
+}
+
+/// A note as it was played.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Heard {
+    /// Seconds in the recording.
+    pub start: f64,
+    pub end: f64,
+    /// The MIDI note.
+    pub pitch: u8,
+    /// 0 = low E.
+    pub string: u8,
 }
 
 /// Every note on a grid, bar by bar (`tab.json`).
@@ -85,6 +103,9 @@ pub struct Meta {
     /// The recording's length in seconds.
     #[serde(default)]
     pub duration: Option<f64>,
+    /// Which of `beats` starts bar 1.
+    #[serde(default)]
+    pub bar1_beat: Option<i32>,
     /// The tempos the engine weighed (the one it chose, half, double), scored.
     #[serde(default)]
     pub tempo_alternatives: Vec<TempoAlt>,
@@ -173,6 +194,11 @@ pub struct Segment {
     pub beat_in_bar: i32,
     pub chord: String,
     pub beats: i32,
+    /// Seconds in the recording.
+    #[serde(default)]
+    pub start: f64,
+    #[serde(default)]
+    pub end: f64,
     #[serde(default)]
     pub uncertain: bool,
     /// The voicing played here.

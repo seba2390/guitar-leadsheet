@@ -17,6 +17,7 @@ mod palette;
 mod paths;
 mod pdf;
 mod pipeline;
+mod player;
 mod settings;
 mod update;
 mod view;
@@ -24,7 +25,7 @@ mod view;
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
-/// The kit's icons, plus the app's own (brand marks the kit doesn't ship).
+/// The kit's icons, plus the app's own (brand marks and player symbols the kit doesn't ship).
 struct Assets;
 
 impl gpui::AssetSource for Assets {
@@ -32,6 +33,19 @@ impl gpui::AssetSource for Assets {
         let own: Option<&'static [u8]> = match path {
             "icons/youtube.svg" => Some(include_bytes!("../assets/icons/youtube.svg")),
             "icons/instagram.svg" => Some(include_bytes!("../assets/icons/instagram.svg")),
+            "icons/player-play.svg" => Some(include_bytes!("../assets/icons/player-play.svg")),
+            "icons/player-pause.svg" => Some(include_bytes!("../assets/icons/player-pause.svg")),
+            "icons/player-previous.svg" => {
+                Some(include_bytes!("../assets/icons/player-previous.svg"))
+            }
+            "icons/player-next.svg" => Some(include_bytes!("../assets/icons/player-next.svg")),
+            "icons/player-chords.svg" => Some(include_bytes!("../assets/icons/player-chords.svg")),
+            "icons/metronome-left.svg" => {
+                Some(include_bytes!("../assets/icons/metronome-left.svg"))
+            }
+            "icons/metronome-right.svg" => {
+                Some(include_bytes!("../assets/icons/metronome-right.svg"))
+            }
             _ => None,
         };
         match own {

@@ -24,6 +24,8 @@ image = { version = "0.25", default-features = false }
 smallvec = "1"
 # Readable Rust names in macOS crash reports (diagnostics.rs).
 rustc-demangle = "0.1"
+cpal = "0.15"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm"] }
 
 [target.'cfg(unix)'.dependencies]
 # Writing down a fatal signal from its handler (diagnostics.rs).

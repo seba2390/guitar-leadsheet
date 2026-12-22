@@ -5,9 +5,13 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-A redesigned song page that shows the whole song at a glance.
+A redesigned song page that shows the whole song at a glance, and plays it.
 
-- **Song map**: every bar in the color of its chord, with a frame around the bars on screen. Click or drag on it to go anywhere in the song.
+- **Playing**: hear the recording itself, a guitar playing the tab, or a guitar strumming the chords, and switch between them as they play. The tab, the chart and the chord panel follow along.
+- **Practising**: a metronome on the song's own beats, a speed from 40 to 120% that keeps the pitch, and repeat. Two knobs under the song map choose the bars to play.
+- **Guitar sounds**: Nylon A, Nylon B or Steel, all recorded notes.
+- **Keyboard**: space plays and pauses; the arrow keys go from bar to bar, or move the knob you touched last.
+- **Song map**: every bar in the color of its chord. Click or drag on it to go anywhere in the song.
 - **Chords**: the main chords on top, the progression below in bars of equal width with each chord in its color, and a panel for the chosen chord: its shape, every bar it is played in (click one to go there), related shapes and the strumming pattern.
 - **Tablature**: now the view a song opens in, with up to four bars on a line, and a panel with the shapes of the chords on screen.
 - Point at a chord name in either view to see how it is played at that spot.

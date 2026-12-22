@@ -11,6 +11,28 @@ pub enum Appearance {
     Dark,
 }
 
+/// The guitar the player plays Tab and Chords on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Guitar {
+    #[default]
+    NylonA,
+    NylonB,
+    Steel,
+}
+
+impl Guitar {
+    pub const ALL: [Self; 3] = [Self::NylonA, Self::NylonB, Self::Steel];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NylonA => "Nylon A",
+            Self::NylonB => "Nylon B",
+            Self::Steel => "Steel",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -21,6 +43,8 @@ pub struct Settings {
     /// How new songs are transcribed.
     #[serde(default)]
     pub transcription: Transcription,
+    #[serde(default)]
+    pub guitar: Guitar,
     /// Look for a new version at launch.
     #[serde(default = "yes")]
     pub check_updates: bool,
@@ -69,6 +93,7 @@ impl Default for Settings {
             appearance: Appearance::default(),
             browser: None,
             transcription: Transcription::default(),
+            guitar: Guitar::default(),
             check_updates: true,
             skipped_version: None,
         }

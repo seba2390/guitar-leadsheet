@@ -34,6 +34,7 @@ const MONO: &str = "DejaVu Sans Mono";
 
 mod buttons;
 mod crash_dialog;
+mod player;
 mod settings_page;
 mod song;
 mod tab;
@@ -110,6 +111,11 @@ pub struct AppView {
     _task: Option<Task<()>>,
     _ticker: Option<Task<()>>,
     _viewer_events: Option<Subscription>,
+    /// The keyboard's place on the Song page, and whether it was given it.
+    song_focus: FocusHandle,
+    song_focused: bool,
+    /// Follows the song while it plays.
+    _playing: Option<Task<()>>,
     _appearance: Subscription,
 }
 
@@ -158,6 +164,9 @@ impl AppView {
             _task: None,
             _ticker: None,
             _viewer_events: None,
+            song_focus: cx.focus_handle(),
+            song_focused: false,
+            _playing: None,
             _appearance: appearance,
         };
         view.apply_appearance(window, cx);
@@ -1497,6 +1506,11 @@ fn scroll_page(id: &'static str, content: AnyElement) -> AnyElement {
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::current(cx);
+        let on_song = matches!(self.page, Page::Song(_));
+        if on_song && !self.song_focused {
+            self.song_focus.focus(window, cx);
+        }
+        self.song_focused = on_song;
         let main: AnyElement = match self.page.clone() {
             Page::New => scroll_page("page-new", self.new_page(&p, cx)),
             Page::Library => scroll_page("page-library", self.library_page(&p, cx)),
