@@ -2,6 +2,7 @@
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -11,31 +12,56 @@ def is_link(text: str) -> bool:
 
 def link_info(url: str, browser: str | None = None) -> dict:
     """Title and id of a YouTube / Instagram / ... link, without downloading."""
-    import yt_dlp
-
-    with yt_dlp.YoutubeDL(_ydl_opts(browser)) as ydl:
-        return ydl.extract_info(url, download=False)
+    return _ask(url, browser)[0]
 
 
 def download(url: str, dest: Path, browser: str | None = None) -> Path:
     """Download a link's sound (best audio, else the whole video) into `dest`."""
-    import yt_dlp
-
     found = sorted(dest.glob("download.*"))
     if found:
         return found[0]
-    opts = {**_ydl_opts(browser), "outtmpl": str(dest / "download.%(ext)s")}
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=True)
-        return Path(ydl.prepare_filename(info))
+    save = {"outtmpl": str(dest / "download.%(ext)s")}
+    path = _ask(url, browser, save)[1]
+    if browser and not has_sound(path):  # Instagram, to visitors who are not signed in
+        path.unlink()
+        path = _ask(url, browser, save, signed_in=True)[1]
+    return path
 
 
-def _ydl_opts(browser):
+SIGN_IN = re.compile(r"cookies|sign(ed)?[ -]?in|log(ged)?[ -]?in|private", re.I)
+TRY_AGAIN = re.compile(r"HTTP Error (403|429|5\d\d)|timed out|connection", re.I)
+
+
+def _ask(url, browser, save=None, signed_in=False, tries=4):
+    """What yt-dlp says about a link, and the file it saved if `save` is given.
+
+    The browser's sign-in is read only for a site that asks for one: macOS wants the
+    keychain password for it, and most links (YouTube) do without."""
+    import yt_dlp
+
     opts = {"format": "bestaudio/best", "quiet": True, "no_warnings": True,
-            "noprogress": True, "noplaylist": True}
-    if browser:
+            "noprogress": True, "noplaylist": True, **(save or {})}
+    if signed_in:
         opts["cookiesfrombrowser"] = (browser,)
-    return opts
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=save is not None)
+            return info, Path(ydl.prepare_filename(info)) if save else None
+    except yt_dlp.utils.DownloadError as e:
+        # YouTube turns down a download now and then, and gives it when asked anew
+        again = tries > 1 and TRY_AGAIN.search(str(e))
+        if not again and (signed_in or not browser or not SIGN_IN.search(str(e))):
+            raise
+    if again:
+        time.sleep(5 - tries)
+        return _ask(url, browser, save, signed_in, tries - 1)
+    return _ask(url, browser, save, signed_in=True)
+
+
+def has_sound(path: Path) -> bool:
+    res = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+                          "stream=index", "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    return res.returncode != 0 or bool(res.stdout.strip())
 
 
 def slug(text: str) -> str:

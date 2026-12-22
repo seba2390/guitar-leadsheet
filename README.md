@@ -31,13 +31,13 @@ Leadsheet finds the key and mode, tempo, meter (including 6/8, swing and shuffle
   - Debian, Ubuntu 24.04 or newer:
 
     ```bash
-    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.2/leadsheet_0.1.2-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.2-1_$(dpkg --print-architecture).deb
+    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.3/leadsheet_0.1.3-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.3-1_$(dpkg --print-architecture).deb
     ```
 
   - Fedora and other RPM-based systems:
 
     ```bash
-    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.2/leadsheet-0.1.2-1.$(uname -m).rpm
+    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.3/leadsheet-0.1.3-1.$(uname -m).rpm
     ```
 
   - Any other distribution (installs for your user only, no root, and adds "Leadsheet" to your
@@ -45,7 +45,7 @@ Leadsheet finds the key and mode, tempo, meter (including 6/8, swing and shuffle
     and a C compiler):
 
     ```bash
-    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.2/leadsheet-v0.1.2-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.2-linux-$(uname -m)/install.sh
+    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.3/leadsheet-v0.1.3-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.3-linux-$(uname -m)/install.sh
     ```
 
   Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).

@@ -5,14 +5,17 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
 A redesigned sheet, and an engine that hears notes, chords and tempo much better.
 
-- **New sheet**: one header with title and artist, tuning, key, feel, tempo, chord shapes and strumming pattern; below it every note on a staff, with the chord names above and the tab underneath. New fonts, fuller pages, and slashes under the chords where the guitar is silent. Settings > Transcription has a chords-only chart instead.
+- **New sheet**: one header with title and artist, tuning, key, feel, tempo, chord shapes and strumming pattern; below it every note on a staff, with the chord names above and the tab underneath. New fonts, fuller pages, and slashes under the chords where the guitar is silent. The chord overview shows the 12 most-played chords at most. Settings > Transcription has a chords-only chart instead.
 - **Artist**: shown under the title, from the link or from a file named "Artist - Song".
 - **Notes**: a network made for guitar replaces Basic Pitch. Notes right went from 75% to 93% (F, GuitarSet's held-out players), and voicings exactly right from 44% to 53%.
 - **Chords in band recordings**: on 68 songs never tuned on, the chord is one the sheet uses 97% of the time (was 94%), and chord changes match better (F 0.60 to 0.72).
 - **Off-pitch recordings**: a song tuned between two keys (tape speed, a band tuned to itself) is brought into tune before it is analysed.
 - **Tempo and beats**: tempo right on 83% of GuitarSet (was 76%). Slow 6/8 songs are still often read as 3/4, slightly more often than before.
+- **Links**: your browser's sign-in is only read when a link needs it, so a YouTube link no longer brings up the keychain password prompt. A download YouTube turns down is tried again.
 - **Note names** follow the key: no more A# in F major.
 - **Engine**: Leadsheet notices an engine from an older version and offers to set it up again.
 
@@ -46,7 +49,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/seba2390/guitar-leadsheet/releases/tag/v0.1.0
