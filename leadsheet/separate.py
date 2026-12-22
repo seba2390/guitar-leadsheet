@@ -2,6 +2,7 @@
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -28,9 +29,10 @@ def download(url: str, dest: Path, browser: str | None = None) -> Path:
 
 
 SIGN_IN = re.compile(r"cookies|sign(ed)?[ -]?in|log(ged)?[ -]?in|private", re.I)
+TRY_AGAIN = re.compile(r"HTTP Error (403|429|5\d\d)|timed out|connection", re.I)
 
 
-def _ask(url, browser, save=None, signed_in=False):
+def _ask(url, browser, save=None, signed_in=False, tries=4):
     """What yt-dlp says about a link, and the file it saved if `save` is given.
 
     The browser's sign-in is read only for a site that asks for one: macOS wants the
@@ -46,8 +48,13 @@ def _ask(url, browser, save=None, signed_in=False):
             info = ydl.extract_info(url, download=save is not None)
             return info, Path(ydl.prepare_filename(info)) if save else None
     except yt_dlp.utils.DownloadError as e:
-        if signed_in or not browser or not SIGN_IN.search(str(e)):
+        # YouTube turns down a download now and then, and gives it when asked anew
+        again = tries > 1 and TRY_AGAIN.search(str(e))
+        if not again and (signed_in or not browser or not SIGN_IN.search(str(e))):
             raise
+    if again:
+        time.sleep(5 - tries)
+        return _ask(url, browser, save, signed_in, tries - 1)
     return _ask(url, browser, save, signed_in=True)
 
 
