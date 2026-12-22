@@ -34,11 +34,35 @@ pub struct TabBar {
     pub notes: Vec<(u32, u8, u32, u32)>,
     /// (column, chord name): the chords that start in this bar.
     pub chords: Vec<(u32, String)>,
+    /// How each of `chords` is played there, once matched with the segments.
+    #[serde(skip)]
+    pub shapes: Vec<Option<Shape>>,
 }
 
 impl TabData {
     pub fn columns(&self) -> u32 {
         (self.subdiv * self.beats_per_bar).max(1)
+    }
+
+    /// Finds each chord's shape: as played at that spot, or else the chord's usual one.
+    fn match_shapes(&mut self, segments: &[Segment], vocab: &[ChordShape]) {
+        let subdiv = self.subdiv.max(1);
+        for (number, bar) in (self.first_bar..).zip(&mut self.bars) {
+            bar.shapes = bar
+                .chords
+                .iter()
+                .map(|(col, name)| {
+                    let beat = (col / subdiv) as i32 + 1;
+                    let here = segments
+                        .iter()
+                        .find(|s| s.bar == number && s.beat_in_bar == beat && s.chord == *name);
+                    here.map(|s| &s.shape)
+                        .filter(|shape| !shape.is_empty())
+                        .or_else(|| vocab.iter().find(|c| c.chord == *name).map(|c| &c.shape))
+                        .cloned()
+                })
+                .collect();
+        }
     }
 }
 
@@ -122,6 +146,9 @@ pub struct Segment {
     pub beats: i32,
     #[serde(default)]
     pub uncertain: bool,
+    /// The voicing played here.
+    #[serde(default)]
+    pub shape: Shape,
 }
 
 /// One fret per string, low E first; `None` = not played.
@@ -195,6 +222,43 @@ impl Analysis {
             .and_then(|dir| std::fs::read_to_string(dir.join("tab.json")).ok())
             .and_then(|t| serde_json::from_str::<TabData>(&t).ok())
             .filter(|t| !t.bars.is_empty());
+        if let Some(tab) = &mut analysis.tab_data {
+            tab.match_shapes(&analysis.segments, &analysis.vocab);
+        }
         Ok(analysis)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tab_chords_get_the_shape_played_there() {
+        let segments: Vec<Segment> = serde_json::from_str(
+            r#"[{"bar": 0, "beat_in_bar": 4, "chord": "Db", "beats": 1, "shape": [9, 8, null, 8, null, null]},
+                {"bar": 1, "beat_in_bar": 3, "chord": "Fm7", "beats": 2, "shape": [1, null, 1, 1, 1, null]}]"#,
+        )
+        .unwrap();
+        let vocab: Vec<ChordShape> = serde_json::from_str(
+            r#"[{"chord": "Fm7", "shape": [null, 8, 10, 8, 9, 8], "count": 3}]"#,
+        )
+        .unwrap();
+        let mut tab: TabData = serde_json::from_str(
+            r#"{"subdiv": 4, "beats_per_bar": 4, "first_bar": 0, "bars": [
+                {"notes": [], "chords": [[12, "Db"]]},
+                {"notes": [], "chords": [[0, "Fm7"], [8, "Fm7"], [12, "G"]]}]}"#,
+        )
+        .unwrap();
+        tab.match_shapes(&segments, &vocab);
+        assert_eq!(tab.bars[0].shapes, [Some(segments[0].shape.clone())]);
+        assert_eq!(
+            tab.bars[1].shapes,
+            [
+                Some(vocab[0].shape.clone()),
+                Some(segments[1].shape.clone()),
+                None
+            ]
+        );
     }
 }

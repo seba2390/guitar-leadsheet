@@ -5,6 +5,9 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Tab view**: point at a chord name to see its diagram, as it is played at that spot.
+- **Tab view**: scrolling is smooth in long songs; only what is on screen is drawn.
+
 ## [0.1.3] - 2026-12-22
 
 A redesigned sheet, and an engine that hears notes, chords and tempo much better.
