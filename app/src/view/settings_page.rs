@@ -270,7 +270,7 @@ impl AppView {
                     setting_row(
                         "Sign in with",
                         "Instagram often needs you signed in. Leadsheet can use the sign-in \
-                         from one of your browsers.",
+                         from one of your browsers. It is only read when a link needs it.",
                         self.browser_choice(p, cx),
                         p,
                     )

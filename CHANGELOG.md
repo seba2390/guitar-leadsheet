@@ -15,6 +15,7 @@ A redesigned sheet, and an engine that hears notes, chords and tempo much better
 - **Chords in band recordings**: on 68 songs never tuned on, the chord is one the sheet uses 97% of the time (was 94%), and chord changes match better (F 0.60 to 0.72).
 - **Off-pitch recordings**: a song tuned between two keys (tape speed, a band tuned to itself) is brought into tune before it is analysed.
 - **Tempo and beats**: tempo right on 83% of GuitarSet (was 76%). Slow 6/8 songs are still often read as 3/4, slightly more often than before.
+- **Links**: your browser's sign-in is only read when a link needs it, so a YouTube link no longer brings up the keychain password prompt.
 - **Note names** follow the key: no more A# in F major.
 - **Engine**: Leadsheet notices an engine from an older version and offers to set it up again.
 
