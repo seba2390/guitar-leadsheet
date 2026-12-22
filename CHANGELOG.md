@@ -9,7 +9,7 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 A redesigned sheet, and an engine that hears notes, chords and tempo much better.
 
-- **New sheet**: one header with title and artist, tuning, key, feel, tempo, chord shapes and strumming pattern; below it every note on a staff, with the chord names above and the tab underneath. New fonts, fuller pages, and slashes under the chords where the guitar is silent. Settings > Transcription has a chords-only chart instead.
+- **New sheet**: one header with title and artist, tuning, key, feel, tempo, chord shapes and strumming pattern; below it every note on a staff, with the chord names above and the tab underneath. New fonts, fuller pages, and slashes under the chords where the guitar is silent. The chord overview shows the 12 most-played chords at most. Settings > Transcription has a chords-only chart instead.
 - **Artist**: shown under the title, from the link or from a file named "Artist - Song".
 - **Notes**: a network made for guitar replaces Basic Pitch. Notes right went from 75% to 93% (F, GuitarSet's held-out players), and voicings exactly right from 44% to 53%.
 - **Chords in band recordings**: on 68 songs never tuned on, the chord is one the sheet uses 97% of the time (was 94%), and chord changes match better (F 0.60 to 0.72).

@@ -49,6 +49,7 @@ FONTS = {"serif": "Baskerville, Libre Baskerville, TeX Gyre Schola",
          "sans": "Avenir Next, Nunito Sans, TeX Gyre Heros"}
 CHORD_FONT = "\\override #'(font-series . semibold) \\sans"
 CELLS_PER_ROW = 8
+MOST_CHORDS = 12  # in the overview: a jazz tune can have thirty
 BARS_PER_LINE = 4
 
 
@@ -291,9 +292,11 @@ def lily_source(res, with_tab=True) -> str:
     title_size = min(7.0, max(7 + 6 * math.log2(32 / max(len(title), 1)), 1.0))  # a long one still fits
 
     common = [c for c in vocab if c["count"] > 1] or vocab
+    common = common[:MOST_CHORDS]  # the most played come first
+    per_row = math.ceil(len(common) / max(math.ceil(len(common) / CELLS_PER_ROW), 1)) or 1  # rows of even length
     rows = []
-    for i in range(0, len(common), CELLS_PER_ROW):
-        cells = " ".join(_chord_cell(c) for c in common[i:i + CELLS_PER_ROW])
+    for i in range(0, len(common), per_row):
+        cells = " ".join(_chord_cell(c) for c in common[i:i + per_row])
         rows.append(f"\\markup \\fill-line {{ \\override #'(word-space . 0) \\line {{ {cells} }} }}\n\\markup \\vspace #0.4")
 
     pattern_part = ""
