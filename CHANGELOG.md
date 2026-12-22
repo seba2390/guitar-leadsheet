@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
 A redesigned sheet, and an engine that hears notes, chords and tempo much better.
 
 - **New sheet**: one header with title and artist, tuning, key, feel, tempo, chord shapes and strumming pattern; below it every note on a staff, with the chord names above and the tab underneath. New fonts, fuller pages, and slashes under the chords where the guitar is silent. Settings > Transcription has a chords-only chart instead.
@@ -46,7 +48,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/seba2390/guitar-leadsheet/releases/tag/v0.1.0
