@@ -126,6 +126,104 @@ WIDE = [
 ]
 
 
+# Never tuned on: added on 2026-12-22 to check that what was chosen on the sets
+# above holds on songs the engine has not seen. Score it, don't decide on it.
+HELDOUT = [
+    ("Fleetwood Mac", "Dreams", "Fleetwood Mac Dreams official audio", "4/4", 120, "soft rock"),
+    ("Green Day", "Good Riddance", "Green Day Good Riddance official audio", "4/4", 95, "acoustic punk"),
+    ("Oasis", "Dont Look Back In Anger", "Oasis Dont Look Back In Anger official audio", "4/4", 82, "britpop"),
+    ("The Beatles", "Let It Be", "The Beatles Let It Be official audio", "4/4", 72, "piano ballad"),
+    ("The Beatles", "Hey Jude", "The Beatles Hey Jude official audio", "4/4", None, "pop rock"),
+    ("The Beatles", "Yesterday", "The Beatles Yesterday official audio", "4/4", None, "acoustic"),
+    ("The Beatles", "Blackbird", "The Beatles Blackbird official audio", None, None, "fingerstyle"),
+    ("The Beatles", "Here Comes The Sun", "The Beatles Here Comes The Sun official audio", None, None, "folk rock"),
+    ("Cat Stevens", "Father And Son", "Cat Stevens Father And Son official audio", "4/4", None, "folk"),
+    ("Cat Stevens", "Wild World", "Cat Stevens Wild World official audio", "4/4", None, "folk"),
+    ("Leonard Cohen", "Suzanne", "Leonard Cohen Suzanne official audio", "4/4", None, "folk"),
+    ("Don McLean", "Vincent", "Don McLean Vincent official audio", "4/4", None, "fingerstyle"),
+    ("Johnny Cash", "Hurt", "Johnny Cash Hurt official audio", "4/4", None, "acoustic"),
+    ("Bon Iver", "Skinny Love", "Bon Iver Skinny Love official audio", "4/4", None, "indie folk"),
+    ("Mumford & Sons", "I Will Wait", "Mumford & Sons I Will Wait official audio", "4/4", None, "folk rock"),
+    ("The Lumineers", "Ho Hey", "The Lumineers Ho Hey official audio", "4/4", None, "folk pop"),
+    ("Damien Rice", "The Blowers Daughter", "Damien Rice The Blowers Daughter official audio", None, None, "acoustic"),
+    ("James Taylor", "Fire And Rain", "James Taylor Fire And Rain official audio", "4/4", None, "folk"),
+    ("Carole King", "Youve Got A Friend", "Carole King Youve Got A Friend official audio", "4/4", None, "soft rock"),
+    ("Elton John", "Your Song", "Elton John Your Song official audio", "4/4", None, "piano ballad"),
+    ("Elton John", "Tiny Dancer", "Elton John Tiny Dancer official audio", "4/4", None, "soft rock"),
+    ("Van Morrison", "Brown Eyed Girl", "Van Morrison Brown Eyed Girl official audio", "4/4", None, "rock"),
+    ("Van Morrison", "Into The Mystic", "Van Morrison Into The Mystic official audio", "4/4", None, "soul folk"),
+    ("Tom Petty", "Free Fallin", "Tom Petty Free Fallin official audio", "4/4", None, "rock"),
+    ("Tom Petty", "Wildflowers", "Tom Petty Wildflowers official audio", "4/4", None, "acoustic"),
+    ("Bruce Springsteen", "Im On Fire", "Bruce Springsteen Im On Fire official audio", "4/4", None, "rock"),
+    ("R.E.M.", "Losing My Religion", "R.E.M. Losing My Religion official audio", "4/4", 126, "alt rock"),
+    ("R.E.M.", "Everybody Hurts", "R.E.M. Everybody Hurts official audio", "6/8", None, "ballad"),
+    ("Nirvana", "Come As You Are", "Nirvana Come As You Are official audio", "4/4", 120, "grunge"),
+    ("Pearl Jam", "Black", "Pearl Jam Black official audio", "4/4", None, "grunge"),
+    ("U2", "With Or Without You", "U2 With Or Without You official audio", "4/4", 110, "rock"),
+    ("Coldplay", "Yellow", "Coldplay Yellow official audio", "4/4", 87, "alt rock"),
+    ("Coldplay", "The Scientist", "Coldplay The Scientist official audio", "4/4", 74, "piano ballad"),
+    ("Radiohead", "Karma Police", "Radiohead Karma Police official audio", "4/4", None, "alt rock"),
+    ("Radiohead", "No Surprises", "Radiohead No Surprises official audio", "4/4", None, "alt rock"),
+    ("The Cranberries", "Zombie", "The Cranberries Zombie official audio", "4/4", 84, "alt rock"),
+    ("The Cranberries", "Linger", "The Cranberries Linger official audio", "4/4", None, "alt pop"),
+    ("Goo Goo Dolls", "Iris", "Goo Goo Dolls Iris official audio", None, None, "rock ballad"),
+    ("Adele", "Someone Like You", "Adele Someone Like You official audio", "4/4", None, "piano ballad"),
+    ("John Legend", "All Of Me", "John Legend All Of Me official audio", "4/4", None, "piano ballad"),
+    ("Hozier", "Cherry Wine", "Hozier Cherry Wine official audio", None, None, "fingerstyle"),
+    ("George Ezra", "Budapest", "George Ezra Budapest official audio", "4/4", None, "pop"),
+    ("Lady Gaga", "Shallow", "Lady Gaga Shallow official audio", "4/4", None, "pop"),
+    ("Bill Withers", "Lean On Me", "Bill Withers Lean On Me official audio", "4/4", None, "soul"),
+    ("Otis Redding", "Sittin On The Dock Of The Bay", "Otis Redding Sittin On The Dock Of The Bay official audio", "4/4", 104, "soul"),
+    ("Al Green", "Lets Stay Together", "Al Green Lets Stay Together official audio", "4/4", None, "soul"),
+    ("The Temptations", "My Girl", "The Temptations My Girl official audio", "4/4", 104, "soul"),
+    ("Percy Sledge", "When A Man Loves A Woman", "Percy Sledge When A Man Loves A Woman official audio", "6/8", None, "soul"),
+    ("Bob Marley", "No Woman No Cry", "Bob Marley No Woman No Cry official audio", "4/4", None, "reggae"),
+    ("Bob Marley", "Is This Love", "Bob Marley Is This Love official audio", "4/4", None, "reggae"),
+    ("Jimmy Cliff", "The Harder They Come", "Jimmy Cliff The Harder They Come official audio", "4/4", None, "reggae"),
+    ("Willie Nelson", "Blue Eyes Crying In The Rain", "Willie Nelson Blue Eyes Crying In The Rain official audio", "4/4", None, "country"),
+    ("Hank Williams", "Im So Lonesome I Could Cry", "Hank Williams Im So Lonesome I Could Cry official audio", "3/4", None, "country waltz"),
+    ("Garth Brooks", "Friends In Low Places", "Garth Brooks Friends In Low Places official audio", "4/4", None, "country"),
+    ("Patsy Cline", "Crazy", "Patsy Cline Crazy official audio", "4/4", None, "country"),
+    ("Luke Combs", "Beautiful Crazy", "Luke Combs Beautiful Crazy official audio", None, None, "country"),
+    ("Zach Bryan", "Something In The Orange", "Zach Bryan Something In The Orange official audio", None, None, "country folk"),
+    ("Creedence Clearwater Revival", "Have You Ever Seen The Rain", "Creedence Clearwater Revival Have You Ever Seen The Rain official audio", "4/4", 116, "rock"),
+    ("Creedence Clearwater Revival", "Bad Moon Rising", "Creedence Clearwater Revival Bad Moon Rising official audio", "4/4", None, "rock"),
+    ("Neil Young", "Harvest Moon", "Neil Young Harvest Moon official audio", "4/4", None, "folk rock"),
+    ("Neil Young", "Old Man", "Neil Young Old Man official audio", "4/4", None, "folk rock"),
+    ("Jimi Hendrix", "Hey Joe", "Jimi Hendrix Hey Joe official audio", "4/4", None, "blues rock"),
+    ("Jimi Hendrix", "Little Wing", "Jimi Hendrix Little Wing official audio", "4/4", None, "blues rock"),
+    ("Led Zeppelin", "Stairway To Heaven", "Led Zeppelin Stairway To Heaven official audio", "4/4", None, "rock"),
+    ("Scorpions", "Wind Of Change", "Scorpions Wind Of Change official audio", "4/4", None, "hard rock"),
+    ("Metallica", "The Unforgiven", "Metallica The Unforgiven official audio", None, None, "metal"),
+    ("Green Day", "Boulevard Of Broken Dreams", "Green Day Boulevard Of Broken Dreams official audio", "4/4", None, "punk rock"),
+    ("Blink 182", "I Miss You", "Blink 182 I Miss You official audio", "4/4", None, "punk pop"),
+    ("The Police", "Every Breath You Take", "The Police Every Breath You Take official audio", "4/4", 117, "new wave"),
+    ("The Police", "Roxanne", "The Police Roxanne official audio", "4/4", None, "new wave"),
+    ("David Bowie", "Space Oddity", "David Bowie Space Oddity official audio", "4/4", None, "rock"),
+    ("Louis Armstrong", "What A Wonderful World", "Louis Armstrong What A Wonderful World official audio", None, None, "jazz ballad"),
+    ("Frank Sinatra", "The Way You Look Tonight", "Frank Sinatra The Way You Look Tonight official audio", "4/4", None, "jazz"),
+    ("Ella Fitzgerald", "Summertime", "Ella Fitzgerald Summertime official audio", "4/4", None, "jazz"),
+    ("Antonio Carlos Jobim", "Wave", "Antonio Carlos Jobim Wave official audio", "4/4", None, "bossa nova"),
+    ("Antonio Carlos Jobim", "Desafinado", "Antonio Carlos Jobim Desafinado official audio", "4/4", None, "bossa nova"),
+    ("Astrud Gilberto", "Agua De Beber", "Astrud Gilberto Agua De Beber official audio", "4/4", None, "bossa nova"),
+    ("Ritchie Valens", "La Bamba", "Ritchie Valens La Bamba official audio", "4/4", None, "latin rock"),
+    ("Luis Fonsi", "Despacito", "Luis Fonsi Despacito official audio", "4/4", 89, "latin pop"),
+    ("Mercedes Sosa", "Gracias A La Vida", "Mercedes Sosa Gracias A La Vida official audio", None, None, "latin folk"),
+    ("Jacques Brel", "Ne Me Quitte Pas", "Jacques Brel Ne Me Quitte Pas official audio", None, None, "chanson"),
+    ("Stevie Wonder", "Superstition", "Stevie Wonder Superstition official audio", "4/4", 100, "funk"),
+    ("Daft Punk", "Get Lucky", "Daft Punk Get Lucky official audio", "4/4", 116, "disco funk"),
+    ("Ed Sheeran", "The A Team", "Ed Sheeran The A Team official audio", "4/4", None, "acoustic"),
+    ("Ed Sheeran", "Photograph", "Ed Sheeran Photograph official audio", "4/4", None, "pop"),
+    ("Taylor Swift", "Cardigan", "Taylor Swift Cardigan official audio", "4/4", None, "indie folk"),
+    ("Billie Eilish", "Ocean Eyes", "Billie Eilish Ocean Eyes official audio", "4/4", None, "pop"),
+    ("Mac Demarco", "My Kind Of Woman", "Mac Demarco My Kind Of Woman official audio", None, None, "indie"),
+    ("Cigarettes After Sex", "Apocalypse", "Cigarettes After Sex Apocalypse official audio", "4/4", None, "dream pop"),
+    ("Arctic Monkeys", "I Wanna Be Yours", "Arctic Monkeys I Wanna Be Yours official audio", "4/4", None, "indie rock"),
+    ("Arctic Monkeys", "505", "Arctic Monkeys 505 official audio", "4/4", None, "indie rock"),
+    ("Tracy Chapman", "Baby Can I Hold You", "Tracy Chapman Baby Can I Hold You official audio", "4/4", None, "acoustic"),
+]
+
+
 def _get(url):
     import ssl
     import certifi
@@ -168,10 +266,12 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def fetch():
+def fetch(only=None):
     import yt_dlp
     ROOT.mkdir(parents=True, exist_ok=True)
-    for group, songs in (("band", SONGS), ("acoustic", ACOUSTIC), ("wide", WIDE)):
+    for group, songs in (("band", SONGS), ("acoustic", ACOUSTIC), ("wide", WIDE), ("heldout", HELDOUT)):
+        if only and group != only:
+            continue
         for artist, title, query, meter, bpm, genre in songs:
             try:
                 _fetch_one(yt_dlp, group, artist, title, query, meter, bpm, genre)
@@ -387,4 +487,4 @@ def score_song(truth, res):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "fetch":
-        fetch()
+        fetch(sys.argv[2] if len(sys.argv) > 2 else None)

@@ -16,7 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/seba2390/guitar-leadsheet?style=flat-square&color=6E706B" alt="License: MIT"></a>
 </p>
 
-Leadsheet finds the key and mode, tempo, meter (including 6/8, swing and shuffle), chords with voicings, the strumming pattern and a tab of every note, and engraves them into a PDF. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
+Leadsheet finds the key and mode, tempo, meter (including 6/8, swing and shuffle), chords with voicings, the strumming pattern and every note the guitar plays, and engraves them into a PDF: a header with the tuning, key, feel, tempo, chord shapes and strumming pattern, then the notes with the chord names above and the tab below. Drop an audio or video file, or paste a YouTube or Instagram link; only the sound is used. Everything runs on your computer.
 
 ## Install
 
@@ -58,18 +58,17 @@ On first launch Leadsheet downloads its models once (about 1.3 GB on disk). Sett
 brew install python@3.11 ffmpeg lilypond
 python3.11 -m venv .venv
 .venv/bin/pip install cython "numpy<2" "setuptools<81" wheel -r requirements.txt
-.venv/bin/pip install --no-deps -r requirements-basic-pitch.txt
 .venv/bin/pip install --no-build-isolation -r requirements-madmom.txt
 cd app && cargo run --release
 ```
 
-The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tab`. Options: `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
+The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --title "Artist - Song"`. The first run downloads the two models that are not in a package (`python -m leadsheet.weights` does only that). Options: `--no-tab` (a chart of the chords only), `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
 
 ## How it works
 
-[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) tracks beats and downbeats and gives chord, chroma and key evidence; [Basic Pitch](https://github.com/spotify/basic-pitch) transcribes the notes. Leadsheet then:
+[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the notes. A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
 
-- decodes chords beat by beat from all three kinds of evidence, with changes cheaper on strong beats, and names each with as much detail as you choose (C, C7, C7(#9));
+- decodes chords beat by beat from all of that evidence, with changes cheaper on strong beats, and names each with as much detail as you choose (C, C7, C7(#9));
 - picks each voicing from every playable shape on the neck (about 380,000), preferring the exact pitches heard, common fingerings and a hand that stays put;
 - finds the key and mode from the chords, cadences and madmom's key network, and the meter from how beats group and split;
 - puts every note on a string and fret for the tab.
@@ -78,35 +77,42 @@ The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tab
 
 ## Accuracy
 
-Measured with `bench/` (see its scripts) on three references. GuitarSet's held-out players and EGDB were never tuned or trained on; the songs guided a few settings for band recordings (how much the chord network counts, how costly a chord change is, and the tempo chooser, checked leave-one-out), so their numbers flatter the engine a little:
+Measured with `bench/` (see its scripts), 0.1.2 against now:
 
 - **GuitarSet**, solo acoustic guitar with exact annotations; tuned and trained on players 00–02, scored on players 03–05.
-- **EGDB**, electric guitar played through several amps, labelled string by string; only scored, never trained or tuned on.
-- **68 well-known recordings** across 30 genres (pop, rock, folk, soul, country, reggae, blues, jazz, bossa nova, Latin, chanson, metal, open tunings), scored against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each (rated 4.5+ by at least 100 people), with the sheet's chords and key moved to sounding pitch (capo, lowered tuning). Community sheets are sometimes simplified or wrong; 7 recordings are pitched away from their sheet (tuned down, live in another key) and are scored in the sheet's key.
+- **68 held-out recordings**, never tuned on, against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each, with the sheet's chords and key moved to sounding pitch. They were scored three times while this version was made: the first two times the chords had got worse, and the fixes (retuning, how much the band counts) were then set on the tuning songs.
+- **59 tuning recordings** in many genres, scored the same way (of a set of 68; the other nine were not scored again). They guided the settings for band recordings, so their numbers flatter the engine.
 
-| | 0.1.0 | Now |
+| | 0.1.2 | Now |
 |---|---|---|
-| GuitarSet held-out: chord root right (share of time) | 72% | 78% |
-| GuitarSet held-out: major/minor right | 75% | 82% |
-| GuitarSet held-out: sevenths right | 70% | 78% |
-| GuitarSet held-out: key right | 50% | 80% |
-| GuitarSet held-out: tempo right (within 4%) | 68% | 76% |
-| GuitarSet held-out: bar lines (downbeat F) | 0.63 | 0.69 |
-| GuitarSet held-out: voicing exactly right | 23% | 44% |
-| GuitarSet held-out: voicing as held (diagram) right | 31% | 49% |
-| GuitarSet held-out: voicing has the right notes | 30% | 46% |
-| GuitarSet held-out: chord-shape strings right | 61% | 80% |
-| GuitarSet held-out: notes heard that were played (precision) | 65% | 73% |
-| GuitarSet held-out: tab notes on the right string | no tab | 90% |
-| EGDB (electric): tab notes on the right string | no tab | 73–76% |
-| Songs: time on chords the sheet uses | 83% | 90% |
-| Songs: chord changes the sheet has (F) | 0.38 | 0.58 |
-| Songs: sevenths vocabulary (F) | 0.60 | 0.72 |
-| Songs: key right | 45% | 79% |
-| Songs: meter right | 88% | 92% |
-| Songs: tempo right (16 with a tempo on the sheet) | 69% | 75% |
+| GuitarSet: chord root right (share of time) | 78% | 80% |
+| GuitarSet: major/minor right | 82% | 84% |
+| GuitarSet: sevenths right | 78% | 83% |
+| GuitarSet: key right | 80% | 81% |
+| GuitarSet: tempo right (within 4%) | 76% | 83% |
+| GuitarSet: beats (F) | 0.76 | 0.82 |
+| GuitarSet: bar lines (downbeat F) | 0.69 | 0.69 |
+| GuitarSet: meter right | 93% | 90% |
+| GuitarSet: notes (F) | 0.75 | 0.93 |
+| GuitarSet: tab notes on the right string | 90% | 91% |
+| GuitarSet: voicing exactly right | 44% | 53% |
+| GuitarSet: voicing as held (diagram) right | 49% | 59% |
+| Held-out songs: time on chords the sheet uses | 94% | 97% |
+| Held-out songs: chord changes the sheet has (F) | 0.60 | 0.72 |
+| Held-out songs: sevenths vocabulary (F) | 0.73 | 0.76 |
+| Held-out songs: key right | 79% | 77% |
+| Held-out songs: meter right | 97% | 95% |
+| Held-out songs: tempo right (13 with a tempo on the sheet) | 92% | 100% |
+| Tuning songs: time on chords the sheet uses | 90% | 97% |
+| Tuning songs: chord changes the sheet has (F) | 0.58 | 0.73 |
+| Tuning songs: sevenths vocabulary (F) | 0.71 | 0.75 |
+| Tuning songs: key right | 80% | 80% |
+| Tuning songs: meter right | 91% | 88% |
+| Tuning songs: tempo right (12 with a tempo on the sheet) | 75% | 83% |
 
-Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from madmom's beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`, from `bench/rhythm_lab.py`).
+What to keep in mind: community sheets are sometimes simplified or wrong, and a few recordings are pitched away from theirs. Beat This! is scored on GuitarSet with weights that never saw it, while the app uses the ones trained on everything. Its training data and lv-chordia's may include some of the well-known songs. Tab on electric guitar (EGDB: 73–76% of notes on the right string in 0.1.2) was not measured again.
+
+Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`, from `bench/rhythm_lab.py`).
 
 Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard, and 6/8 is often read as 3/4.
 
@@ -122,4 +128,4 @@ It sets the version, dates the changelog section, runs fmt and clippy, opens a p
 
 ## License
 
-MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial.
+MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT.

@@ -170,6 +170,19 @@ def shape_probs(frets, t0, t1):
     return seg.mean(0)
 
 
+def shape_from_notes(tab_notes, t0, t1):
+    """The same table as shape_probs(), from notes already on strings: per string,
+    the share of the time each fret sounds (and is silent)."""
+    p = np.zeros((6, N_CLASSES), np.float32)
+    for n in tab_notes:
+        ov = min(n["end"], t1) - max(n["start"], t0)
+        if ov > 0.03 and 0 <= n["fret"] < N_FRETS:
+            p[n["string"], n["fret"] + 1] += ov / max(t1 - t0, 0.05)
+    p /= np.maximum(p.sum(1, keepdims=True), 1.0)
+    p[:, 0] = 1.0 - p.sum(1)
+    return p
+
+
 def shape_from_probs(p, played=0.25):
     """A chord shape from shape_probs(): a string is played when that much of its
     probability is on some fret; then the fret heard most."""
@@ -180,28 +193,27 @@ def shape_from_probs(p, played=0.25):
     return out
 
 
-def assign_strings(notes, frets, prior=None, w_prior=0.0):
-    """Puts each note (from any transcriber) on the string where FretNet hears
-    its pitch most, over the note's first frames. Notes no string can play are
-    dropped. `prior(note, string)` may add a log-score (e.g. tab.assign's
-    playability), weighted by w_prior."""
+def string_costs(note, frets, look=8):
+    """What each string costs for a note, by ear: minus the log-probability of its
+    fret there over the note's first `look` frames."""
+    a = int(note["start"] * FPS)
+    seg = frets[a: max(a + 1, min(int(note["end"] * FPS), a + look))]
+    out = np.full(6, 12.0)
+    for s in range(6):
+        f = note["pitch"] - TUNING[s]
+        if 0 <= f < N_FRETS:
+            out[s] = -np.log(float(seg[:, s, f + 1].mean()) + 1e-4) if len(seg) else 0.0
+    return out
+
+
+def assign_strings(notes, frets):
+    """Each note on the string where FretNet hears it most, one by one. Notes no
+    string can play are dropped."""
     out = []
     for n in notes:
-        a = int(n["start"] * FPS)
-        b = max(a + 1, min(int(n["end"] * FPS), a + 8))
-        seg = frets[a:b]
-        best, arg = None, None
-        for s in range(6):
-            f = n["pitch"] - TUNING[s]
-            if not 0 <= f < N_FRETS:
-                continue
-            sc = float(np.log(seg[:, s, f + 1].mean() + 1e-4)) if len(seg) else 0.0
-            if prior is not None and w_prior:
-                sc += w_prior * prior(n, s)
-            if best is None or sc > best:
-                best, arg = sc, s
-        if arg is not None:
-            out.append({**n, "string": arg, "fret": n["pitch"] - TUNING[arg]})
+        if TUNING[0] <= n["pitch"] < TUNING[-1] + N_FRETS:
+            s = int(np.argmin(string_costs(n, frets)))
+            out.append({**n, "string": s, "fret": n["pitch"] - TUNING[s]})
     return out
 
 

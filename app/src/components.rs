@@ -45,7 +45,7 @@ pub enum Kind {
 const MB: u64 = 1_000_000;
 
 /// What setup puts into the engine's folder.
-pub const ENGINE: [Part; 7] = [
+pub const ENGINE: [Part; 9] = [
     Part {
         kind: Kind::Separation,
         name: "Demucs 4.1",
@@ -65,23 +65,40 @@ pub const ENGINE: [Part; 7] = [
     Part {
         kind: Kind::Rhythm,
         name: "madmom",
-        note: "Beats, downbeats, chords and key, with its trained networks",
+        note: "Beats, bar lines, chords and key, with its trained networks",
         link: "https://github.com/CPJKU/madmom",
         license: "BSD-2-Clause; its models CC BY-NC-SA 4.0 (non-commercial)",
         size: Some(31 * MB),
     },
     Part {
+        kind: Kind::Rhythm,
+        name: "Beat This!",
+        note: "Beats and bar lines, weighed together with madmom's (Foscarin et al., 2024)",
+        link: "https://github.com/CPJKU/beat_this",
+        license: "MIT",
+        size: Some(83 * MB),
+    },
+    Part {
+        kind: Kind::Rhythm,
+        name: "lv-chordia",
+        note: "Chords with their sevenths, from a large vocabulary (Jiang et al., 2019)",
+        link: "https://pypi.org/project/lv-chordia/",
+        license: "MIT",
+        size: Some(27 * MB),
+    },
+    Part {
         kind: Kind::Notes,
-        name: "Basic Pitch 0.4",
-        note: "Transcribes every note the guitar plays, for voicings and tablature",
-        link: "https://github.com/spotify/basic-pitch",
-        license: "Apache-2.0",
-        size: Some(30 * MB),
+        name: "High-resolution guitar transcription",
+        note: "Hears every note the guitar plays, for voicings and tablature \
+               (Riley et al., 2024)",
+        link: "https://huggingface.co/xavriley/midi-transcription-models",
+        license: "MIT",
+        size: Some(99 * MB),
     },
     Part {
         kind: Kind::Library,
         name: "PyTorch",
-        note: "Runs Demucs, on the CPU or the GPU",
+        note: "Runs the networks, on the CPU or the GPU",
         link: "https://pytorch.org",
         license: "BSD-3-Clause",
         size: Some(730 * MB),

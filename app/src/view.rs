@@ -346,10 +346,16 @@ impl AppView {
                 .gap_4()
                 .child(
                     div().text_sm().text_color(p.muted).line_height(px(21.)).child(format!(
-                        "Leadsheet listens with open-source models: Demucs, madmom and Basic Pitch. \
-                         They are downloaded once (about {} on disk) into a private Python \
+                        "{}Leadsheet listens with open-source models: Demucs, madmom, Beat This!, \
+                         lv-chordia and a guitar transcriber. They are downloaded once (about {} on disk) into a private Python \
                          environment in Leadsheet's own folder, and everything runs on this \
                          computer. You can remove it again in Settings.",
+                        if pipeline::engine_outdated() {
+                            "This version has new, more accurate models: set them up once more. \
+                             Your songs are kept. "
+                        } else {
+                            ""
+                        },
                         crate::components::size_label(crate::components::engine_disk())
                     )),
                 )
@@ -928,6 +934,13 @@ impl AppView {
                             .text_color(p.ink)
                             .child(a.meta.title.clone()),
                     )
+                    .children(
+                        a.meta
+                            .artist
+                            .clone()
+                            .filter(|artist| !artist.is_empty())
+                            .map(|artist| div().text_color(p.ink).child(artist)),
+                    )
                     .child(meta),
             )
             .child(
@@ -1437,6 +1450,7 @@ fn engraved_tab(t: &crate::model::TabData, p: &Palette) -> impl IntoElement {
     let bar_line = p.muted.opacity(0.8);
     let (bg, ink, muted, faint, accent) = (p.bg, p.ink, p.muted, p.faint, p.accent);
     let names = ["e", "B", "G", "D", "A", "E"];
+    let first_bar = t.first_bar;
     let systems = t.bars.chunks(per_line).enumerate().map(move |(sys, bars)| {
         let first = sys * per_line;
         let clef = div()
@@ -1475,7 +1489,7 @@ fn engraved_tab(t: &crate::model::TabData, p: &Palette) -> impl IntoElement {
                     .child("B"),
             );
         let bar_views = bars.iter().enumerate().map(move |(i, bar)| {
-            let number = first + i + 1;
+            let number = first_bar + (first + i) as i32;
             let mut columns: Vec<Vec<(u8, u32)>> = vec![Vec::new(); cols as usize];
             for &(c, string, fret, _) in &bar.notes {
                 if let Some(col) = columns.get_mut(c as usize) {

@@ -11,10 +11,11 @@ import json
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
-from . import chords, features, fretnet, harmony, meter, shapes, tab
+from . import chords, features, fretnet, harmony, meter, pitch, shapes, spelling, tab
 
 PC = harmony.PC_SHARP
 
@@ -26,13 +27,41 @@ def _opt(options, key, default, cast=str):
     return cast(v)
 
 
-def chord_params(options):
+def chord_params(options, separated=False):
+    """The chord decoder's weights. `separated`: the guitar was split out of a band."""
+    options = options or {}
     p = dict(chords.DEFAULT_PARAMS)
-    for k, v in (options or {}).items():
+    # madmom's chord network hears the whole mix: worth more against notes from
+    # guitar separated out of a band than against a guitar recorded alone
+    p["w_crf"] = 1.0 if separated else 0.5
+    if separated:
+        # lv-chordia hears the whole band too; the separated guitar's notes are often
+        # another instrument's
+        p["w_lv"], p["w_notes"] = 4.0, 0.8
+        # ... and a band's chords change less often than its notes suggest
+        for k in ("change_down", "change_mid", "change_off"):
+            p[k] *= 2.0
+    for k, v in options.items():
         if k in p and k != "detail":
             p[k] = float(v)
-    p["detail"] = (options or {}).get("detail", p["detail"])
+    p["detail"] = options.get("detail", p["detail"])
     return p
+
+
+def listen(mix, guitar, out, options, fresh=False):
+    """Every network's output for a recording, each from its cache if it is there."""
+    dev = options.get("nn_device")
+    return SimpleNamespace(
+        act=features.merge_beats(features.downbeat_activations(mix, out, fresh),
+                                 features.beat_this(mix, out, fresh, dev),
+                                 float(options.get("w_beat_this", 0.5))),
+        crf=features.chord_potentials(mix, out, fresh),
+        lv=features.chord_network(mix, out, fresh),
+        chroma=features.deep_chroma(guitar, out, fresh),
+        keyp=features.key_probabilities(mix, out, fresh),
+        guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4))),
+        fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
+        if options.get("fretnet", "on") != "off" else None)
 
 
 def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, progress=print):
@@ -43,39 +72,27 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     timings = {}
     t = time.time()
 
-    # ---- networks (cached)
-    act = features.downbeat_activations(mix, out, fresh)
-    timings["beats_net"] = time.time() - t; t = time.time()
-    crf = features.chord_potentials(mix, out, fresh)
-    chroma = features.deep_chroma(guitar, out, fresh)
-    keyp = features.key_probabilities(mix, out, fresh)
-    timings["harmony_nets"] = time.time() - t; t = time.time()
-    progress("3/5 transcribing guitar notes (Basic Pitch)")
-    bp = features.basic_pitch(guitar, out, fresh, onset_threshold=float(options.get("bp_onset", 0.5)),
-                              frame_threshold=float(options.get("bp_frame", 0.4)))
-    use_fn = options.get("fretnet", "on") != "off"
-    fnet = features.fretnet(guitar, out, fresh, options.get("fn_device")) if use_fn else None
-    timings["notes_net"] = time.time() - t; t = time.time()
+    progress("3/5 transcribing guitar notes")
+    separated = Path(guitar).resolve() != Path(mix).resolve()
+    cents = options.get("cents")
+    mix, guitar, out, slower, cents = pitch.in_tune(mix, guitar, out, None if cents is None else int(cents))
+    net = listen(mix, guitar, out, options, fresh)
+    act, crf, chroma, lv, keyp = net.act, net.crf, net.chroma, net.lv, net.keyp
+    guitar_net, fnet = net.guitar, net.fnet
+    notes = guitar_net["notes"]
+    timings["networks"] = time.time() - t; t = time.time()
     duration = float(len(act) / 100.0)
 
     # ---- rhythm
     progress("4/5 naming chords and finding voicings")
-    # madmom's chord network hears the whole mix: worth more against notes from
-    # guitar separated out of a band than against a guitar recorded alone
-    separated = Path(guitar).resolve() != Path(mix).resolve()
-    options.setdefault("w_crf", 2.0 if separated else 1.0)
-    params = chord_params(options)
-    if separated:  # ... and a band's chords change less often than its notes suggest
-        for k in ("change_down", "change_mid", "change_off"):
-            if k not in options:
-                params[k] *= 2.0
+    params = chord_params(options, separated)
 
     def decode(rh):
         """Chords on a beat grid in each bar phase; the tracker's phase unless the
         harmony says otherwise. -> (best, per-phase (total, changes, share on bar))."""
         beats = np.asarray(rh["beats"])
         intervals = chords.beat_intervals(beats, duration)
-        scores, nscore, feats = chords.beat_evidence(intervals, crf, chroma, bp, params)
+        scores, nscore, feats = chords.beat_evidence(intervals, crf, chroma, guitar_net, params, lv)
         bpb = rh["beats_per_bar"]
         best, phases = None, []
         for phase in range(bpb):
@@ -102,7 +119,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             and "min_bpm" not in options and "max_bpm" not in options and len(rh["beats"]) >= 8
             and rh["beat_unit"] == 4):
         def x_of(g, ph, ratio):
-            return meter.grid_features(act, g[1], bp["notes"], ph, g[4], g[0]["bpm"], ratio)
+            return meter.grid_features(act, g[1], notes, ph, g[4], g[0]["bpm"], ratio)
         best_s = meter.grid_score(model, x_of(grid, phases, 1.0))
         tempo_alts[0]["score"] = round(best_s, 3)
         for ratio in model.get("ratios", meter.TEMPO_RATIOS):
@@ -122,6 +139,14 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
 
     segs = chords.segments_from_path(path, intervals)
     segs = [s for s in segs if s["root"] is not None]
+    # ---- every note on a string, where FretNet hears it (without it: after the
+    # chords, by what the hand can reach)
+    tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
+    tab_notes = None
+    if fnet is not None:
+        w_ear = float(options.get("w_ear", 0.4))
+        tab_notes = tab.assign(notes, None, None, tab_params,
+                               heard=lambda n: w_ear * fretnet.string_costs(n, fnet["frets"])) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)
     allowed = chords._allowed(params["detail"])
     cand_list = []
@@ -130,29 +155,40 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         pc, bass, _ = chords.fold(sal)
         s["pc"] = pc
         s["bass_pc"] = int(np.argmax(bass)) if bass.sum() > 0 else s["root"]
-        ev = shapes.evidence_vector(_voicing_salience(bp, s["start"], s["end"],
+        ev = shapes.evidence_vector(_voicing_salience(guitar_net, s["start"], s["end"],
                                                       float(options.get("events_weight", 0.7))),
                                     float(options.get("deharm", 0.0)))
         s["evidence"] = ev
-        lowp = _bass_note(bp["notes"], s["start"], s["end"])
+        lowp = _bass_note(notes, s["start"], s["end"])
         # the pitches the note events pick out: a shape playing exactly these wins ties
-        heard = shapes.heard_pitches(bp["notes"], s["start"], s["end"])
+        heard = shapes.heard_pitches(notes, s["start"], s["end"])
         fll = None
+        w_fret = float(options.get("w_fret", 0.1))
         if fnet is not None:  # which fret FretNet hears on each string
             pr = fretnet.shape_probs(fnet["frets"], s["start"], s["end"])
             if pr is not None:
                 fll = shapes.fret_loglik(pr, float(options.get("fn_played", 0.2)))
+            w_strings = float(options.get("w_strings", 0.6))
+            if fll is not None and w_strings:  # ... and the notes themselves, on their strings
+                fll = fll + w_strings / max(w_fret, 1e-6) * shapes.fret_loglik(
+                    fretnet.shape_from_notes(tab_notes, s["start"], s["end"]),
+                    float(options.get("str_played", 0.2)))
         # roots to try: the decoder's, plus the two the segment's notes like best
         tmpl = chords.template_scores(pc, params) + params["w_prior"] * chords.PRIOR[None, :]
+        triads, sevenths, _ = chords.lv_scores(lv, s["start"], s["end"])
+        # what the whole band plays: a guitar on root and fifth, or on the riff, does
+        # not make the chord a power chord, or another chord
+        tmpl = tmpl + float(options.get("seg_lv3", 2.0 if separated else 0.0)) * triads
+        tmpl[:, chords.FAM_OF == chords.FAMILIES.index("5")] -= float(options.get("no_five", 0.8 if separated else 0.0))
         tmpl[:, ~allowed] = -1e9
         by_root = tmpl.max(axis=1)
         others = [int(r) for r in np.argsort(-by_root) if r != s["root"]][:int(options.get("alt_roots", 2))]
         ids, scs, roots = [], [], []
-        w_fret = float(options.get("w_fret", 0.3))
         lock = options.get("fn_lock", "auto")
         fn_lock = lock == "on" or (lock == "auto" and Path(guitar).resolve() != Path(mix).resolve())
         for r in [s["root"]] + others:
             t_scores = tmpl[r]
+            t_scores = t_scores + float(options.get("seg_lv7", 0.3)) * sevenths[r]
             bonus = 0.6 * (t_scores - t_scores.max())
             if r == s["root"]:
                 fam = s["quality"]  # the decoder's family for this segment
@@ -188,7 +224,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     keep = [i for i, c in enumerate(cand_list) if len(c[0])]
     segs = [segs[i] for i in keep]
     smooth_in = [cand_list[i] for i in keep]
-    pool = float(options.get("pool", 0.0))
+    pool = float(options.get("pool", 0.3))
     if pool > 0:
         # a player keeps to one voicing for a chord: each shape also earns the
         # support it has wherever else the same chord root sounds
@@ -216,19 +252,15 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = _merge_same(segs)
     timings["voicings"] = time.time() - t; t = time.time()
 
-    # ---- bars
-    first_down = beat_pos.index(1) if 1 in beat_pos else 0
     for s in segs:
         s["beats"] = s["b1"] - s["b0"]
-        s["bar"] = (s["b0"] - first_down) // bpb + 1
-        s["beat_in_bar"] = (s["b0"] - first_down) % bpb + 1
 
     # ---- key and mode
     key_opts = {k[4:]: float(v) for k, v in options.items() if k.startswith("key_")}
     tonal = harmony.tonality_v2(segs, keyp, **key_opts)
-    flats = tonal["flats"]
+    key = spelling.key_fifths(tonal["scale_major"])
     for s in segs:
-        s["chord"] = harmony.label(s["root"], s["quality"], s["bass"], flats)
+        s["chord"] = harmony.label(s["root"], s["quality"], s["bass"], key)
     counts = Counter(s["chord"] for s in segs)
     for s in segs:
         s["uncertain"] = counts[s["chord"]] == 1 and s["beats"] <= bpb
@@ -241,40 +273,48 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                     for c, cnt in shapes_by.items()), key=lambda c: -c["count"])
 
     # ---- tablature (every note, on a string)
-    notes = bp["notes"]
-    tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
-    source = options.get("tab_source", "hybrid")
-    if fnet is not None and source == "fretnet":
-        # FretNet's own notes: string and fret heard together
-        tab_notes = fretnet.notes(fnet["frets"], fnet["onsets"],
-                                  onset_threshold=float(options.get("fn_onset", 0.5)),
-                                  min_prob=float(options.get("fn_min_prob", 0.4)))
-    elif fnet is not None and source == "hybrid":
-        # Basic Pitch's notes (it misses fewer), each on the string FretNet hears it on
-        tab_notes = fretnet.assign_strings(tab.clean(notes, lambda t: None, {**tab.PARAMS, **tab_params}),
-                                           fnet["frets"]) if notes else []
-    else:
+    if tab_notes is None:
         tab_notes = tab.assign(notes, segs, beats, tab_params) if notes else []
     timings["tab"] = time.time() - t; t = time.time()
+
+    # ---- bars: number 1 is where the music starts, on the sheet, in the tab and in the app
+    bar1, pickup = first_bar(beats, beat_pos, bpb, segs, tab_notes)
+    for s in segs:
+        s["bar"] = (s["b0"] - bar1) // bpb + 1
+        s["beat_in_bar"] = (s["b0"] - bar1) % bpb + 1
 
     pattern = right_hand_pattern(notes, list(beats), beat_pos, bpb,
                                  subdiv=3 if rh["beat_unit"] == 8 else 4) if notes else None
 
     downbeats = [float(beats[i]) for i, p in enumerate(beat_pos) if p == 1]
-    first_seg_beat = segs[0]["b0"] if segs else 0
     meta = {"title": title, "key": f"{tonal['tonic_name']} {tonal['mode']}", "tonality": tonal,
             "bpm": rh["bpm"], "tempo_alternatives": tempo_alts, "beats_per_bar": bpb, "meter": rh["meter"],
             "beat_unit": rh["beat_unit"], "swing": rh.get("swing"), "feel": rh.get("feel", "straight"),
-            "pickup_beats": (first_down - first_seg_beat) % bpb,
+            "bar1_beat": bar1, "pickup_beats": pickup,
             "downbeat_shift_beats": (phase - rh["first_downbeat"]) % bpb,
-            "duration": duration, "engine": "v2", "options": options, "timings": timings}
+            "duration": duration, "cents_off": cents, "engine": "v2", "options": options, "timings": timings}
     for s in segs:
         for k in ("pc", "evidence", "b1"):
             s.pop(k, None)
         s["bass_pc"] = int(s["bass_pc"])
-    return {"meta": meta, "segments": segs, "vocab": vocab, "pattern": pattern,
-            "beats": [float(b) for b in beats], "downbeats": downbeats, "beat_pos": beat_pos,
-            "tab": tab_notes}
+    return pitch.original_times({"meta": meta, "segments": segs, "vocab": vocab, "pattern": pattern,
+                                 "beats": [float(b) for b in beats], "downbeats": downbeats,
+                                 "beat_pos": beat_pos, "tab": tab_notes}, slower)
+
+
+def first_bar(beats, beat_pos, bpb, segs, tab_notes):
+    """(the beat that starts bar 1, how many beats of pickup come before it). Music
+    that starts in the second half of a bar is a pickup to the next one."""
+    starts = [s["b0"] for s in segs[:1]]
+    if tab_notes and len(beats):
+        t = min(n["start"] for n in tab_notes)
+        starts.append(max(int(np.searchsorted(beats, t + 0.05)) - 1, 0))
+    if not starts:
+        return 0, 0
+    b = min(starts)
+    down = b - (beat_pos[b] - 1)
+    left = bpb - (b - down)
+    return (down + bpb, left) if left <= bpb // 2 else (down, 0)
 
 
 def right_hand_pattern(notes, beats, beat_pos, bpb, threshold=0.4, subdiv=4):
@@ -306,8 +346,8 @@ def right_hand_pattern(notes, beats, beat_pos, bpb, threshold=0.4, subdiv=4):
 
 
 def _voicing_salience(bp, t0, t1, w_events=0.7):
-    """Pitch evidence for picking a voicing: Basic Pitch's note events (duration x
-    loudness) blended with the 75th percentile of its posteriorgram."""
+    """Pitch evidence for picking a voicing: the note events (duration x
+    loudness) blended with the 75th percentile of the note probabilities."""
     t = bp["times"]
     i0, i1 = np.searchsorted(t, [t0, t1])
     seg = bp["note"][i0:max(i1, i0 + 1)]

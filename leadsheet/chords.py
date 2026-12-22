@@ -1,10 +1,12 @@
 """Chord recognition: beat-synchronous evidence, decoded jointly over the song.
 
-Three independent views of the harmony are measured on every beat:
+Four independent views of the harmony are measured on every beat:
 
 * madmom's CNN chord model, read through its CRF's observation layer: a
   well-trained major/minor/no-chord posterior, good at roots, blind to 7ths;
-* Basic Pitch's note posteriorgram folded to pitch classes: the actual notes,
+* lv-chordia, trained on a large vocabulary: the triad (sus, dim and aug too) and
+  the seventh;
+* the guitar network's notes folded to pitch classes: the actual notes,
   so 7ths, 6ths, sus and extensions are visible; and its lowest notes: the bass;
 * madmom's deep chroma: a second, learned pitch-class view, robust to noise.
 
@@ -98,8 +100,8 @@ FAM_OF = np.array([FAMILIES.index(FAMILY[q]) for q in QNAMES])
 
 DEFAULT_PARAMS = {
     "w_crf": 0.55,       # madmom major/minor/root evidence
-    "w_notes": 2.2,      # Basic Pitch pitch-class template fit
-    "w_chroma": 0.8,     # deep chroma template fit
+    "w_notes": 2.2,      # the guitar's notes: pitch-class template fit
+    "w_chroma": 0.4,     # deep chroma template fit
     "w_bass": 0.9,       # bass note = root
     "outside": 1.2,      # penalty weight for salience outside the chord
     "missing": 0.35,     # penalty per essential tone that is not heard
@@ -107,6 +109,8 @@ DEFAULT_PARAMS = {
     "change_down": 0.6,  # cost of a chord change on beat 1
     "change_mid": 1.6,   # ... on the middle beat of the bar
     "change_off": 3.2,   # ... on any other beat
+    "w_lv": 0.7,         # lv-chordia's triad
+    "w_lv7": 0.3,        # ... and its seventh
     "n_bias": -2.0,      # no-chord score offset
     "detail": "full",    # "triads", "sevenths" or "full"
 }
@@ -136,7 +140,7 @@ def beat_intervals(beats, duration=None):
 
 
 def pitch_salience(bp, t0, t1):
-    """Mean Basic Pitch note posterior per MIDI pitch (index 0 = MIDI 21) over [t0, t1)."""
+    """Mean note probability per MIDI pitch (index 0 = MIDI 21) over [t0, t1)."""
     return _mean_over(bp["times"], bp["note"], t0, t1)
 
 
@@ -172,7 +176,36 @@ def template_scores(pc, params):
     return out
 
 
-def beat_evidence(intervals, crf_logp, chroma, bp, params):
+def _lv_classes():
+    """For each quality, lv-chordia's triad type and seventh: (maj, min, sus4, sus2,
+    dim, aug) and (none, 7, b7, bb7)."""
+    triad, seventh = [], []
+    for q in QNAMES:
+        iv = set(QUALITIES[q][0])
+        third = 0 if 4 in iv else 1 if 3 in iv else 2 if 5 in iv else 3 if 2 in iv else 0
+        if third == 1 and 6 in iv and 7 not in iv:
+            third = 4
+        if third == 0 and 8 in iv and 7 not in iv and 3 not in iv and 1 not in iv:
+            third = 5
+        triad.append(third)
+        seventh.append(1 if 11 in iv else 2 if 10 in iv else 3 if q == "dim7" else 0)
+    return np.array(triad), np.array(seventh)
+
+
+LV_TRIAD, LV_SEVENTH = _lv_classes()
+
+
+def lv_scores(lv, t0, t1):
+    """lv-chordia's log-probabilities over a beat for every (root, quality): of
+    the triad, and of the seventh. -> two (12, NQ) arrays and no-chord's."""
+    t = np.arange(len(lv["triad"])) / lv["fps"]
+    tri = np.log(_mean_over(t, lv["triad"], t0, t1) + 1e-3)
+    sev = np.log(_mean_over(t, lv["seventh"], t0, t1) + 1e-2)
+    by_type = tri[1:].reshape(6, 12)  # type x root
+    return by_type[LV_TRIAD].T, np.tile(sev[LV_SEVENTH], (12, 1)), float(tri[0])
+
+
+def beat_evidence(intervals, crf_logp, chroma, bp, params, lv):
     """Per beat: score[i, r, q] and a no-chord score, plus per-beat folded features."""
     n = len(intervals)
     crf_t = (np.arange(len(crf_logp)) + 0.5) / 10.0
@@ -200,8 +233,10 @@ def beat_evidence(intervals, crf_logp, chroma, bp, params):
              + params["w_prior"] * PRIOR[None, :])
         if energy < 1e-3:
             s = params["w_crf"] * crf + params["w_chroma"] * template_scores(cv, params) + PRIOR
+        tri, sev, n_lv = lv_scores(lv, t0, t1)
+        s = s + params["w_lv"] * tri + params["w_lv7"] * sev
         scores[i] = s
-        nscore[i] = params["w_crf"] * lp[24] + params["n_bias"] + (2.0 if energy < 0.05 else 0.0)
+        nscore[i] = params["w_lv"] * n_lv + params["w_crf"] * lp[24] + params["n_bias"] + (2.0 if energy < 0.05 else 0.0)
         feats.append({"pc": pc, "bass": bass, "energy": energy, "sal": sal})
     allowed = _allowed(params.get("detail", "full"))
     scores[:, :, ~allowed] = -1e9

@@ -98,7 +98,25 @@ pub fn python() -> Option<PathBuf> {
     }
     let engine = engine_dir();
     let py = venv_python(&engine);
-    (py.exists() && engine.join(READY).exists()).then_some(py)
+    (py.exists() && built_for_this_version(&engine)).then_some(py)
+}
+
+/// What the engine is built from: the packages it installs. An engine built
+/// from another list (by an older Leadsheet) is set up again.
+fn recipe() -> Option<String> {
+    let code = code_dir()?;
+    let read = |f| std::fs::read_to_string(code.join(f)).ok();
+    Some(read("requirements.txt")? + &read("requirements-madmom.txt")?)
+}
+
+fn built_for_this_version(engine: &Path) -> bool {
+    std::fs::read_to_string(engine.join(READY)).is_ok_and(|built| Some(built) == recipe())
+}
+
+/// An engine from an older Leadsheet is there, and needs setting up again.
+pub fn engine_outdated() -> bool {
+    let engine = engine_dir();
+    checkout().is_none() && engine.join(READY).exists() && !built_for_this_version(&engine)
 }
 
 pub fn engine_ready() -> bool {
@@ -226,13 +244,6 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
             .arg(code.join("requirements.txt")),
         tx,
     )?;
-    // Basic Pitch without its TensorFlow pin, outside macOS (see the file).
-    stream(
-        Command::new(&py)
-            .args(["-m", "pip", "install", "--no-deps", "-r"])
-            .arg(code.join("requirements-basic-pitch.txt")),
-        tx,
-    )?;
     // madmom builds against the numpy and cython installed above.
     stream(
         Command::new(&py)
@@ -240,7 +251,15 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
             .arg(code.join("requirements-madmom.txt")),
         tx,
     )?;
-    // The default separation model, into the app's own models folder.
+    // The guitar and beat networks' weights, into the app's own models folder.
+    stream(
+        Command::new(&py)
+            .args(["-m", "leadsheet.weights"])
+            .env("TORCH_HOME", crate::components::torch_home())
+            .current_dir(&code),
+        tx,
+    )?;
+    // The default separation model.
     stream(
         Command::new(&py)
             .args(["-c", &fetch_model_code("htdemucs")])
@@ -252,12 +271,13 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
         Command::new(&py)
             .args([
                 "-c",
-                "import demucs, madmom, basic_pitch, soundfile; print('ok')",
+                "import demucs, madmom, beat_this, lv_chordia, soundfile; print('ok')",
             ])
             .current_dir(&code),
         tx,
     )?;
-    std::fs::write(engine.join(READY), env!("CARGO_PKG_VERSION"))?;
+    let recipe = recipe().ok_or_else(|| anyhow::anyhow!("the engine's package list is missing"))?;
+    std::fs::write(engine.join(READY), recipe)?;
     Ok(())
 }
 
@@ -356,6 +376,10 @@ fn stream(cmd: &mut Command, tx: &async_channel::Sender<SetupEvent>) -> anyhow::
 
 /// "mas-que-nada" -> "Mas Que Nada"; names that already have capitals are kept.
 pub fn pretty_title(stem: &str) -> String {
+    // "Artist - Song" keeps its dash: the pipeline puts the artist under the title
+    if let Some((artist, song)) = stem.split_once(" - ") {
+        return format!("{} - {}", pretty_title(artist), pretty_title(song));
+    }
     let spaced = stem.replace(['-', '_'], " ");
     if spaced.chars().any(char::is_uppercase) {
         return spaced;
@@ -469,9 +493,7 @@ fn run_blocking(
         .args(["--detail", &options.detail])
         .args(["--meter", &options.meter])
         .args(["--device", device]);
-    if options.tab {
-        cmd.arg("--tab");
-    }
+    cmd.arg(if options.tab { "--tab" } else { "--no-tab" });
     let mut child = cmd
         .arg("--work")
         .arg(&work)
@@ -501,7 +523,7 @@ fn run_blocking(
 
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            // "3/5 transcribing guitar notes (Basic Pitch)"
+            // "3/5 transcribing guitar notes"
             if let Some(dir) = line.strip_prefix("result: ") {
                 result = Some(PathBuf::from(dir.trim()));
             }

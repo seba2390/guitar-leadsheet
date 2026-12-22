@@ -37,6 +37,11 @@ def gs_tracks(split, take):
     return out
 
 
+def _in_set(group, wanted):
+    """"songs" is every song that may be tuned on; the held-out ones are scored apart."""
+    return group == wanted or (wanted == "songs" and group != "heldout")
+
+
 def evaluate_gs(truth, res):
     sc = {}
     if res.get("chords") is not None and truth["take"] == "comp":
@@ -105,7 +110,7 @@ def summarize(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", default="v2")
-    ap.add_argument("--set", default="guitarset", choices=["guitarset", "songs", "band", "acoustic", "wide"])
+    ap.add_argument("--set", default="guitarset", choices=["guitarset", "songs", "band", "acoustic", "wide", "heldout"])
     ap.add_argument("--split", default="dev")
     ap.add_argument("--take", default="comp", choices=["comp", "solo", "all"])
     ap.add_argument("--limit", type=int, default=0)
@@ -123,7 +128,7 @@ def main():
     else:
         tracks = sorted(d for d in SONGS.iterdir() if (d / "truth.json").exists()
                         and list(d.glob("download.*"))
-                        and (args.set == "songs" or json.loads((d / "truth.json").read_text()).get("set", "band") == args.set))
+                        and _in_set(json.loads((d / "truth.json").read_text()).get("set", "band"), args.set))
         if args.split in ("dev", "test"):
             # songs: a fixed half each, by name (decide on dev, report test)
             import hashlib

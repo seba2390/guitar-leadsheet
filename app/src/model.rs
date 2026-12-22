@@ -22,6 +22,9 @@ pub struct TabData {
     /// Columns per beat: 4 (sixteenths) or 3 (eighths in compound meters).
     pub subdiv: u32,
     pub beats_per_bar: u32,
+    /// The first bar's number: 0 when it is a pickup.
+    #[serde(default = "one")]
+    pub first_bar: i32,
     pub bars: Vec<TabBar>,
 }
 
@@ -42,6 +45,9 @@ impl TabData {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Meta {
     pub title: String,
+    /// Who plays it, when the link or the file name says so.
+    #[serde(default)]
+    pub artist: Option<String>,
     /// Tonic and mode, e.g. "G Dorian".
     pub key: String,
     pub bpm: f64,

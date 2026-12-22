@@ -91,3 +91,17 @@ def _best_device() -> str:
     except Exception:
         pass
     return "cpu"
+
+
+def song_names(text, info=None):
+    """(title, artist) from a link's own data, or from a name like "Artist - Song
+    (Official Video)"; the artist is "" when nothing says who it is."""
+    info = info or {}
+    if info.get("track") and info.get("artist"):
+        return info["track"], info["artist"]
+    clean = re.sub(r"\s*[(\[][^)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|hq|4k|remaster(ed)?)\b[^)\]]*[)\]]",
+                   "", text, flags=re.I).strip() or text
+    parts = re.split(r"\s+[-\u2013\u2014]\s+", clean, maxsplit=1)
+    if len(parts) == 2 and all(parts):
+        return parts[1], parts[0]
+    return clean, info.get("artist") or ""

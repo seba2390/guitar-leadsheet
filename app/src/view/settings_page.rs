@@ -167,7 +167,7 @@ impl AppView {
         );
         let tab = self.segmented(
             "tab",
-            vec![("Chords", false), ("Chords and tab", true)],
+            vec![("Notes and tab", true), ("Chords only", false)],
             &t.tab,
             |this, v| this.settings.transcription.tab = v,
             p,
@@ -232,8 +232,8 @@ impl AppView {
                     .into_any_element(),
                     setting_row(
                         "Sheet",
-                        "Chord names, diagrams and the strumming pattern, or also a tab \
-                         staff with every note. The app shows the tab either way.",
+                        "Every note on a staff with chord names above and its tab below, \
+                         or a chart of the chords. The app shows the tab either way.",
                         tab,
                         p,
                     )
@@ -301,9 +301,10 @@ impl AppView {
                 vec![
                     setting_row(
                         concat!("Leadsheet ", env!("CARGO_PKG_VERSION")),
-                        "Demucs separates the guitar, madmom hears beats, chords and key, \
-                         Basic Pitch transcribes the notes, and Leadsheet picks the voicings \
-                         and the tab from what it heard. LilyPond engraves the sheet.",
+                        "Demucs separates the guitar, madmom, Beat This! and lv-chordia hear \
+                         beats, chords and key, a guitar network transcribes the notes, and \
+                         Leadsheet picks the voicings and the tab from what it heard. LilyPond \
+                         engraves the sheet.",
                         div(),
                         p,
                     )

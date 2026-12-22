@@ -171,10 +171,10 @@ def _ergonomics(f):
 
 
 def evidence_vector(sal88, deharm=0.0):
-    """Basic Pitch salience (88 pitches from A0) -> per-MIDI-pitch evidence in [0, 1].
+    """Note salience (88 pitches from A0) -> per-MIDI-pitch evidence in [0, 1].
 
     `deharm` removes that share of what the octave, twelfth and double octave of
-    a stronger lower note would put on a pitch (overtones Basic Pitch lets through)."""
+    a stronger lower note would put on a pitch (overtones taken for notes)."""
     e = np.zeros(128, np.float32)
     v = np.clip(sal88, 0, None).astype(np.float32)
     m = v.max()

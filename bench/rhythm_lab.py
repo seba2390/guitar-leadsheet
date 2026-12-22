@@ -2,7 +2,7 @@
 candidate beat grids (the tracker's, half and double tempo), with what each
 grid's chords look like in each bar phase; then score choosing rules in seconds.
 
-    python -m bench.rhythm_lab dump [jobs]        # bench/results/rhythm_lab.pkl
+    python -m bench.rhythm_lab dump [jobs] [splits]   # bench/results/rhythm_lab.pkl
     python -m bench.rhythm_lab score key=value ...
 """
 import json
@@ -14,20 +14,20 @@ from pathlib import Path
 import numpy as np
 
 from bench import metrics
-from bench.run import gs_tracks
+from bench.run import _in_set, gs_tracks
 
 OUT = Path(__file__).resolve().parent / "results" / "rhythm_lab.pkl"
 RATIOS = (0.5, 2 / 3, 0.75, 1.0, 4 / 3, 1.5, 2.0)  # as leadsheet.meter.TEMPO_RATIOS, and 1
 
 
-def _grid(act, crf, chroma, bp, duration, opts, params, ratio=1.0):
+def _grid(net, duration, opts, params, ratio=1.0):
     from leadsheet import chords, meter
-    rh = meter.track(act, opts)
+    rh = meter.track(net.act, opts)
     beats = np.asarray(rh["beats"])
     if len(beats) < 8:
         return None
     intervals = chords.beat_intervals(beats, duration)
-    scores, nscore, feats = chords.beat_evidence(intervals, crf, chroma, bp, params)
+    scores, nscore, feats = chords.beat_evidence(intervals, net.crf, net.chroma, net.guitar, params, net.lv)
     bpb = rh["beats_per_bar"]
     phases = []
     for phase in range(bpb):
@@ -36,9 +36,9 @@ def _grid(act, crf, chroma, bp, duration, opts, params, ratio=1.0):
         changes = [i for i in range(1, len(path)) if path[i] != path[i - 1]]
         on_bar = float(np.mean([pos[i] == 1 for i in changes])) if changes else 0.0
         phases.append((float(total), len(changes), on_bar))
-    x = meter.grid_features(act, beats, bp["notes"], phases, bpb, rh["bpm"], ratio)
+    x = meter.grid_features(net.act, beats, net.guitar["notes"], phases, bpb, rh["bpm"], ratio)
     return {"beats": beats.tolist(), "bpb": bpb, "bpm": rh["bpm"], "meter": rh["meter"],
-            "first_downbeat": rh["first_downbeat"], "x": x,
+            "first_downbeat": rh["first_downbeat"], "x": x, "strength": rh["downbeat_strength"],
             "phases": [{"total": t, "changes": c, "on_bar": o} for t, c, o in phases],
             "n_beats": len(beats)}
 
@@ -46,7 +46,7 @@ def _grid(act, crf, chroma, bp, duration, opts, params, ratio=1.0):
 def _dump_one(item):
     split, track = item
     from bench import engines
-    from leadsheet import engine, features
+    from leadsheet import engine, pitch
     try:
         out = Path(__file__).resolve().parent / "runs" / "v2" / track.name
         out.mkdir(parents=True, exist_ok=True)
@@ -54,16 +54,11 @@ def _dump_one(item):
             mix, wav = engines._song_audio(track, out, {})
         else:
             mix = wav = engines._audio(track)
-        act = features.downbeat_activations(mix, out)
-        crf = features.chord_potentials(mix, out)
-        chroma = features.deep_chroma(wav, out)
-        bp = features.basic_pitch(wav, out)
-        duration = float(len(act) / 100.0)
-        params = engine.chord_params({"w_crf": 2.0 if split == "songs" else 1.0})  # as the engine
-        if split == "songs":
-            for k in ("change_down", "change_mid", "change_off"):
-                params[k] *= 2.0
-        base = _grid(act, crf, chroma, bp, duration, {}, params)
+        mix, wav, out, slower, _ = pitch.in_tune(mix, wav, out)
+        net = engine.listen(mix, wav, out, {})
+        duration = float(len(net.act) / 100.0)
+        params = engine.chord_params({}, split == "songs")
+        base = _grid(net, duration, {}, params)
         grids = {1.0: base}
         for r in RATIOS:
             if r == 1.0 or base is None:
@@ -71,30 +66,39 @@ def _dump_one(item):
             t = base["bpm"] * r
             if not 30 <= t <= 320:
                 continue
-            g = _grid(act, crf, chroma, bp, duration,
+            g = _grid(net, duration,
                       {"min_bpm": t * 0.9, "max_bpm": t * 1.1}, params, r)
             if g is not None:
                 grids[r] = g
         truth = json.loads((track / "truth.json").read_text())
         if split == "songs":  # a tempo and meter from the sheet, no beat times
             return {"split": split, "name": track.name, "grids": grids, "ref_beats": [], "ref_down": [],
-                    "tempo": float(truth["bpm"]), "meter": truth.get("meter")}
+                    "tempo": float(truth["bpm"]) / slower, "meter": truth.get("meter")}
         return {"split": split, "name": track.name, "grids": grids,
-                "ref_beats": [b["time"] for b in truth["beats"]],
-                "ref_down": [b["time"] for b in truth["beats"] if b["position"] == 1],
-                "tempo": truth["tempo"], "meter": truth["meter"]}
+                "ref_beats": [b["time"] * slower for b in truth["beats"]],
+                "ref_down": [b["time"] * slower for b in truth["beats"] if b["position"] == 1],
+                "tempo": truth["tempo"] / slower, "meter": truth["meter"]}
     except Exception as e:  # keep going
         print("!!", track.name, repr(e), flush=True)
         return None
 
 
-def dump(jobs=8):
-    items = [(s, t) for s in ("dev", "test") for t in gs_tracks(s, "comp")]
-    songs = Path(__file__).resolve().parent / "data" / "songs"
-    items += [("songs", t) for t in sorted(songs.glob("*"))
-              if (t / "truth.json").exists() and json.loads((t / "truth.json").read_text()).get("bpm")]
+def _tuning_songs():
+    """The songs with a tempo on their sheet, without the held-out ones."""
+    for t in sorted((Path(__file__).resolve().parent / "data" / "songs").glob("*")):
+        if (t / "truth.json").exists():
+            truth = json.loads((t / "truth.json").read_text())
+            if truth.get("bpm") and _in_set(truth.get("set", "band"), "songs"):
+                yield t
+
+
+def dump(jobs=8, splits=("dev", "test", "songs")):
+    """Decode `splits`; what the file holds of other splits is kept. (GuitarSet and
+    the songs need different Beat This! weights: LEADSHEET_BEATS.)"""
+    items = [(s, t) for s in splits for t in (_tuning_songs() if s == "songs" else gs_tracks(s, "comp"))]
+    rows = [r for r in pickle.load(open(OUT, "rb")) if r["split"] not in splits] if OUT.exists() else []
     with Pool(jobs) as pool:
-        rows = [r for r in pool.imap_unordered(_dump_one, items) if r]
+        rows += [r for r in pool.imap_unordered(_dump_one, items) if r]
     with open(OUT, "wb") as f:
         pickle.dump(rows, f)
     print(len(rows), "tracks")
@@ -121,7 +125,7 @@ def choose(row, o, model=None):
         n = g["n_beats"]
         for ph, p in enumerate(g["phases"]):
             s = (p["total"] - totals.max()) / n  # harmony, per beat
-            s += o.get("w_strength", 0.0) * p["strength"]
+            s += o.get("w_strength", 0.0) * p.get("strength", 0.0)
             s += o.get("w_onbar", 0.0) * p["on_bar"]
             if r != 1.0:
                 # grids other than the tracker's need to win clearly
@@ -199,7 +203,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "fit":
         fit(splits=tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("dev", "songs"))
     elif sys.argv[1] == "dump":
-        dump(int(sys.argv[2]) if len(sys.argv) > 2 else 8)
+        dump(int(sys.argv[2]) if len(sys.argv) > 2 else 8,
+             tuple(sys.argv[3].split(",")) if len(sys.argv) > 3 else ("dev", "test", "songs"))
     else:
         opts = {k: float(v) for k, v in (a.split("=", 1) for a in sys.argv[2:])}
         print(opts, score(opts))

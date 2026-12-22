@@ -1,7 +1,7 @@
 """guitar-leadsheet: recording -> lead sheet (PDF/MIDI/Markdown/JSON).
 
     python -m leadsheet input/song.mp4 --title "Song"
-    python -m leadsheet https://www.youtube.com/watch?v=... --tab
+    python -m leadsheet https://www.youtube.com/watch?v=...
 
 Progress lines start with "n/5" (the app reads them).
 """
@@ -15,7 +15,8 @@ from . import engine, render, separate
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("input", help="an audio/video file, or a YouTube / Instagram link")
-    ap.add_argument("--title", default=None)
+    ap.add_argument("--title", default=None, help='also "Artist - Title"')
+    ap.add_argument("--artist", default=None)
     ap.add_argument("--work", type=Path, default=Path("work"))
     ap.add_argument("--device", default="cpu", help="Demucs device: cpu, mps or cuda")
     ap.add_argument("--cookies-from-browser", default=None,
@@ -28,10 +29,12 @@ def main():
                     help="chord symbols: triads only, up to sevenths, or full extensions")
     ap.add_argument("--meter", default="auto",
                     help="auto, auto+odd (also 5/4, 7/4), or a fixed 2/4, 3/4, 4/4, 6/8, 9/8, 12/8")
-    ap.add_argument("--tab", action="store_true", help="add tablature of every note to the sheet")
+    ap.add_argument("--tab", action=argparse.BooleanOptionalAction, default=True,
+                    help="every note on a staff with its tab below (default), or --no-tab: a chord chart only")
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value (advanced)")
     args = ap.parse_args()
 
+    info = None
     if separate.is_link(args.input):
         print("1/5 downloading the sound from the link", flush=True)
         info = separate.link_info(args.input, args.cookies_from_browser)
@@ -45,6 +48,9 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         title = args.title or source.stem
 
+    title, artist = separate.song_names(title, info)
+    if args.artist is not None:
+        artist = args.artist
     print("1/5 extracting audio + separating voice / guitar (Demucs)", flush=True)
     try:
         mix = separate.extract_audio(source, out / "mix.wav")
@@ -62,6 +68,7 @@ def main():
                **dict(o.split("=", 1) for o in args.opt)}
     res = engine.analyze_audio(mix, guitar, out, title, options,
                                progress=lambda m: print(m, flush=True))
+    res["meta"]["artist"] = artist
     res["meta"]["source"] = args.input if separate.is_link(args.input) else Path(args.input).name
     res["meta"]["tab"] = bool(args.tab)
 

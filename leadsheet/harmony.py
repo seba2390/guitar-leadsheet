@@ -1,6 +1,8 @@
 """Chord symbols, and the key and mode a song is in."""
 import numpy as np
 
+from . import spelling
+
 PC_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 PC_FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 NAME_TO_PC = {n: i for i, n in enumerate(PC_SHARP)} | {n: i for i, n in enumerate(PC_FLAT)}
@@ -24,14 +26,18 @@ def pc_name(pc: int, flats: bool) -> str:
     return (PC_FLAT if flats else PC_SHARP)[pc % 12]
 
 
-def label(root, q, bass, flats):
-    """Chord symbol; a slash bass is shown only when it is not a chord tone."""
+def intervals(q):
+    """The semitones above its root that a chord quality has."""
     from .chords import QUALITIES as Q2
-    s = pc_name(root, flats) + q
-    ivs = Q2[q][0] if q in Q2 else QUALITIES.get(q, (0, 4, 7))
-    tones = {(root + i) % 12 for i in ivs}
-    if bass is not None and bass not in tones:
-        s += "/" + pc_name(bass, flats)
+    return Q2[q][0] if q in Q2 else QUALITIES.get(q, (0, 4, 7))
+
+
+def label(root, q, bass, key):
+    """Chord symbol, spelled for the key (`key`: spelling.key_fifths); a slash
+    bass is shown only when it is not a chord tone."""
+    s = spelling.chord_name(root, q, key) + q
+    if bass is not None and (bass - root) % 12 not in intervals(q):
+        s += "/" + spelling.chord_name(bass, "", key)
     return s
 
 

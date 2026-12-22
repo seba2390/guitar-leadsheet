@@ -51,8 +51,9 @@ def groups(notes, window=GROUP_S):
     return out
 
 
-def _placements(pitches, shape, params, limit):
-    """Playable string/fret placements for the pitches (high to low), with local costs."""
+def _placements(pitches, shape, params, limit, heard=None):
+    """Playable string/fret placements for the pitches (high to low), with local
+    costs. `heard`: per pitch, what each string costs by ear."""
     res = []
     pitches = sorted(pitches, reverse=True)
 
@@ -76,6 +77,8 @@ def _placements(pitches, shape, params, limit):
                 c = params["height"] * f - (params["open"] if f == 0 else 0)
                 if shape is not None and shape[s] == f:
                     c -= params["shape"]
+                if heard is not None:
+                    c += heard[p][s]
                 used.add(s)
                 frets[s] = f
                 rec(i + 1, used, frets, cost + c)
@@ -92,9 +95,11 @@ def _centroid(frets, prev):
     return float(np.mean(fretted)) if fretted else prev
 
 
-def assign(notes, segments=None, beats=None, params=None):
+def assign(notes, segments=None, beats=None, params=None, heard=None):
     """Returns the notes with "string" (0 = low E) and "fret" added. Notes no
-    guitar can play are dropped."""
+    guitar can play are dropped. `heard(note)` may give what each of the six
+    strings costs for a note by ear (fretnet.string_costs); then no note is
+    dropped for being awkward to reach: it goes where it is heard."""
     params = {**PARAMS, **(params or {})}
     notes = [n for n in notes if TUNING[0] <= n["pitch"] <= TUNING[-1] + MAX_FRET]
     if not notes:
@@ -120,10 +125,11 @@ def assign(notes, segments=None, beats=None, params=None):
         if len(pitches) > 6:
             pitches = pitches[:6]
         shape = shape_at(notes[g[0]]["start"])
-        pl = _placements(pitches, shape, params, params["top"])
+        costs = {notes[i]["pitch"]: heard(notes[i]) for i in g} if heard else None
+        pl = _placements(pitches, shape, params, params["top"], costs)
         while not pl and len(pitches) > 1:
             pitches = pitches[1:]  # drop the lowest (often a wrong bass) and retry
-            pl = _placements(pitches, shape, params, params["top"])
+            pl = _placements(pitches, shape, params, params["top"], costs)
         cands.append(pl)
     # Viterbi over groups
     prev_c = None
@@ -162,14 +168,16 @@ def assign(notes, segments=None, beats=None, params=None):
         k = j
     out = []
     for g, pl, c in zip(gs, cands, choice):
-        if c is None:
-            continue
-        frets = pl[c][1]
+        frets = pl[c][1] if c is not None else {}
         by_pitch = {TUNING[s] + f: (s, f) for s, f in frets.items()}
         for i in g:
             n = notes[i]
             if n["pitch"] in by_pitch:
                 s, f = by_pitch[n["pitch"]]
                 out.append({**n, "string": s, "fret": f})
+            elif heard:
+                can = [s for s in range(6) if 0 <= n["pitch"] - TUNING[s] <= MAX_FRET]
+                s = min(can, key=lambda s: heard(n)[s])
+                out.append({**n, "string": s, "fret": n["pitch"] - TUNING[s]})
     out.sort(key=lambda n: (n["start"], n["string"]))
     return out

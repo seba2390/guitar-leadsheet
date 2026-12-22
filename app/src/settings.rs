@@ -43,7 +43,9 @@ pub struct Transcription {
     pub detail: String,
     /// "auto", "auto+odd" or a fixed meter such as "6/8".
     pub meter: String,
-    /// Add tablature of every note to the sheet.
+    /// The sheet shows every note with its tab below, not only a chord chart.
+    /// (Saved as `score`: before 0.1.3 the setting was `tab`, off unless chosen.)
+    #[serde(rename = "score")]
     pub tab: bool,
     /// Where Demucs runs: "auto", "cpu" or "gpu".
     pub device: String,
@@ -55,7 +57,7 @@ impl Default for Transcription {
             separation: "htdemucs".into(),
             detail: "full".into(),
             meter: "auto".into(),
-            tab: false,
+            tab: true,
             device: "auto".into(),
         }
     }

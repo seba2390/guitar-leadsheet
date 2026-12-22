@@ -14,6 +14,7 @@ MIXW = 0.7
 
 from bench import metrics
 from bench.run import gs_tracks
+from bench import basic_pitch
 from leadsheet import chords, features, shapes
 
 TUNING = metrics.TUNING
@@ -92,7 +93,7 @@ def main():
                 frets = torch.softmax(fo, -1)[0].cpu().numpy()
         truth = json.loads((track / "truth.json").read_text())
         run = Path("bench/runs/v2") / track.name
-        bp = features.basic_pitch(Path("x"), run) if how != "gt" else None
+        bp = basic_pitch.basic_pitch(Path("x"), run) if how != "gt" else None
         if how == "v1":
             bp = {"notes": json.loads((Path("bench/runs/v1") / track.name / "notes.json").read_text())}
         gt = metrics.gt_shapes(truth["notes"], truth["chords_performed"], float(opts.get("held", 0)))
