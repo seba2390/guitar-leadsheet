@@ -141,7 +141,7 @@ impl AppView {
             open: None,
             viewer: None,
             settings: Settings::load(),
-            song_view: SongView::Chords,
+            song_view: SongView::Tab,
             wide_sidebar: false,
             downloading: None,
             settings_error: None,

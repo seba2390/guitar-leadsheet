@@ -36,40 +36,46 @@ const BLEED: f32 = 8.;
 const CHART_ROW_H: f32 = 58.;
 /// The height of a chord's name over the tab and in the chart.
 const NAME_H: f32 = 23.;
-const LEAD_IN_W: f32 = 92.;
 const MAP_H: f32 = 30.;
 /// The most chords the overview shows until asked for all.
 const MAIN_CHORDS: usize = 12;
 
-/// How the bars of a song fall into lines: bar 1 starts one, and a pickup bar
-/// stands before it on the first.
+/// How the bars of a song fall into lines. In the tab bar 1 starts the first,
+/// with a short pickup bar ahead of it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lines {
     /// The first bar's number.
     pub first: i32,
     pub bars: usize,
     pub per_line: usize,
+    /// Pickup bars the first line holds on top of its own.
+    pub lead: usize,
 }
 
 impl Lines {
-    /// Pickup bars, ahead of bar 1.
-    pub fn lead(&self) -> usize {
-        usize::from(self.first < 1 && self.bars > 1)
+    /// Lines that begin at bar 1, 5, 9 and so on.
+    pub fn from_bar_one(first: i32, bars: usize, per_line: usize) -> Self {
+        Self {
+            first,
+            bars,
+            per_line,
+            lead: usize::from(first < 1 && bars > 1),
+        }
     }
 
     pub fn count(&self) -> usize {
-        (self.bars - self.lead()).div_ceil(self.per_line).max(1)
+        (self.bars - self.lead).div_ceil(self.per_line).max(1)
     }
 
     /// The bars of a line, counted from the first.
     pub fn line(&self, line: usize) -> Range<usize> {
-        let at = |line: usize| (self.lead() + line * self.per_line).min(self.bars);
+        let at = |line: usize| (self.lead + line * self.per_line).min(self.bars);
         (if line == 0 { 0 } else { at(line) })..at(line + 1)
     }
 
     pub fn line_of(&self, number: i32) -> usize {
         let i = (number - self.first).max(0) as usize;
-        (i.saturating_sub(self.lead()) / self.per_line).min(self.count() - 1)
+        (i.saturating_sub(self.lead) / self.per_line).min(self.count() - 1)
     }
 
     fn numbers(&self, lines: Range<usize>) -> Range<i32> {
@@ -107,16 +113,11 @@ pub(super) struct OpenSong {
 impl OpenSong {
     pub fn new(dir: PathBuf, a: Analysis) -> Self {
         let bars = a.bars();
-        let chart = Lines {
-            first: bars.first().map_or(1, |b| b.number),
-            bars: bars.len(),
-            per_line: BARS_PER_LINE,
-        };
-        let tab_lines = a.tab_data.as_ref().map(|t| Lines {
-            first: t.first_bar,
-            bars: t.bars.len(),
-            per_line: BARS_PER_LINE,
-        });
+        let chart = chart_lines(&bars);
+        let tab_lines = a
+            .tab_data
+            .as_ref()
+            .map(|t| Lines::from_bar_one(t.first_bar, t.bars.len(), BARS_PER_LINE));
         let mut span = chart.first..chart.first + chart.bars as i32;
         if let Some(t) = &tab_lines {
             span = span.start.min(t.first)..span.end.max(t.first + t.bars as i32);
@@ -144,14 +145,6 @@ impl OpenSong {
         }
     }
 
-    fn chart_lines(&self) -> Lines {
-        Lines {
-            first: self.bars.first().map_or(1, |b| b.number),
-            bars: self.bars.len(),
-            per_line: BARS_PER_LINE,
-        }
-    }
-
     pub fn color(&self, chord: &str, p: &Palette) -> Hsla {
         root_color(&self.roots, chord, p)
     }
@@ -159,7 +152,7 @@ impl OpenSong {
     /// The list on screen: its lines, the items ahead of them, a line's height.
     fn list(&self, view: SongView) -> Option<(&ListState, Lines, usize, f32)> {
         match view {
-            SongView::Chords => Some((&self.chart_list, self.chart_lines(), 1, CHART_ROW_H)),
+            SongView::Chords => Some((&self.chart_list, chart_lines(&self.bars), 1, CHART_ROW_H)),
             SongView::Tab => Some((&self.tab_list, self.tab_lines?, 0, tab::LINE_H)),
         }
     }
@@ -230,6 +223,16 @@ impl OpenSong {
     }
 }
 
+/// The chart's lines: bars of one width, a pickup like any other.
+fn chart_lines(bars: &[Bar]) -> Lines {
+    Lines {
+        first: bars.first().map_or(1, |b| b.number),
+        bars: bars.len(),
+        per_line: BARS_PER_LINE,
+        lead: 0,
+    }
+}
+
 fn viewport_height(list: &ListState) -> Pixels {
     let h = list.viewport_bounds().size.height;
     // not laid out yet: about what the first window has
@@ -293,9 +296,17 @@ fn columns(width: f32) -> (f32, bool) {
 }
 
 impl AppView {
+    /// The tab, or the chords of a song without one.
+    fn shown_view(&self) -> SongView {
+        match &self.open {
+            Some(song) if song.a.tab.is_none() => SongView::Chords,
+            _ => self.song_view,
+        }
+    }
+
     /// Picks a chord, a bar or both, and scrolls to the bar if it is off screen.
     fn pick(&mut self, chord: Option<String>, bar: Option<i32>, cx: &mut Context<Self>) {
-        let view = self.song_view;
+        let view = self.shown_view();
         if let Some(song) = &mut self.open {
             song.pick = Pick { chord, bar };
             if let Some(bar) = bar
@@ -310,8 +321,8 @@ impl AppView {
     /// Chords or tab, at the same place in the song.
     fn show_song_view(&mut self, view: SongView, cx: &mut Context<Self>) {
         if let Some(song) = &self.open
-            && view != self.song_view
-            && let Some(at) = song.visible(self.song_view)
+            && view != self.shown_view()
+            && let Some(at) = song.visible(self.shown_view())
             && let Some((list, lines, head, _)) = song.list(view)
         {
             let line = lines.line_of(at.start);
@@ -326,7 +337,7 @@ impl AppView {
 
     /// The bar of the map under the pointer.
     fn map_jump(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let view = self.song_view;
+        let view = self.shown_view();
         if let Some(song) = &self.open {
             let area = song.map.get();
             let bars = (song.span.end - song.span.start) as f32;
@@ -348,13 +359,10 @@ impl AppView {
         };
         song.fit(main_w);
         let a = Arc::clone(&song.a);
-        if a.tab.is_none() {
-            self.song_view = SongView::Chords;
-        }
         let Some(song) = &self.open else {
             return div().into_any_element();
         };
-        let view = self.song_view;
+        let view = self.shown_view();
         let q = *p;
         let main = match view {
             SongView::Chords => list(
@@ -499,12 +507,12 @@ impl AppView {
                     )
             });
         let tabs: &[_] = if a.tab.is_some() {
-            &[("Chords", SongView::Chords), ("Tablature", SongView::Tab)]
+            &[("Tablature", SongView::Tab), ("Chords", SongView::Chords)]
         } else {
             &[("Chords", SongView::Chords)]
         };
         let tabs = tabs.iter().enumerate().map(|(i, &(name, view))| {
-            let on = self.song_view == view;
+            let on = self.shown_view() == view;
             let ink = p.ink;
             div()
                 .id(("song-view", i))
@@ -590,7 +598,7 @@ impl AppView {
             Rc::clone(&song.map),
         );
         let shown = song
-            .list(self.song_view)
+            .list(self.shown_view())
             .map(|(list, lines, head, h)| (list.clone(), lines, head, h));
         let q = *p;
         let painted = canvas(
@@ -653,18 +661,13 @@ impl AppView {
         if ix == 0 {
             return self.main_chords(song, width, p, cx).into_any_element();
         }
-        let lines = song.chart_lines();
+        let lines = chart_lines(&song.bars);
         let line = ix - 1;
         let range = lines.line(line);
         let last = line + 1 == lines.count();
-        let lead = if line == 0 { lines.lead() } else { 0 };
-        let lead_w = lead as f32 * LEAD_IN_W;
-        let bar_w = (width - lead_w - 1.) / BARS_PER_LINE as f32;
+        let bar_w = (width - 1.) / BARS_PER_LINE as f32;
         let cells: Vec<_> = range
-            .map(|i| {
-                let w = if i < lead { LEAD_IN_W } else { bar_w };
-                self.chart_bar(song, i, w, p, cx)
-            })
+            .map(|i| self.chart_bar(song, i, bar_w, p, cx))
             .collect();
         div()
             .px(px(BLEED))
@@ -1344,11 +1347,7 @@ mod tests {
 
     #[test]
     fn a_pickup_stands_before_bar_one() {
-        let lines = Lines {
-            first: 0,
-            bars: 100,
-            per_line: 4,
-        };
+        let lines = Lines::from_bar_one(0, 100, 4);
         assert_eq!(lines.count(), 25);
         assert_eq!(lines.line(0), 0..5);
         assert_eq!(lines.line(1), 5..9);
@@ -1358,24 +1357,26 @@ mod tests {
             [0, 0, 0, 1, 24, 24]
         );
         assert_eq!(lines.numbers(0..2), 0..9);
+        let single = Lines::from_bar_one(0, 1, 4);
+        assert_eq!((single.count(), single.line(0)), (1, 0..1));
     }
 
     #[test]
     fn without_a_pickup_lines_are_even() {
-        let lines = Lines {
-            first: 1,
-            bars: 9,
-            per_line: 4,
-        };
+        let lines = Lines::from_bar_one(1, 9, 4);
         assert_eq!(lines.count(), 3);
         assert_eq!(lines.line(0), 0..4);
         assert_eq!(lines.line(2), 8..9);
         assert_eq!([1, 4, 5, 9].map(|n| lines.line_of(n)), [0, 0, 1, 2]);
-        let single = Lines {
-            first: 0,
-            bars: 1,
-            per_line: 4,
+    }
+
+    #[test]
+    fn the_chart_counts_a_pickup_like_any_bar() {
+        let lines = Lines {
+            lead: 0,
+            ..Lines::from_bar_one(0, 100, 4)
         };
-        assert_eq!((single.count(), single.line(0)), (1, 0..1));
+        assert_eq!((lines.count(), lines.line(0)), (25, 0..4));
+        assert_eq!([0, 3, 4].map(|n| lines.line_of(n)), [0, 0, 1]);
     }
 }

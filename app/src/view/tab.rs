@@ -56,7 +56,7 @@ impl Slot {
 pub(super) fn slots(t: &TabData, lines: Lines, line: usize, width: f32) -> Vec<Slot> {
     let cols = t.columns();
     let range = lines.line(line);
-    let lead = if line == 0 { lines.lead() } else { 0 };
+    let lead = if line == 0 { lines.lead } else { 0 };
     let from = |bar: usize| {
         if bar >= lead || line > 0 {
             return 0;
@@ -218,11 +218,7 @@ mod tests {
                 {"notes": [], "chords": []}]}"#,
         )
         .unwrap();
-        let lines = Lines {
-            first: 0,
-            bars: 4,
-            per_line: 2,
-        };
+        let lines = Lines::from_bar_one(0, 4, 2);
         let first = slots(&t, lines, 0, 600.);
         assert_eq!(first.len(), 3);
         assert!(first[0].w < first[1].w / 2.);
