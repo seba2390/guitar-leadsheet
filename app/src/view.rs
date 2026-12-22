@@ -6,17 +6,16 @@
 //! or cards in cards: hierarchy comes from type size, weight and space.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Instant;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::diagram::{chord_diagram, fingering};
 use crate::library::{self, Song};
 use crate::model::Analysis;
 use crate::palette::{self, Palette};
@@ -36,11 +35,13 @@ const MONO: &str = "DejaVu Sans Mono";
 mod buttons;
 mod crash_dialog;
 mod settings_page;
+mod song;
 mod tab;
 mod update_dialog;
 
 const SIDEBAR: f32 = 232.;
-const BARS_PER_LINE: usize = 4;
+/// The sidebar beside a song, icons only; wide enough for the window's buttons.
+const RAIL: f32 = 80.;
 const RECENT: usize = 12;
 #[cfg(target_os = "macos")]
 const TRAFFIC_LIGHTS: f32 = 80.;
@@ -80,10 +81,12 @@ pub struct AppView {
     error: Option<String>,
     songs: Vec<Song>,
     /// The song on the Song page, loaded.
-    open: Option<(PathBuf, Arc<Analysis>)>,
+    open: Option<song::OpenSong>,
     viewer: Option<Entity<PdfViewer>>,
     settings: Settings,
     song_view: SongView,
+    /// The full sidebar beside a song, not only its icons.
+    wide_sidebar: bool,
     /// A separation model downloading, and when it started.
     downloading: Option<&'static str>,
     /// What failed last in Settings (a download, a removal).
@@ -139,6 +142,7 @@ impl AppView {
             viewer: None,
             settings: Settings::load(),
             song_view: SongView::Chords,
+            wide_sidebar: false,
             downloading: None,
             settings_error: None,
             settings_section: settings_page::Section::default(),
@@ -183,9 +187,9 @@ impl AppView {
     fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         match &page {
             Page::Song(dir) => {
-                if self.open.as_ref().is_none_or(|(open, _)| open != dir) {
-                    match Analysis::load(&dir.join("analysis.json")) {
-                        Ok(a) => self.open = Some((dir.clone(), Arc::new(a))),
+                if self.open.as_ref().is_none_or(|open| open.dir != *dir) {
+                    match song::open(dir) {
+                        Ok(open) => self.open = Some(open),
                         Err(e) => {
                             self.error = Some(format!("Couldn't read {}: {e}", dir.display()));
                             self.page = Page::New;
@@ -214,9 +218,10 @@ impl AppView {
             .find(|s| s.dir == dir)
             .map_or_else(|| "Lead sheet".to_string(), |s| s.title.clone());
         let pdf = dir.join("leadsheet.pdf");
+        let sidebar = if self.wide_sidebar { SIDEBAR } else { RAIL };
         let viewer = cx.new(|cx| {
             let mut viewer = PdfViewer::new(pdf, title.into(), cx);
-            viewer.chrome = size(px(SIDEBAR), TITLE_BAR_HEIGHT);
+            viewer.chrome = size(px(sidebar), TITLE_BAR_HEIGHT);
             viewer
         });
         self._viewer_events =
@@ -511,7 +516,7 @@ impl AppView {
                 if self.page == Page::New {
                     match Analysis::load(&dir.join("analysis.json")) {
                         Ok(a) => {
-                            self.open = Some((dir.clone(), Arc::new(a)));
+                            self.open = Some(song::OpenSong::new(dir.clone(), a));
                             self.page = Page::Song(dir);
                         }
                         Err(e) => self.error = Some(format!("Couldn't read the result: {e}")),
@@ -528,23 +533,110 @@ impl AppView {
 
     // ---------------------------------------------------------------- chrome
 
-    fn title_bar(&self, p: &Palette) -> impl IntoElement {
-        TitleBar::new().bg(transparent_black()).child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .w(px(SIDEBAR - TRAFFIC_LIGHTS))
-                .pl_1()
-                .child(logo(p, 18.))
+    /// Beside a song the sidebar steps back to its icons.
+    fn on_rail(&self) -> bool {
+        matches!(self.page, Page::Song(_) | Page::Sheet(_)) && !self.wide_sidebar
+    }
+
+    fn sidebar_width(&self) -> f32 {
+        if self.on_rail() { RAIL } else { SIDEBAR }
+    }
+
+    fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        self.wide_sidebar = !self.wide_sidebar;
+        if let Some(viewer) = &self.viewer {
+            let width = px(self.sidebar_width());
+            viewer.update(cx, |viewer, cx| {
+                viewer.chrome.width = width;
+                cx.notify();
+            });
+        }
+        cx.notify();
+    }
+
+    fn title_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let brand = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .w(px(SIDEBAR - TRAFFIC_LIGHTS))
+            .pl_1()
+            .child(logo(p, 18.))
+            .child(
+                div()
+                    .text_sm()
+                    .font_semibold()
+                    .text_color(p.ink)
+                    .child("Leadsheet"),
+            )
+            .when(matches!(self.page, Page::Song(_) | Page::Sheet(_)), |d| {
+                d.child(div().flex_1()).child(
+                    rail_button(
+                        "narrow",
+                        IconName::PanelLeftClose,
+                        "Hide the sidebar",
+                        false,
+                        p,
+                    )
+                    .size(px(28.))
+                    .mr_2()
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
+                )
+            });
+        TitleBar::new()
+            .bg(transparent_black())
+            .when(!self.on_rail(), |d| d.child(brand))
+    }
+
+    /// The sidebar's icons alone, to leave a song the room.
+    fn rail(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let job = self.job.as_ref().map(|_| {
+            rail_button("rail-job", IconName::AudioLines, "Transcribing…", false, p)
                 .child(
                     div()
-                        .text_sm()
-                        .font_semibold()
-                        .text_color(p.ink)
-                        .child("Leadsheet"),
+                        .absolute()
+                        .bottom(px(4.))
+                        .right(px(4.))
+                        .child(Spinner::new().xsmall().color(p.accent)),
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.go(Page::New, window, cx)))
+        });
+        div()
+            .w(px(RAIL))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap_1p5()
+            .pt_2()
+            .pb_4()
+            .child(
+                rail_button("rail-new", IconName::Plus, "New transcription", false, p)
+                    .on_click(cx.listener(|this, _, window, cx| this.go(Page::New, window, cx))),
+            )
+            .child(
+                rail_button("rail-library", IconName::Library, "Library", true, p).on_click(
+                    cx.listener(|this, _, window, cx| this.go(Page::Library, window, cx)),
                 ),
-        )
+            )
+            .children(job)
+            .child(div().flex_1())
+            .child(
+                rail_button(
+                    "rail-wide",
+                    IconName::PanelLeftOpen,
+                    "Show the sidebar",
+                    false,
+                    p,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
+            )
+            .child(
+                rail_button("rail-settings", IconName::Settings, "Settings", false, p).on_click(
+                    cx.listener(|this, _, window, cx| this.go(Page::Settings, window, cx)),
+                ),
+            )
     }
 
     fn sidebar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -893,329 +985,6 @@ impl AppView {
             )
     }
 
-    fn song_page(
-        &self,
-        dir: &Path,
-        a: &Arc<Analysis>,
-        p: &Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let bars = a.bars();
-        let (common, once): (Vec<_>, Vec<_>) = a.vocab.iter().partition(|c| c.count > 1);
-        let dot = || div().text_color(p.faint).child("·");
-        let meta = div()
-            .flex()
-            .flex_wrap()
-            .gap_2()
-            .text_color(p.muted)
-            .child(a.meta.key.clone())
-            .child(dot())
-            .child(format!("{:.0} BPM", a.meta.bpm))
-            .when_some(a.meta.close_tempo(), |d, t| {
-                d.child(div().text_color(p.faint).child(format!("or {t:.0}")))
-            })
-            .child(dot())
-            .child(a.meta.meter_label())
-            .child(dot())
-            .child(format!("{} bars", bars.len()));
-        let header = div()
-            .flex()
-            .items_start()
-            .justify_between()
-            .gap_6()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .text_size(px(26.))
-                            .font_semibold()
-                            .text_color(p.ink)
-                            .child(a.meta.title.clone()),
-                    )
-                    .children(
-                        a.meta
-                            .artist
-                            .clone()
-                            .filter(|artist| !artist.is_empty())
-                            .map(|artist| div().text_color(p.ink).child(artist)),
-                    )
-                    .child(meta),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .gap_2()
-                    .pt_1()
-                    .child(
-                        Button::new("export")
-                            .outline()
-                            .label("Export PDF")
-                            .on_click({
-                                let (dir, title) = (dir.to_path_buf(), a.meta.title.clone());
-                                cx.listener(move |this, _, _, cx| this.export(&dir, &title, cx))
-                            }),
-                    )
-                    .child(Button::new("view").primary().label("View sheet").on_click({
-                        let dir = dir.to_path_buf();
-                        cx.listener(move |this, _, window, cx| {
-                            this.go(Page::Sheet(dir.clone()), window, cx)
-                        })
-                    })),
-            );
-
-        // chords
-        let chord = |c: &crate::model::ChordShape| {
-            div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap_1p5()
-                .w(px(112.))
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap_1p5()
-                        .child(
-                            div()
-                                .text_base()
-                                .font_semibold()
-                                .text_color(p.ink)
-                                .child(c.chord.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(p.faint)
-                                .child(format!("×{}", c.count)),
-                        ),
-                )
-                .child(chord_diagram(&c.shape, p))
-                .child(
-                    div()
-                        .text_xs()
-                        .font_family(MONO)
-                        .text_color(p.muted)
-                        .child(fingering(&c.shape)),
-                )
-        };
-        let chords = div()
-            .flex()
-            .flex_wrap()
-            .gap_x_4()
-            .gap_y_6()
-            .children(common.iter().map(|c| chord(c)));
-        let heard_once = (!once.is_empty()).then(|| {
-            div()
-                .flex()
-                .flex_wrap()
-                .items_baseline()
-                .gap_x_5()
-                .gap_y_1()
-                .text_sm()
-                .child(div().text_xs().text_color(p.faint).child("Heard once"))
-                .children(once.iter().map(|c| {
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap_2()
-                        .child(
-                            div()
-                                .font_medium()
-                                .text_color(p.muted)
-                                .child(c.chord.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_family(MONO)
-                                .text_color(p.faint)
-                                .child(fingering(&c.shape)),
-                        )
-                }))
-        });
-
-        // right hand
-        let pattern =
-            a.pattern.as_ref().map(|pat| {
-                let sub = pat.subdiv.max(1);
-                let beats = pat.treble.len() / sub;
-                let row = |hits: &[bool], color: Hsla| {
-                    div().flex().flex_1().gap_3().children((0..beats).map(|b| {
-                        div().flex().flex_1().gap_1().children((0..sub).map(|k| {
-                            let hit = hits.get(b * sub + k).copied().unwrap_or(false);
-                            div().flex_1().h(px(16.)).rounded(px(3.)).bg(if hit {
-                                color
-                            } else {
-                                p.hover
-                            })
-                        }))
-                    }))
-                };
-                let label = |t: &'static str| {
-                    div()
-                        .w(px(64.))
-                        .flex_none()
-                        .text_xs()
-                        .text_color(p.muted)
-                        .child(t)
-                };
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(div().flex().child(label("")).child(
-                        div().flex().flex_1().gap_3().children((0..beats).map(|b| {
-                            div()
-                                .flex_1()
-                                .text_xs()
-                                .text_color(p.faint)
-                                .child(format!("{}", b + 1))
-                        })),
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .child(label("Fingers"))
-                            .child(row(&pat.treble, p.ink)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .child(label("Thumb"))
-                            .child(row(&pat.bass, p.faint)),
-                    )
-            });
-
-        // progression
-        let barline = p.ink.opacity(0.35);
-        let chart = div()
-            .flex()
-            .flex_col()
-            .border_t_1()
-            .border_color(p.border)
-            .children(bars.chunks(BARS_PER_LINE).enumerate().map(|(line, row)| {
-                let last_line = (line + 1) * BARS_PER_LINE >= bars.len();
-                div().flex().border_b_1().border_color(p.border).children(
-                    row.iter().enumerate().map(|(i, bar)| {
-                        let end = last_line && i + 1 == row.len();
-                        div()
-                            .relative()
-                            .flex()
-                            .flex_1()
-                            .max_w(relative(1.0 / BARS_PER_LINE as f32))
-                            .h(px(52.))
-                            .items_end()
-                            .pb_2()
-                            .pl_3()
-                            .border_l_1()
-                            .border_color(barline)
-                            .when(end, |d| d.border_r_2())
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top(px(4.))
-                                    .left(px(6.))
-                                    .text_size(px(10.))
-                                    .text_color(p.faint)
-                                    .child(format!("{}", bar.number)),
-                            )
-                            .child(if bar.chords.is_empty() {
-                                div().text_base().text_color(p.faint).child("%")
-                            } else {
-                                div().flex().gap_4().children(bar.chords.iter().map(
-                                    |(_, name, unsure)| {
-                                        div()
-                                            .text_base()
-                                            .font_semibold()
-                                            .text_color(if *unsure { p.faint } else { p.ink })
-                                            .child(name.clone())
-                                    },
-                                ))
-                            })
-                    }),
-                )
-            }));
-
-        let view = if a.tab.is_some() {
-            self.song_view
-        } else {
-            SongView::Chords
-        };
-        let toggle = a.tab.is_some().then(|| {
-            div().mb_8().child(self.segmented(
-                "song-view",
-                vec![
-                    ("Chords and voicings", SongView::Chords),
-                    ("Tablature", SongView::Tab),
-                ],
-                &view,
-                |this, v| this.song_view = v,
-                p,
-                cx,
-            ))
-        });
-        let page = div()
-            .flex()
-            .flex_col()
-            .child(header)
-            .child(div().h(px(1.)).bg(p.border).mt_6().mb_8())
-            .children(toggle);
-        if view == SongView::Tab {
-            return page
-                .child(label(
-                    "Tablature",
-                    Some("Every note on its string and fret, with the chords above"),
-                    p,
-                ))
-                .child(match &a.tab_data {
-                    Some(t) => tab::engraved_tab(a, t, p).into_any_element(),
-                    None => tab_view(a.tab.as_deref().unwrap_or_default(), p).into_any_element(),
-                })
-                .into_any_element();
-        }
-        page.child(label("Chords", Some("Low E string on the left"), p))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_6()
-                    .mt_4()
-                    .child(chords)
-                    .children(heard_once),
-            )
-            .children(pattern.map(|pat| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .mt_10()
-                    .child(label(
-                        "Strumming pattern",
-                        Some(if a.meta.subdivision() == 3 {
-                            "The most common bar, in eighths"
-                        } else {
-                            "The most common bar, in sixteenths"
-                        }),
-                        p,
-                    ))
-                    .child(div().mt_4().child(pat))
-            }))
-            .child(
-                div()
-                    .mt_10()
-                    .child(label("Progression", Some("% repeats the previous bar"), p)),
-            )
-            .child(div().mt_3().child(chart))
-            .into_any_element()
-    }
-
     fn library_page(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let dir = crate::paths::library_dir();
         let count = self.songs.len();
@@ -1484,6 +1253,40 @@ fn rewrap_tab(text: &str, per_line: usize) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// An icon to press, named by its tooltip.
+fn rail_button(
+    id: &'static str,
+    icon: IconName,
+    name: &'static str,
+    on: bool,
+    p: &Palette,
+) -> Stateful<Div> {
+    let hover = p.hover;
+    div()
+        .id(id)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(44.))
+        .rounded(px(10.))
+        .cursor_pointer()
+        .map(|d| {
+            if on {
+                d.bg(p.selected)
+            } else {
+                d.hover(move |d| d.bg(hover))
+            }
+        })
+        .child(
+            Icon::new(icon)
+                .size(px(18.))
+                .text_color(if on { p.ink } else { p.muted }),
+        )
+        .tooltip(move |window, cx| Tooltip::new(name).build(window, cx))
+}
+
 /// The brand mark: the app icon in miniature.
 pub fn logo(p: &Palette, size: f32) -> impl IntoElement {
     div()
@@ -1607,21 +1410,6 @@ fn page_header(title: &str, subtitle: Option<&str>, p: &Palette) -> impl IntoEle
         .children(subtitle.map(|s| div().text_color(p.muted).child(s.to_string())))
 }
 
-fn label(title: &'static str, hint: Option<&'static str>, p: &Palette) -> impl IntoElement {
-    div()
-        .flex()
-        .items_baseline()
-        .gap_2()
-        .child(
-            div()
-                .text_sm()
-                .font_semibold()
-                .text_color(p.ink)
-                .child(title),
-        )
-        .children(hint.map(|h| div().text_xs().text_color(p.faint).child(h)))
-}
-
 fn group(title: &'static str, rows: Vec<AnyElement>, p: &Palette) -> impl IntoElement {
     div()
         .flex()
@@ -1707,7 +1495,7 @@ fn scroll_page(id: &'static str, content: AnyElement) -> AnyElement {
 }
 
 impl Render for AppView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::current(cx);
         let main: AnyElement = match self.page.clone() {
             Page::New => scroll_page("page-new", self.new_page(&p, cx)),
@@ -1724,13 +1512,14 @@ impl Render for AppView {
                         .child(scroll_page("page-settings", self.settings_page(&p, cx))),
                 )
                 .into_any_element(),
-            Page::Song(dir) => match &self.open {
-                Some((open, a)) if *open == dir => {
-                    let a = a.clone();
-                    scroll_page("page-song", self.song_page(&dir, &a, &p, cx))
+            Page::Song(dir) => {
+                if self.open.as_ref().is_some_and(|open| open.dir == dir) {
+                    let width = f32::from(window.viewport_size().width) - self.sidebar_width();
+                    self.song_page(width, &p, cx)
+                } else {
+                    div().into_any_element()
                 }
-                _ => div().into_any_element(),
-            },
+            }
             Page::Sheet(_) => self
                 .viewer
                 .clone()
@@ -1760,7 +1549,7 @@ impl Render for AppView {
                     .top_0()
                     .left_0()
                     .bottom_0()
-                    .w(px(SIDEBAR))
+                    .w(px(self.sidebar_width()))
                     .bg(p.sidebar)
                     .border_r_1()
                     .border_color(p.border),
@@ -1770,13 +1559,17 @@ impl Render for AppView {
                     .size_full()
                     .flex()
                     .flex_col()
-                    .child(self.title_bar(&p))
+                    .child(self.title_bar(&p, cx))
                     .child(
                         div()
                             .flex()
                             .flex_1()
                             .min_h_0()
-                            .child(self.sidebar(&p, cx))
+                            .child(if self.on_rail() {
+                                self.rail(&p, cx).into_any_element()
+                            } else {
+                                self.sidebar(&p, cx).into_any_element()
+                            })
                             .child(div().flex_1().min_w_0().h_full().child(main)),
                     ),
             )

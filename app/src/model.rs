@@ -79,12 +79,12 @@ pub struct Meta {
     /// The time signature, e.g. "6/8" (engine v2); older songs have none.
     #[serde(default)]
     pub meter: Option<String>,
-    /// 8 in compound meters, where a beat is a dotted quarter.
-    #[serde(default)]
-    pub beat_unit: Option<u32>,
     /// "straight", "swing", "shuffle" or "compound".
     #[serde(default)]
     pub feel: Option<String>,
+    /// The recording's length in seconds.
+    #[serde(default)]
+    pub duration: Option<f64>,
     /// The tempos the engine weighed (the one it chose, half, double), scored.
     #[serde(default)]
     pub tempo_alternatives: Vec<TempoAlt>,
@@ -98,6 +98,41 @@ pub struct TempoAlt {
 }
 
 impl Meta {
+    /// The song's name and who plays it. A video's title often holds both, as
+    /// in `"Song" Artist, Live`.
+    pub fn heading(&self) -> (String, Option<String>) {
+        let artist = self.artist.clone().filter(|a| !a.trim().is_empty());
+        let title = self.title.trim();
+        let quoted = title
+            .strip_prefix(['"', '“'])
+            .and_then(|rest| rest.split_once(['"', '”']))
+            .map(|(song, rest)| {
+                (
+                    song.trim(),
+                    rest.trim_matches([' ', '-', '–', '—', ',', '|', ':']),
+                )
+            })
+            .filter(|(song, _)| !song.is_empty());
+        match (quoted, artist) {
+            (Some((song, "")), artist) => (song.to_string(), artist),
+            (Some((song, rest)), None) => (song.to_string(), Some(rest.to_string())),
+            (_, artist) => (title.to_string(), artist),
+        }
+    }
+
+    /// "A♭ major", "F♯ minor", "G Dorian".
+    pub fn key_label(&self) -> String {
+        let (tonic, mode) = self.key.split_once(' ').unwrap_or((&self.key, ""));
+        let mode = match mode {
+            m if m.contains("major") => "major",
+            m if m.contains("minor") => "minor",
+            m => m,
+        };
+        format!("{} {mode}", crate::chord_name::pretty(tonic))
+            .trim_end()
+            .to_string()
+    }
+
     /// Another way to count the beat that came close (half or double tempo).
     pub fn close_tempo(&self) -> Option<f64> {
         let chosen = self
@@ -127,12 +162,6 @@ impl Meta {
             Some(feel @ ("swing" | "shuffle")) => format!("{} {feel}", self.time_signature()),
             _ => self.time_signature(),
         }
-    }
-
-    /// Slots per beat in the right-hand pattern and the tab: 16ths, or 8ths in
-    /// compound meters.
-    pub fn subdivision(&self) -> usize {
-        if self.beat_unit == Some(8) { 3 } else { 4 }
     }
 }
 
@@ -232,6 +261,39 @@ impl Analysis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn meta(title: &str, artist: &str, key: &str) -> Meta {
+        serde_json::from_value(serde_json::json!({
+            "title": title, "artist": artist, "key": key, "bpm": 92.3, "beats_per_bar": 4
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_quoted_title_is_split_from_the_artist() {
+        let heading = |title, artist| meta(title, artist, "C").heading();
+        assert_eq!(
+            heading("\"Just Us\" Ann & Bo, Live @ Joe's", ""),
+            ("Just Us".into(), Some("Ann & Bo, Live @ Joe's".into()))
+        );
+        assert_eq!(
+            heading("\"Just Us\"", "Ann"),
+            ("Just Us".into(), Some("Ann".into()))
+        );
+        assert_eq!(
+            heading("\"Heroes\" (live)", "Ann"),
+            ("\"Heroes\" (live)".into(), Some("Ann".into()))
+        );
+        assert_eq!(heading("Song", ""), ("Song".into(), None));
+    }
+
+    #[test]
+    fn keys_read_like_music() {
+        let label = |key| meta("", "", key).key_label();
+        assert_eq!(label("Ab Ionian (major)"), "A♭ major");
+        assert_eq!(label("F# Aeolian (natural minor)"), "F♯ minor");
+        assert_eq!(label("G Dorian"), "G Dorian");
+    }
 
     #[test]
     fn tab_chords_get_the_shape_played_there() {

@@ -28,6 +28,9 @@ pub struct Palette {
     pub accent_hover: Hsla,
     pub on_accent: Hsla,
     pub danger: Hsla,
+    /// The four roots a song uses most, and all others.
+    pub chords: [Hsla; 4],
+    pub chord_other: Hsla,
     shadow: Hsla,
 }
 
@@ -54,6 +57,8 @@ impl Palette {
             accent_hover: c(0x48_61_4F),
             on_accent: c(0xFF_FF_FF),
             danger: c(0xB0_3A_30),
+            chords: [c(0x4F_8B_73), c(0xD0_98_2F), c(0x55_82_BF), c(0xC2_61_57)],
+            chord_other: c(0xC3_C7_C4),
             shadow: c(0x1B_1C_1A).opacity(0.10),
         }
     }
@@ -75,6 +80,8 @@ impl Palette {
             accent_hover: c(0xA2_BF_A8),
             on_accent: c(0x13_1A_15),
             danger: c(0xE5_80_72),
+            chords: [c(0x8F_B8_9A), c(0xE0_B4_65), c(0x86_AE_DE), c(0xD9_8F_86)],
+            chord_other: c(0x4D_51_4C),
             shadow: c(0x00_00_00).opacity(0.45),
         }
     }

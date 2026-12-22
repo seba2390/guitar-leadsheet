@@ -6,6 +6,7 @@
 // A GUI app: no console window on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod chord_name;
 mod components;
 mod diagnostics;
 mod diagram;
@@ -55,7 +56,7 @@ fn main() {
         .detach();
         gpui_kit::init(cx);
         menu::install(cx);
-        let bounds = Bounds::centered(None, size(px(1080.), px(860.)), cx);
+        let bounds = Bounds::centered(None, size(px(1280.), px(860.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(720.), px(560.))),

@@ -42,7 +42,7 @@ pub fn scan(dir: &Path) -> Vec<Song> {
                 .unwrap_or(SystemTime::UNIX_EPOCH);
             Some(Song {
                 title: analysis.meta.title.clone(),
-                key: analysis.meta.key.clone(),
+                key: analysis.meta.key_label(),
                 bpm: analysis.meta.bpm,
                 meter: analysis.meta.time_signature(),
                 bars: analysis.bars().len(),

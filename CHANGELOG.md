@@ -5,8 +5,15 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Tab view**: point at a chord name to see its diagram, as it is played at that spot.
-- **Tab view**: scrolling is smooth in long songs; only what is on screen is drawn.
+A redesigned song page that shows the whole song at a glance.
+
+- **Song map**: every bar in the color of its chord, with a frame around the bars on screen. Click or drag on it to go anywhere in the song.
+- **Chords**: the main chords on top, the progression below with each chord in its color, and a panel for the chosen chord: its shape, every bar it is played in (click one to go there), related shapes and the strumming pattern.
+- **Tablature**: up to four bars on a line, and a panel with the shapes of the chords on screen.
+- Point at a chord name in either view to see how it is played at that spot.
+- Scrolling is smooth in long songs; only what is on screen is drawn.
+- Beside a song the sidebar shows only its icons, to leave the song more room; a button brings it back.
+- Key, tempo, meter, tuning and length stand together at the top, and chord names have real flat and sharp signs.
 
 ## [0.1.3] - 2026-12-22
 
