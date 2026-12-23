@@ -79,44 +79,24 @@ The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tit
 
 ## Accuracy
 
-Measured with `bench/` (see its scripts), 0.1.2 against now. The scores of every version, and the larger and more even set of songs that comes next, are in [benchmark/](benchmark/README.md).
+Measured on whole songs, against a full tab of each lined up with its recording. The held-out songs never guide the engine. The songs, the rules and the scores of every version are in [benchmark/](benchmark/README.md); more songs are being added.
 
-- **GuitarSet**, solo acoustic guitar with exact annotations; tuned and trained on players 00–02, scored on players 03–05.
-- **68 held-out recordings**, never tuned on, against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each, with the sheet's chords and key moved to sounding pitch. They were scored three times while this version was made: the first two times the chords had got worse, and the fixes (retuning, how much the band counts) were then set on the tuning songs.
-- **68 tuning recordings** across 30 genres, scored the same way. They guided the settings for band recordings, so their numbers flatter the engine.
-
-| | 0.1.2 | Now |
+| 0.1.3 | 76 tuning songs | 70 held-out songs |
 |---|---|---|
-| GuitarSet: chord root right (share of time) | 78% | 80% |
-| GuitarSet: major/minor right | 82% | 84% |
-| GuitarSet: sevenths right | 78% | 83% |
-| GuitarSet: key right | 80% | 81% |
-| GuitarSet: tempo right (within 4%) | 76% | 83% |
-| GuitarSet: beats (F) | 0.76 | 0.82 |
-| GuitarSet: bar lines (downbeat F) | 0.69 | 0.69 |
-| GuitarSet: meter right | 93% | 90% |
-| GuitarSet: notes (F) | 0.75 | 0.93 |
-| GuitarSet: tab notes on the right string | 90% | 91% |
-| GuitarSet: voicing exactly right | 44% | 53% |
-| GuitarSet: voicing as held (diagram) right | 49% | 59% |
-| Held-out songs: time on chords the sheet uses | 94% | 97% |
-| Held-out songs: chord changes the sheet has (F) | 0.60 | 0.72 |
-| Held-out songs: sevenths vocabulary (F) | 0.73 | 0.76 |
-| Held-out songs: key right | 79% | 77% |
-| Held-out songs: meter right | 97% | 95% |
-| Held-out songs: tempo right (13 with a tempo on the sheet) | 92% | 100% |
-| Tuning songs: time on chords the sheet uses | 91% | 97% |
-| Tuning songs: chord changes the sheet has (F) | 0.59 | 0.74 |
-| Tuning songs: sevenths vocabulary (F) | 0.72 | 0.75 |
-| Tuning songs: key right | 79% | 79% |
-| Tuning songs: meter right | 92% | 88% |
-| Tuning songs: tempo right (16 with a tempo on the sheet) | 75% | 88% |
+| Chord root right (share of time) | 83% | 84% |
+| Major/minor right | 80% | 82% |
+| Sevenths right | 64% | 68% |
+| Key right | 72% | 77% |
+| Time signature right | 76% | 82% |
+| Tempo right (within 4%) | 78% | 74% |
+| Beats (F, within 0.1 s) | 80% | 79% |
+| Bar lines (F, within 0.1 s) | 70% | 76% |
+| Guitar notes (F, within 0.1 s) | 40% | 37% |
+| Notes on the right string | 54% | 49% |
 
-What to keep in mind: community sheets are sometimes simplified or wrong, and a few recordings are pitched away from theirs. Beat This! is scored on GuitarSet with weights that never saw it, while the app uses the ones trained on everything. Its training data and lv-chordia's may include some of the well-known songs. Tab on electric guitar (EGDB: 73–76% of notes on the right string in 0.1.2) was not measured again.
+Most songs have a whole band. Notes are the hardest part there: distorted guitars above all, and other instruments that are taken for the guitar. Songs in 6/8 and 12/8 are often read as 3/4.
 
-Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`, from `bench/rhythm_lab.py`).
-
-Singer-songwriter and rock guitar does best (chords right about 96% of the time on GuitarSet); jazz and funk comping with rootless voicings is still hard, and 6/8 is often read as 3/4.
+Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
 
 ## Releasing
 

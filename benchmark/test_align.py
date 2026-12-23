@@ -48,10 +48,18 @@ class Align(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             audio = play(tab, Path(d) / "a.wav", moved)
             fit, wrong = align.align(tab, audio), align.align(song(2), audio)
+            fine, tight = align.refine(tab, audio, fit)
+            sound = align._attacks(audio)[1]
         starts = np.array([b.start for b in tab.bars])
         off = np.abs(fit(starts) - moved(starts))
         self.assertLess(np.median(off), 0.06)
         self.assertLess(np.percentile(off, 95), 0.15)
+        off = np.abs(fine(starts) - moved(starts))
+        self.assertLess(np.median(off), 0.03)
+        self.assertLess(np.percentile(off, 95), 0.08)
+        late = align.Fit(fine.tab, fine.audio + 0.1, 1, 1, 1, 0)
+        self.assertGreater(tight, 0.4)
+        self.assertLess(align.tightness(tab, sound, late), 0.2)
         self.assertTrue(fit.sure)
         self.assertFalse(wrong.sure)
 

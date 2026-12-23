@@ -151,11 +151,10 @@ def _starts(tab):
 
 
 def refine(tab, audio, fit, reach=0.2):
-    """(the Fit moved so that notes start where they are heard to, how tight it is from 0 to 1).
+    """(the Fit moved so that notes start where they are heard to, its tightness).
 
     Every second of the tab, the eight seconds around it are tried up to `reach` seconds early and
-    late; the path through those tries that is best while changing slowly is the new one. Tight is the
-    share of the song where the loudness of attacks, not used for this, agrees within 45 ms."""
+    late; the path through those tries that is best while changing slowly is the new one."""
     pitched, overall = _attacks(audio)
     fps, starts = SR / FINE, _starts(tab)
     at, pc = np.round(fit(starts[:, 0]) * fps).astype(int), starts[:, 1].astype(int)
@@ -188,9 +187,17 @@ def refine(tab, audio, fit, reach=0.2):
     move = np.interp(fit.tab, centers, np.convolve(np.pad(lags[path] / fps, 1, "edge"), np.ones(3) / 3, "valid"))
     new = Fit(fit.tab, np.maximum.accumulate(fit.audio + move), fit.pace, fit.match, fit.lead, fit.wobble)
 
-    at = np.round(new(starts[:, 0]) * fps).astype(int)
-    spans = np.arange(6.0, max(tab.duration - 6, 6.1), 6.0)
-    w = int(0.12 * fps)
-    lags = np.arange(-w, w + 1)
-    check = around(heard(overall, at), spans, 6.0)
-    return new, float(np.mean(np.abs(lags[np.argmax(check, axis=1)]) <= 0.045 * fps))
+    return new, tightness(tab, overall, new)
+
+
+def tightness(tab, overall, fit):
+    """How much louder attacks are where the tab's notes start than a fifth of a second around them,
+    in standard deviations. Loudness isn't what the fit was made with, so this checks it."""
+    fps = SR / FINE
+    lags = np.arange(-20, 21)
+    when = np.round(fit(np.unique(np.round(_starts(tab)[:, 0], 2))) * fps).astype(int)
+    k = when[(when >= 20) & (when < len(overall) - 28)][:, None] + 4 + lags  # the loudness curve is 4 frames late
+    if not len(k):
+        return 0.0
+    mean = overall[k].mean(axis=0)
+    return float(mean[np.abs(lags) <= 3].max() - mean.mean())

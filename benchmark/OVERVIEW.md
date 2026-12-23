@@ -65,20 +65,20 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 | Tuning | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| standard | 921 | 77% | 457 | 811 |
-| half-step down | 78 | 6% | 39 | 7 |
+| standard | 920 | 77% | 457 | 810 |
+| half-step down | 79 | 7% | 39 | 7 |
 | whole-step down | 14 | 1% | 7 | 0 |
 | lower | 8 | 1% | 4 | 0 |
 | drop | 94 | 8% | 51 | 20 |
-| open/other | 80 | 7% | 41 | 2 |
+| open/other | 80 | 7% | 41 | 3 |
 | 7 or 8 strings | 5 | 0% | 1 | 0 |
 
 ## Capo
 
 | Capo | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| no | 1144 | 95% | 576 | 825 |
-| yes | 56 | 5% | 24 | 15 |
+| no | 1142 | 95% | 575 | 825 |
+| yes | 58 | 5% | 25 | 15 |
 
 ## Released
 
@@ -98,41 +98,40 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 All in percent, higher is better. Scores of different sets can't be compared with each other.
 
-## GuitarSet, players 03-05 (90 takes of solo guitar)
+## Tuning songs of the first batch, 2026-12-23
 
-|  | 0.1.0 | 0.1.1 | 0.1.2 | 0.1.3 |
-| --- | --- | --- | --- | --- |
-| Chord root right (% of time) | 72 | 78 | 78 | 80 |
-| Major/minor right (% of time) | 75 | 82 | 82 | 84 |
-| Sevenths right (% of time) | 70 | 78 | 78 | 83 |
-| Key right (%) | 50 | 80 | 80 | 81 |
-| Time signature right (%) |  |  | 93 | 90 |
-| Tempo right (%) | 68 | 76 | 76 | 83 |
-| Beats (F, %) |  |  | 76 | 82 |
-| Bar lines (F, %) | 63 | 69 | 69 | 69 |
-| Notes (F, %) |  |  | 75 | 93 |
-| Notes on the right string (%) |  | 90 | 90 | 91 |
-| Voicing exactly right (%) | 23 | 44 | 44 | 53 |
-| Voicing as held right (%) | 31 | 49 | 49 | 59 |
+|  | 0.1.3 |
+| --- | --- |
+| Chord root right (% of time) | 82.8 |
+| Major/minor right (% of time) | 80.5 |
+| Sevenths right (% of time) | 63.9 |
+| Key right (%) | 72 |
+| Time signature right (%) | 76.1 |
+| Tempo right (%) | 77.6 |
+| Key right or related (%) | 76.5 |
+| Tempo, or half or double it (%) | 93.4 |
+| Notes someone plays (%) | 56.9 |
+| Main guitar's notes found (%) | 40.5 |
+| Beats (F, %) | 79.5 |
+| Bar lines (F, %) | 70.2 |
+| Notes (F, %) | 40.4 |
+| Notes on the right string (%) | 54.3 |
 
-## The 68 held-out songs of 0.1
+## Held-out songs of the first batch, 2026-12-23
 
-|  | 0.1.0 | 0.1.1 | 0.1.2 | 0.1.3 |
-| --- | --- | --- | --- | --- |
-| Time on chords the sheet uses (%) |  |  | 94 | 97 |
-| Chord changes found (F, %) |  |  | 60 | 72 |
-| Sevenths vocabulary (F, %) |  |  | 73 | 76 |
-| Key right (%) |  |  | 79 | 77 |
-| Time signature right (%) |  |  | 97 | 95 |
-| Tempo right (%) |  |  | 92 | 100 |
-
-## The 68 tuning songs of 0.1
-
-|  | 0.1.0 | 0.1.1 | 0.1.2 | 0.1.3 |
-| --- | --- | --- | --- | --- |
-| Time on chords the sheet uses (%) | 83 | 90 | 91 | 97 |
-| Chord changes found (F, %) | 38 | 58 | 59 | 74 |
-| Sevenths vocabulary (F, %) | 60 | 72 | 72 | 75 |
-| Key right (%) | 45 | 79 | 79 | 79 |
-| Time signature right (%) | 88 | 92 | 92 | 88 |
-| Tempo right (%) | 69 | 75 | 75 | 88 |
+|  | 0.1.3 |
+| --- | --- |
+| Chord root right (% of time) | 84.3 |
+| Major/minor right (% of time) | 81.6 |
+| Sevenths right (% of time) | 68.1 |
+| Key right (%) | 76.8 |
+| Time signature right (%) | 81.7 |
+| Tempo right (%) | 74.3 |
+| Key right or related (%) | 82.3 |
+| Tempo, or half or double it (%) | 87.1 |
+| Notes someone plays (%) | 61 |
+| Main guitar's notes found (%) | 34.1 |
+| Beats (F, %) | 79.4 |
+| Bar lines (F, %) | 75.7 |
+| Notes (F, %) | 37 |
+| Notes on the right string (%) | 48.6 |

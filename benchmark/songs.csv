@@ -30,7 +30,7 @@ dire-straits-sultans-of-swing,Dire Straits,Sultans of Swing,rock,1978,4/4,D mino
 don-henley-the-boys-of-summer,Don Henley,The Boys of Summer,rock,1984,4/4,D# minor,88,half-step down,no,tuning,file,,extra
 eagles-desperado,Eagles,Desperado,rock,1973,4/4,G major,60,standard,no,tuning,estimate,,extra
 eagles-hotel-california,Eagles,Hotel California,rock,1976,4/4,B minor,74,standard,no,tuning,file,,even
-eagles-take-it-to-the-limit,Eagles,Take It to the Limit,rock,1975,3/4,B major,91,standard,no,tuning,file,chords,even
+eagles-take-it-to-the-limit,Eagles,Take It to the Limit,rock,1975,3/4,B major,91,standard,yes,tuning,file,chords,even
 eagles-tequila-sunrise,Eagles,Tequila Sunrise,rock,1973,4/4,G major,110,standard,no,tuning,estimate,,extra
 elton-john-i-guess-thats-why-they-call-it-the-blues,Elton John,I Guess That's Why They Call It the Blues,rock,1983,12/8,C major,60,standard,no,tuning,estimate,,extra
 elton-john-rocket-man,Elton John,Rocket Man,rock,1972,4/4,G minor,69,standard,yes,heldout,file,chords,extra
@@ -56,7 +56,7 @@ grateful-dead-uncle-johns-band,Grateful Dead,Uncle Johns Band,rock,1970,4/4,G ma
 guns-n-roses-civil-war,Guns N' Roses,Civil War,rock,1990,4/4,Eb minor,78,half-step down,no,tuning,estimate,,even
 guns-n-roses-dont-cry,Guns N' Roses,Don't Cry,rock,1991,4/4,G# minor,62,half-step down,no,heldout,file,,even
 guns-n-roses-nightrain,Guns N' Roses,Nightrain,rock,1987,4/4,Eb major,135,half-step down,no,tuning,estimate,,even
-guns-n-roses-november-rain,Guns N' Roses,November Rain,rock,1991,4/4,B major,80,standard,no,tuning,file,chords,even
+guns-n-roses-november-rain,Guns N' Roses,November Rain,rock,1991,4/4,B major,80,half-step down,no,tuning,file,chords,even
 guns-n-roses-paradise-city,Guns N' Roses,Paradise City,rock,1987,4/4,F# major,101,half-step down,no,heldout,file,,even
 guns-n-roses-patience,Guns N' Roses,Patience,rock,1988,4/4,Gb major,121,half-step down,no,heldout,estimate,,even
 guns-n-roses-sweet-child-o-mine,Guns N' Roses,Sweet Child O Mine,rock,1987,4/4,Db major,125,half-step down,no,tuning,file,,even
@@ -111,7 +111,7 @@ neil-diamond-play-me,Neil Diamond,Play Me,rock,1972,3/4,A major,100,standard,no,
 paul-mccartney-maybe-im-amazed,Paul Mccartney,Maybe I'm Amazed,rock,1970,4/4,D major,80,standard,no,tuning,estimate,,extra
 peter-gabriel-solsbury-hill,Peter Gabriel,Solsbury Hill,rock,1977,7/4,B major,102,standard,yes,tuning,file,,even
 pink-floyd-breathe,Pink Floyd,Breathe,rock,1973,4/4,E minor,63,standard,no,tuning,estimate,,extra
-pink-floyd-comfortably-numb,Pink Floyd,Comfortably Numb,rock,1979,4/4,B minor,63,standard,no,tuning,file,chords,extra
+pink-floyd-comfortably-numb,Pink Floyd,Comfortably Numb,rock,1979,4/4,B minor,63,open/other,no,tuning,file,chords,extra
 pink-floyd-eclipse,Pink Floyd,Eclipse,rock,1973,6/8,D major,45,standard,no,tuning,estimate,,extra
 pink-floyd-in-the-flesh,Pink Floyd,In the Flesh,rock,1979,6/8,A major,53,standard,no,tuning,estimate,,extra
 pink-floyd-money,Pink Floyd,Money,rock,1973,mixed,B minor,126,standard,no,heldout,file,,even
@@ -1897,7 +1897,7 @@ ub40-red-red-wine,UB40,Red Red Wine,reggae,1983,4/4,Db major,89,standard,no,tuni
 ziggy-marley-beach-in-hawaii,Ziggy Marley,Beach in Hawaii,reggae,2006,4/4,G major,80,standard,no,heldout,estimate,,even
 ziggy-marley-true-to-myself,Ziggy Marley,True to Myself,reggae,2003,4/4,G major,75,standard,no,tuning,estimate,,even
 al-di-meola-mediterranean-sundance,Al Di Meola,Mediterranean Sundance,latin,1977,4/4,E minor,115,standard,no,heldout,estimate,,even
-alvaro-soler-el-mismo-sol,Alvaro Soler,El Mismo Sol,latin,2015,4/4,G# minor,113,standard,no,heldout,file,,even
+alvaro-soler-el-mismo-sol,Alvaro Soler,El Mismo Sol,latin,2015,4/4,G# minor,113,standard,yes,heldout,file,,even
 alvaro-soler-sofia,Alvaro Soler,Sofia,latin,2016,4/4,D major,128,standard,no,heldout,file,,even
 astor-piazzolla-libertango,Astor Piazzolla,Libertango,latin,1974,4/4,A minor,139,standard,no,tuning,file,chords,even
 aventura-obsesion,Aventura,Obsesion,latin,2002,4/4,C# minor,134,standard,no,tuning,file,,even

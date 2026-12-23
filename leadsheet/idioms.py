@@ -4,9 +4,8 @@ Two sources:
 
 * a hand-written dictionary of standard shapes: the open chords, the CAGED
   barre forms, power chords, and the common jazz shell / drop voicings;
-* shape patterns counted in the GuitarSet takes of players 00-02 (the
-  benchmark's tuning split; players 03-05 are kept out of it), stored in
-  `data/shape_counts.json` by `bench/learn_shapes.py`.
+* shape patterns counted in the GuitarSet takes of players 00-02, stored in
+  `data/shape_counts.json`.
 
 Shapes are compared as patterns: open shapes by their exact frets, movable shapes
 by their frets relative to the lowest fretted note (so every barre position of

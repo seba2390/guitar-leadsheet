@@ -57,6 +57,12 @@ class Scores(unittest.TestCase):
         self.assertEqual((x["notes_p"], x["notes_r"], x["beat_f"]), (1, 0.5, 0))
         self.assertAlmostEqual(got(notes=[{**n, "string": 3} for n in result["notes"]])["string"], 0)
 
+    def test_a_recording_that_starts_late_in_the_tab(self):
+        song, tab, fit, result = made()
+        early = align.Fit(fit.tab, fit.audio - 5, 1.0, 1.0, 1.0, 0.0)  # its first three seconds aren't there
+        moved = [(max(a - 5, 0), b - 5, x) for a, b, x in result["chords"] if b > 5]
+        self.assertAlmostEqual(score.score(song, tab, early, 0.1, {**result, "chords": moved})["majmin"], 1.0, 3)
+
     def test_what_is_not_sure_is_not_scored(self):
         song, tab, fit, result = made()
         x = score.score(replace(song, unscored="key"), tab, fit, 0.1, result)

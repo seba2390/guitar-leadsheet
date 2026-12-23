@@ -6,20 +6,15 @@ from pathlib import Path
 
 SCORES = Path(__file__).resolve().with_name("scores.csv")
 
-SETS = {"guitarset": "GuitarSet, players 03-05 (90 takes of solo guitar)",
-        "songs-0.1-heldout": "The 68 held-out songs of 0.1",
-        "songs-0.1-tuning": "The 68 tuning songs of 0.1",
-        "heldout": "Held-out songs of songs.csv",
-        "tuning": "Tuning songs of songs.csv"}
+SETS = {"batch1-tuning": "Tuning songs of the first batch, 2026-12-23",
+        "batch1-heldout": "Held-out songs of the first batch, 2026-12-23"}
 METRICS = {"root": "Chord root right (% of time)", "majmin": "Major/minor right (% of time)",
-           "sevenths": "Sevenths right (% of time)", "on_sheet": "Time on chords the sheet uses (%)",
-           "changes_f": "Chord changes found (F, %)", "sevenths_f": "Sevenths vocabulary (F, %)",
+           "sevenths": "Sevenths right (% of time)",
            "key": "Key right (%)", "meter": "Time signature right (%)", "tempo": "Tempo right (%)",
            "key_near": "Key right or related (%)", "tempo_level": "Tempo, or half or double it (%)",
            "notes_p": "Notes someone plays (%)", "notes_r": "Main guitar's notes found (%)",
            "beat_f": "Beats (F, %)", "downbeat_f": "Bar lines (F, %)", "notes_f": "Notes (F, %)",
-           "string": "Notes on the right string (%)", "voicing": "Voicing exactly right (%)",
-           "voicing_held": "Voicing as held right (%)"}
+           "string": "Notes on the right string (%)"}
 
 
 @dataclass(frozen=True)
@@ -37,6 +32,13 @@ FIELDS = [f.name for f in fields(Score)]
 def load(path=SCORES):
     with open(path, newline="", encoding="utf-8") as f:
         return [Score(**{**r, "value": float(r["value"])}) for r in csv.DictReader(f)]
+
+
+def save(scores, path=SCORES):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(FIELDS)
+        w.writerows([getattr(s, k) for k in FIELDS] for s in scores)
 
 
 def problems(scores):

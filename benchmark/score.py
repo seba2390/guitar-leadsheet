@@ -6,8 +6,51 @@ import numpy as np
 
 from . import catalog, tabs
 
-TIGHT = 0.6          # below it the tab isn't lined up closely enough to score beats and notes
+TIGHT = 0.4          # align.tightness: about 0.7 when lined up well, 0.3 when 50 ms off here and there
 VOICE = r"voc|vox|voice|sing|lyric|choir"
+
+
+HARTE = {
+    "": "maj", "m": "min", "5": "(1,5)", "7": "7", "maj7": "maj7", "m7": "min7",
+    "m(maj7)": "minmaj7", "6": "maj6", "m6": "min6", "9": "9", "maj9": "maj9", "m9": "min9",
+    "6/9": "maj6(9)", "m6/9": "min6(9)", "7(b9)": "7(b9)", "7(#9)": "7(#9)", "13": "13",
+    "7(b13)": "7(b13)", "m11": "min11", "11": "11", "dim7": "dim7", "m7(b5)": "hdim7", "dim": "dim",
+    "sus4": "sus4", "sus2": "sus2", "7sus4": "sus4(b7)", "aug": "aug", "7(#5)": "aug(b7)",
+    "add9": "maj(9)", "m(add9)": "min(9)", "maj7(#11)": "maj7(#11)", "7(#11)": "7(#11)",
+    "m7(11)": "min7(11)", "maj13": "maj13", "m13": "min13", "7(b9,b13)": "7(b9,b13)",
+    "7(#9,b13)": "7(#9,b13)", "9sus4": "sus4(b7,9)", "maj7sus2": "sus2(7)", "7sus2": "sus2(b7)",
+    "7(b5)": "7(b5)", "add(#11)": "maj(#11)", "7(11)": "7(11)", "6sus2": "sus2(6)", "m7(b9)": "min7(b9)",
+    "13sus4": "sus4(b7,13)", "9(#11)": "9(#11)",
+}
+
+
+def harte(root, quality, bass=None):
+    if root is None:
+        return "N"
+    q = HARTE.get(quality, "maj")
+    lab = f"{catalog.PITCHES[root % 12]}:{q}"
+    if bass is not None and bass % 12 != root % 12:
+        iv = (bass - root) % 12
+        deg = {0: "1", 1: "b2", 2: "2", 3: "b3", 4: "3", 5: "4", 6: "b5", 7: "5",
+               8: "b6", 9: "6", 10: "b7", 11: "7"}[iv]
+        lab += "/" + deg
+    return lab
+
+
+def view(res):
+    """What is scored of the engine's answer."""
+    meta = res["meta"]
+    tonal = meta["tonality"]
+    mode = "minor" if any(m in tonal["mode"] for m in ("Aeolian", "Dorian", "Phrygian", "Locrian")) else "major"
+    return {
+        "beats": res["beats"], "downbeats": res["downbeats"], "bpm": meta["bpm"],
+        "meter": meta["beats_per_bar"], "meter_label": meta["meter"],
+        "key": f"{catalog.PITCHES[tonal['tonic']]} {mode}",
+        "chords": [(s["start"], s["end"], harte(s["root"], s["quality"], s["bass"])) for s in res["segments"]],
+        "shapes": [(s["start"], s["end"], s["shape"]) for s in res["segments"]],
+        "notes": res["tab"],
+        "seconds": sum(meta["timings"].values()),
+    }
 
 
 def beats(tab):
@@ -25,7 +68,7 @@ def chords(tab, fit, result):
     known = tabs.sure_chords(tab)
     if known is None or not result["chords"]:
         return {}
-    ref = [(float(fit(a)), float(fit(b)), x) for a, b, x in known]
+    ref = [(max(float(fit(a)), 0.0), max(float(fit(b)), 0.0), x) for a, b, x in known]  # some start before the recording
     ref = [r for r in ref if r[1] - r[0] > 1e-3]
     a = np.array([r[:2] for r in ref])
     a[1:, 0] = a[:-1, 1]

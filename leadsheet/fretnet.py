@@ -1,6 +1,6 @@
 """FretNet: hears which fret sounds on each string, frame by frame.
 
-A small network trained on GuitarSet (bench/train_fretnet.py): a constant-Q
+A small network trained on GuitarSet: a constant-Q
 spectrogram goes through a few convolutions and a bidirectional GRU, and for
 each of the six strings it gives the probability of every fret (or silence) in
 each frame, plus the probability that a note starts there. Notes come out with

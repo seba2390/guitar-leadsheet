@@ -9,8 +9,10 @@ import argparse
 import json
 import multiprocessing
 import os
+import shutil
 import time
 import traceback
+from pathlib import Path
 
 import numpy as np
 
@@ -22,7 +24,7 @@ RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
 
 def lined_up(sid):
     """(the tab, its Fit to the recording, how tight that is). Worked out once."""
-    tab, saved = tabs.read(catalog.tab_of(sid)), RUNS / sid / "fit.npz"
+    tab, saved = tabs.read(catalog.tab_of(sid)), RUNS / sid / "timing.npz"
     if saved.exists():
         z = np.load(saved)
         return tab, align.Fit(z["tab"], z["audio"], *map(float, z["rest"][:4])), float(z["rest"][4])
@@ -32,13 +34,35 @@ def lined_up(sid):
     return tab, fit, tight
 
 
+separating = None  # how many may separate at once: more run out of graphics memory, and then it takes minutes
+
+
+def _start(gate):
+    global separating
+    separating = gate
+
+
+SAME = ("cents.txt", "feat_beatthis_final0.npz", "feat_downbeats.npz", "feat_chords.npz", "feat_lvchordia.npz",
+        "feat_key.npz")  # what the networks hear in the whole recording, whichever way the guitar is separated
+
+
 def listen(sid, options):
-    """What the app would make of the recording."""
+    """What the app would make of the recording. With the option stems=<name>, of the guitar that is
+    already in stems/<name>/mix, made by another separator."""
     from leadsheet import engine, separate
-    out = RUNS / sid
+    out, other = RUNS / sid, options.pop("stems", None)
     mix = separate.extract_audio(recordings.audio_of(sid), out / "mix.wav")
-    guitar = separate.separate(mix, out / "stems", device="auto")["guitar"]
-    return engine.bench_view(engine.analyze_audio(mix, guitar, out, sid, options, progress=lambda *_: None))
+    if other:
+        guitar, base, out = out / "stems" / other / "mix" / "guitar.wav", out, out / other
+        for f in [f for name in SAME for f in base.glob(f"**/{name}") if f.relative_to(base).parts[0] != other]:
+            to = out / f.relative_to(base)
+            if not to.exists() and (len(f.relative_to(base).parts) == 1 or f.parent.name.startswith("retuned")):
+                to.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, to)
+    else:
+        with separating:
+            guitar = separate.separate(mix, out / "stems", device="auto")["guitar"]
+    return score.view(engine.analyze_audio(mix, guitar, out, sid, options, progress=lambda *_: None))
 
 
 def one(job):
@@ -73,21 +97,43 @@ def table(songs, results):
     return out
 
 
+def record(tag, version, batch):
+    """Keep a run as the scores of a version: results/<version>-<batch>.json and lines in scores.csv."""
+    import datetime
+    from . import scores
+    songs = json.loads((RESULTS / f"{tag}.json").read_text())["songs"]
+    split = {s.id: s.split for s in catalog.load()}
+    kept = Path(__file__).resolve().parent / "results" / f"{version}-{batch}.json"
+    kept.parent.mkdir(exist_ok=True)
+    lines = [f"{json.dumps(i)}: " + json.dumps({k: round(v, 4) for k, v in songs[i]["scores"].items()}) for i in sorted(songs)]
+    kept.write_text("{\n" + ",\n".join(lines) + "\n}\n")
+    today = datetime.date.today().isoformat()
+    new = [scores.Score(today, version, f"{batch}-{s}", m, round(v, 1)) for s in catalog.SPLITS for m in METRICS
+           for v, n in [average([r for i, r in songs.items() if split[i] == s], m)] if n]
+    scores.save([x for x in scores.load() if (x.version, x.set) not in {(n.version, n.set) for n in new}] + new)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--set", choices=("all", *catalog.SPLITS), default="all")
-    ap.add_argument("--only", default="", help="songs whose id has this in it")
+    ap.add_argument("--only", default="", help="songs whose id has this in it, or a file of ids")
     ap.add_argument("--tag", default="last")
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value")
     ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--record", metavar="VERSION", help="don't run: keep the results of --tag as this version's scores")
+    ap.add_argument("--batch", default="batch1")
     a = ap.parse_args()
-    rows = recordings.links()
+    if a.record:
+        return record(a.tag, a.record, a.batch)
+    rows, listed = recordings.links(), Path(a.only).read_text().split() if a.only and Path(a.only).is_file() else None
+    wanted = lambda sid: sid in listed if listed is not None else a.only in sid
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
-             and recordings.audio_of(s.id) and a.only in s.id and a.set in ("all", s.split)]
+             and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()
-    with multiprocessing.get_context("spawn").Pool(a.jobs) as pool:
+    spawn = multiprocessing.get_context("spawn")
+    with spawn.Pool(a.jobs, _start, (spawn.Semaphore(3),)) as pool:
         for sid, got, error in pool.imap_unordered(one, [(s, options) for s in songs]):
             if error:
                 print(f"!! {sid}\n{error}", flush=True)

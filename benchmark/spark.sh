@@ -13,7 +13,7 @@ on() {
     LEADSHEET_GUITARNET=\$HOME/leadsheet-bench/models/guitar-gaps-paper-version-12200_iterations.pth; $*"
 }
 ssh "$host" "mkdir -p $to/$data"
-rsync -az --delete --exclude __pycache__ --exclude /$data --exclude /bench/data --exclude /bench/runs leadsheet benchmark bench "$host:$to/"
+rsync -az --delete --exclude __pycache__ --exclude /$data leadsheet benchmark "$host:$to/"
 rsync -az --include '*.gp' --include '*.gpx' --include '*.json' --include youtube.csv --exclude '*' $data/ "$host:$to/$data/"
 on python -W ignore -m benchmark fetch 2>/dev/null || true
 there=$(ssh "$host" "cd $to/$data && ls")

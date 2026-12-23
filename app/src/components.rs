@@ -216,7 +216,7 @@ pub struct Separation {
     /// How fast it is, 1 (slowest) to 4 (fastest), for the row's meter.
     pub speed: u8,
     /// How right the chords come out on band recordings, 1 to 4, from the
-    /// song benchmark (`bench/songs.py`): six stems 0.814 vs 0.825 for
+    /// song benchmark of 0.1.2: six stems 0.814 vs 0.825 for
     /// Demucs, no separation 0.839 vs 0.876 on 18 songs (chord changes 0.45
     /// vs 0.54). Fine-tuned is not measured yet: shown as Demucs, which
     /// it refines.

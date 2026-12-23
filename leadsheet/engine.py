@@ -393,20 +393,3 @@ def _merge_same(segs):
             continue
         out.append(s)
     return out
-
-
-def bench_view(res):
-    """The fields the benchmark scores."""
-    from bench import metrics
-    meta = res["meta"]
-    tonal = meta["tonality"]
-    mode = "minor" if any(m in tonal["mode"] for m in ("Aeolian", "Dorian", "Phrygian", "Locrian")) else "major"
-    return {
-        "beats": res["beats"], "downbeats": res["downbeats"], "bpm": meta["bpm"],
-        "meter": meta["beats_per_bar"], "meter_label": meta["meter"],
-        "key": f"{PC[tonal['tonic']]} {mode}",
-        "chords": [(s["start"], s["end"], metrics.harte(s["root"], s["quality"], s["bass"])) for s in res["segments"]],
-        "shapes": [(s["start"], s["end"], s["shape"]) for s in res["segments"]],
-        "notes": res["tab"],
-        "seconds": sum(meta["timings"].values()),
-    }

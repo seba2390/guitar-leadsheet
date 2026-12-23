@@ -6,6 +6,7 @@ decision: the decisions are made later, jointly, in `chords`, `meter` and
 lets the cheap part be tuned against the benchmark.
 """
 import warnings
+import os
 from pathlib import Path
 
 import numpy as np
@@ -18,8 +19,15 @@ def _cache_npz(path: Path, fn, fresh=False):
         with np.load(path, allow_pickle=False) as z:
             return {k: z[k] for k in z.files}
     data = fn()
-    np.savez_compressed(path, **data)
+    _save(path, data)
     return data
+
+
+def _save(path, data):
+    """Written under another name first, so that stopping halfway leaves no broken file."""
+    part = path.with_name(f"{path.stem}.{os.getpid()}.part.npz")
+    np.savez_compressed(part, **data)
+    os.replace(part, path)
 
 
 def downbeat_activations(wav: Path, out: Path, fresh=False) -> np.ndarray:
@@ -96,7 +104,7 @@ def fretnet(wav: Path, out: Path, fresh=False, device=None):
         d = np.load(npz)
         return {"frets": d["frets"].astype(np.float32), "onsets": d["onsets"].astype(np.float32)}
     frets, onsets, _ = fn.predict(wav, device)
-    np.savez_compressed(npz, frets=frets.astype(np.float16), onsets=onsets.astype(np.float16))
+    _save(npz, {"frets": frets.astype(np.float16), "onsets": onsets.astype(np.float16)})
     return {"frets": frets, "onsets": onsets}
 
 

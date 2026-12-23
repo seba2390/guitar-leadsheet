@@ -80,6 +80,5 @@ are still `estimate`; its own files replace them first.
   the engine fails; every key, tempo range and common tuning present.
 - Recordings, tabs and links never go into the repository.
 
-The sets named `songs-0.1` in `scores.csv` are the 136 songs of versions 0.1.0 to 0.1.3, measured against
-community chord sheets. They are gone since 2026-12-23; only their scores are kept, and they can't be
-compared with those of the songs here. `bench/` measures on GuitarSet.
+Versions up to 0.1.3 were also measured on other songs and on GuitarSet. That is gone since 2026-12-23, as the
+scores can't be compared; it is in git's history.

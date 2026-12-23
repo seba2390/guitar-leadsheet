@@ -56,6 +56,7 @@ class Track:
     tuning: tuple  # MIDI pitches of the open strings, lowest first
     capo: int
     notes: list = field(default_factory=list)
+    program: int = None  # its General MIDI sound: 24 to 31 are guitars
 
 
 @dataclass
@@ -310,7 +311,8 @@ def read(path):
             props.setdefault(p.get("name"), p)
         tuning = tuple(map(int, (props["Tuning"].findtext("Pitches") or "").split())) if "Tuning" in props else ()
         capo = int(props["CapoFret"].findtext("Fret") or 0) if "CapoFret" in props else 0
-        track = Track((tr.findtext("Name") or "").strip(), tuning, capo)
+        sound = tr.findtext("Sounds/Sound/MIDI/Program") or tr.findtext("GeneralMidi/Program")
+        track = Track((tr.findtext("Name") or "").strip(), tuning, capo, program=int(sound) if sound else None)
         items = {x.get("id"): x for x in tr.iter("Item") if x.get("id") is not None and x.get("name") is not None}
         found, ringing = [], {}
         for i, bar in zip(order, bars):
@@ -456,13 +458,17 @@ def tuning(pitches):
 
 
 def main_guitar(tab):
-    """The guitar that plays in the most bars."""
+    """The guitar that plays in the most bars. Tabs write other instruments on six strings too."""
     def bars(t):
         return len({round(n.start, 1) // 2 for n in t.notes})
-    skip = r"vocal|vox|voice|sing|bass|drum|perc|piano|key|organ|synth|string|violin|viola|cello|choir|horn|sax|" \
-           r"trumpet|flute|brass|@\$"
+    sung = r"vocal|vox|voice|sing|choir|@\$"
+    other = r"bass|drum|perc|piano|key|organ|synth|string|violin|viola|cello|horn|sax|trumpet|flute|brass"
+    def guitar(t):
+        if re.search(sung, t.name, re.I) or not t.notes:
+            return False
+        return t.program in range(24, 32) if t.program is not None else not re.search(other, t.name, re.I)
     tracks = [t for t in tab.tracks if len(t.tuning) >= 6 and all(t.tuning)]
-    guitars = [t for t in tracks if t.notes and not re.search(skip, t.name, re.I)]
+    guitars = [t for t in tracks if guitar(t)]
     named = [t for t in tracks if "Chords" in t.name]
     return max(guitars, key=bars) if guitars else (named or tracks or [None])[0]
 
