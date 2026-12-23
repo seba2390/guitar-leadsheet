@@ -2,7 +2,7 @@
 
 Written by `python -m benchmark overview`; don't edit it by hand.
 
-**1200 songs** by 637 artists: 600 for tuning, 600 held out. The traits of 0 are read from the song's own files; the other 1200 are estimates.
+**1200 songs** by 637 artists: 600 for tuning, 600 held out. The traits of 4 are read from the song's own files; the other 1196 are estimates.
 
 ## Genre and time signature
 
@@ -17,10 +17,10 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | Country | 80 | 13 | 8 | 0 | 101 |
 | Blues | 61 | 1 | 35 | 2 | 99 |
 | Soul, funk & disco | 65 | 0 | 34 | 1 | 100 |
-| Jazz & standards | 76 | 13 | 6 | 5 | 100 |
+| Jazz & standards | 76 | 14 | 5 | 5 | 100 |
 | Reggae & ska | 99 | 0 | 1 | 0 | 100 |
 | Latin | 63 | 26 | 10 | 0 | 99 |
-| **All** | 825 | 86 | 193 | 96 | 1200 |
+| **All** | 825 | 87 | 192 | 96 | 1200 |
 
 ## Mode
 
@@ -33,7 +33,7 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 | Tonic | Songs | Share | Held out |
 | --- | --- | --- | --- |
-| C | 148 | 12% | 87 |
+| C | 149 | 12% | 88 |
 | C# | 51 | 4% | 20 |
 | D | 159 | 13% | 84 |
 | D# | 59 | 5% | 35 |
@@ -42,7 +42,7 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | F# | 57 | 5% | 18 |
 | G | 130 | 11% | 60 |
 | G# | 32 | 3% | 16 |
-| A | 176 | 15% | 80 |
+| A | 175 | 15% | 79 |
 | A# | 68 | 6% | 31 |
 | B | 74 | 6% | 38 |
 
@@ -50,9 +50,9 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 | Tempo (BPM) | Songs | Share | Held out |
 | --- | --- | --- | --- |
-| under 70 | 188 | 16% | 86 |
-| 70-89 | 253 | 21% | 140 |
-| 90-109 | 272 | 23% | 131 |
+| under 70 | 187 | 16% | 85 |
+| 70-89 | 254 | 21% | 140 |
+| 90-109 | 272 | 23% | 132 |
 | 110-139 | 277 | 23% | 136 |
 | 140 and up | 210 | 18% | 107 |
 
@@ -72,8 +72,8 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 | Capo | Songs | Share | Held out |
 | --- | --- | --- | --- |
-| no | 1143 | 95% | 575 |
-| yes | 57 | 5% | 25 |
+| no | 1144 | 95% | 575 |
+| yes | 56 | 5% | 25 |
 
 ## Released
 

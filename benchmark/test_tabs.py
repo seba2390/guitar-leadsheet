@@ -1,0 +1,130 @@
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from . import catalog, intake, tabs
+
+
+def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64", minor=False, sharps=0):
+    """Write a small .gp. A bar: (time, extra xml, chord id or None, [(rhythm id, midi, string, fret, tie)])."""
+    masters, bar_xml, voices, beats, notes = [], [], [], [], []
+    for i, (time, extra, chord, played) in enumerate(bars):
+        masters.append(f"<MasterBar><Key><AccidentalCount>{sharps}</AccidentalCount><Mode>"
+                       f"{'Minor' if minor else 'Major'}</Mode></Key><Time>{time}</Time><Bars>{i}</Bars>{extra}</MasterBar>")
+        bar_xml.append(f'<Bar id="{i}"><Voices>{i} -1 -1 -1</Voices></Bar>')
+        ids = []
+        for j, (rhythm, midi, string, fret, tie) in enumerate(played):
+            n = len(notes)
+            notes.append(f'<Note id="{n}">{"<Tie origin=%sfalse%s destination=%strue%s/>" % (*chr(34) * 4,) if tie else ""}'
+                         f'<Properties><Property name="Fret"><Fret>{fret}</Fret></Property><Property name="Midi">'
+                         f'<Number>{midi}</Number></Property><Property name="String"><String>{string}</String>'
+                         f'</Property></Properties></Note>')
+            head = f"<Chord>{chord}</Chord>" if chord is not None and j == 0 else ""
+            ids.append(str(len(beats)))
+            beats.append(f'<Beat id="{len(beats)}">{head}<Rhythm ref="{rhythm}"/><Notes>{n}</Notes></Beat>')
+        voices.append(f'<Voice id="{i}"><Beats>{" ".join(ids)}</Beats></Voice>')
+    marks = "".join("<Automation><Type>Tempo</Type><Bar>{}</Bar><Position>{}</Position><Value>{} {}</Value>"
+                    "<Linear>{}</Linear></Automation>".format(*t.split()) for t in tempos)
+    fifth = '<Degree interval="Fifth" alteration="Perfect" omitted="false"/>'
+    items = "".join(f'<Item id="{k}" name="{name}"><Chord><KeyNote step="{name[0]}" accidental="Natural"/>'
+                    f'<BassNote step="{bass}" accidental="Natural"/>{deg}</Chord></Item>' for k, (name, bass, deg) in
+                    enumerate([("G", "G", '<Degree interval="Third" alteration="Major" omitted="false"/>' + fifth),
+                               ("Em7", "E", '<Degree interval="Seventh" alteration="Minor" omitted="false"/>' + fifth),
+                               ("C/G", "G", '<Degree interval="Third" alteration="Major" omitted="false"/>' + fifth)]))
+    xml = (f"<GPIF><Score><Title>T</Title><Artist>A</Artist><Album/></Score><MasterTrack><Automations>{marks}"
+           f"</Automations></MasterTrack><Tracks><Track id='0'><Name>Guitar</Name><Property name='CapoFret'><Fret>{capo}"
+           f"</Fret></Property><Property name='Tuning'><Pitches>{tuning}</Pitches></Property><Items>{items}</Items>"
+           f"</Track></Tracks><MasterBars>{''.join(masters)}</MasterBars><Bars>{''.join(bar_xml)}</Bars>"
+           f"<Voices>{''.join(voices)}</Voices><Beats>{''.join(beats)}</Beats><Notes>{''.join(notes)}</Notes><Rhythms>"
+           '<Rhythm id="0"><NoteValue>Whole</NoteValue></Rhythm><Rhythm id="1"><NoteValue>Half</NoteValue></Rhythm>'
+           '<Rhythm id="2"><NoteValue>Half</NoteValue><AugmentationDot count="1"/></Rhythm><Rhythm id="3"><NoteValue>'
+           'Quarter</NoteValue><PrimaryTuplet><Num>3</Num><Den>2</Den></PrimaryTuplet></Rhythm></Rhythms></GPIF>')
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("Content/score.gpif", xml)
+    return path
+
+
+G = (0, 55, 3, 0, False)
+START, END = '<Repeat start="true" end="false" count="0"/>', '<Repeat start="false" end="true" count="2"/>'
+
+
+class Tabs(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = Path(d.name)
+
+    def read(self, *a, **k):
+        return tabs.read(gp(self.dir / "x.gp", *a, **k))
+
+    def heads(self, *extras):
+        """The bars played, by number, when each has the given markings."""
+        t = self.read([("4/4", f"<Section><Text>{i}</Text></Section>{x}", 0, [G]) for i, x in enumerate(extras)])
+        return "".join(b.section for b in t.bars)
+
+    def test_playing_order(self):
+        self.assertEqual(self.heads("", START, END, ""), "012123")
+        self.assertEqual(self.heads(START, "<AlternateEndings>1</AlternateEndings>" + END,
+                                    "<AlternateEndings>2</AlternateEndings>", ""), "01023")
+        self.assertEqual(self.heads("", "<Directions><Target>Fine</Target></Directions>",
+                                    "<Directions><Jump>DaCapoAlFine</Jump></Directions>"), "01201")
+        self.assertEqual(self.heads("", "<Directions><Target>Segno</Target></Directions>",
+                                    "<Directions><Jump>DaCoda</Jump></Directions>",
+                                    "<Directions><Jump>DaSegnoAlCoda</Jump></Directions>",
+                                    "<Directions><Target>Coda</Target></Directions>"), "0123124")
+
+    def test_time_follows_the_tempo(self):
+        t = self.read([("4/4", "", 0, [G]), ("4/4", "", 0, [G]), ("6/8", "", 0, [G])],
+                      ["0 0 60 2 false", "1 0.5 120 2 false", "2 0 60 3 false"])
+        self.assertEqual([round(b.end, 3) for b in t.bars], [4.0, 7.0, 9.0])
+        glide = self.read([("4/4", "", 0, [G]), ("4/4", "", 0, [G])], ["0 0 60 2 true", "1 0 120 2 false"])
+        self.assertAlmostEqual(glide.bars[0].end, 2.7726, 3)  # 4 ln 2
+
+    def test_chords_sound_a_capo_higher(self):
+        bars = [("4/4", "", 0, [(0, 57, 3, 0, False)]), ("4/4", "", 1, [(0, 54, 2, 2, False)]),
+                ("4/4", "", 2, [(0, 57, 3, 0, False)])]
+        t = self.read(bars, capo=2)
+        self.assertEqual([c[2] for c in t.chords], ["A:(1,3,5)", "F#:(1,b3,5,b7)", "D:(1,3,5)/5"])
+        self.assertEqual((t.names, t.shift, tabs.traits(t)["capo"]), (["G", "Em7", "C/G"], 2, "yes"))
+
+    def test_written_chords_that_already_sound(self):
+        # capo 2, but the names are what sounds: the notes are those of G, E minor and C
+        bars = [("4/4", "", 0, [(0, 59, 3, 2, False)]), ("4/4", "", 1, [(0, 64, 5, 0, False)]),
+                ("4/4", "", 2, [(0, 60, 4, 0, False)])]
+        self.assertEqual(self.read(bars, capo=2).shift, 0)
+
+    def test_notes(self):
+        t = self.read([("4/4", "", 0, [(1, 55, 3, 0, False), (1, 55, 3, 0, True)]), ("4/4", "", 0, [(3, 57, 3, 2, False)] * 3)])
+        self.assertEqual([(round(n.start, 2), round(n.end, 2), n.fret) for n in t.tracks[0].notes],
+                         [(0, 4, 0), (4, 4.67, 2), (4.67, 5.33, 2), (5.33, 6, 2)])
+
+    def test_traits(self):
+        t = self.read([("6/8", "", 0, [(2, 55, 3, 0, False)])] * 9 + [("4/4", "", 0, [G])], ["0 0 105 2 false"],
+                      tuning="38 45 50 55 59 64", minor=True, sharps=-3)
+        self.assertEqual(tabs.traits(t), {"meter": "6/8", "key": "C minor", "bpm": 70, "tuning": "drop", "capo": "no"})
+        self.assertEqual(tabs.meter(self.read([("4/4", "", 0, [G]), ("3/4", "", 0, [G])])), "mixed")
+        for pitches, name in {(39, 44, 49, 54, 58, 63): "half-step down", (36, 43, 48, 53, 57, 62): "drop",
+                              (38, 43, 50, 55, 59, 62): "open/other", (35, 40, 45, 50, 55, 59, 64): "7 or 8 strings",
+                              (36, 41, 46, 51, 55, 60): "lower"}.items():
+            self.assertEqual(tabs.tuning(pitches), name)
+
+    def test_import(self):
+        songs = [next(s for s in catalog.load() if s.split == "tuning")]
+        artist, title = songs[0].id.split("-", 1)
+        gp(self.dir / "some name.gp", [("3/4", "", 0, [(2, 55, 3, 0, False)])], sharps=1)
+        url = f"https://tabs.ultimate-guitar.com/tab/{artist}/{title}-official-1"
+        (self.dir / "some name.gp.meta.json").write_text(json.dumps({"source_url": url}))
+        gp(self.dir / "alone.gp", [("4/4", "", 0, [G])])
+        (self.dir / "broken.gp").write_text("not a tab")
+        (self.dir / "broken.gp.meta.json").write_text(json.dumps({"source_url": url}))
+        data = self.dir / "data"
+        [new], lines = intake.take(songs, self.dir, data)
+        self.assertEqual((new.meter, new.key, new.bpm, new.traits, new.year), ("3/4", "G major", 60, "file", songs[0].year))
+        self.assertEqual(sorted(f.name for f in data.iterdir()), [f"{new.id}.gp", f"{new.id}.json"])
+        self.assertEqual(sum("skipped" in x for x in lines), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

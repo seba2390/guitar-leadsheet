@@ -21,6 +21,12 @@ PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 _SPELLED = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#", "Cb": "B", "E#": "F", "B#": "C", "Fb": "E"}
 
 
+def pitch(key):
+    """The tonic of "Db minor", spelled as in PITCHES."""
+    name = key.split()[0]
+    return _SPELLED.get(name, name)
+
+
 @dataclass(frozen=True)
 class Song:
     id: str           # artist-title, as in the link: jeff-buckley-hallelujah
@@ -34,7 +40,7 @@ class Song:
     tuning: str       # one of TUNINGS
     capo: str         # "yes" or "no"
     split: str        # "tuning": may guide the engine. "heldout": only ever scored
-    traits: str       # "estimate": year to capo are from memory. "file": read from the song's own files
+    traits: str       # "estimate": meter to capo are from memory. "file": read from the song's .gp
 
     @property
     def meter_class(self):
@@ -42,8 +48,7 @@ class Song:
 
     @property
     def tonic(self):
-        name = self.key.split()[0]
-        return _SPELLED.get(name, name)
+        return pitch(self.key)
 
     @property
     def mode(self):

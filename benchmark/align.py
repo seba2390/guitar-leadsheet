@@ -1,0 +1,119 @@
+"""Line a tab up with its recording: which second of the audio each second of the tab is."""
+from dataclasses import dataclass
+
+import numpy as np
+
+SR, HOP = 22050, 2205  # ten frames a second
+
+
+@dataclass
+class Fit:
+    tab: np.ndarray    # seconds in the tab, rising
+    audio: np.ndarray  # the same moments in the recording
+    pace: float        # recording seconds per tab second, over the whole song
+    match: float       # how alike the pitches are along the way, 0 to about 1.5
+    chance: float      # the same with the tab moved to the other key that fits best
+
+    @property
+    def lead(self):
+        """How much better the right key fits than any other. A wrong song or key has about none."""
+        return self.match - self.chance
+
+    def __call__(self, t):
+        return np.interp(t, self.tab, self.audio)
+
+
+def _unit(c):
+    return c / np.maximum(np.linalg.norm(c, axis=0, keepdims=True), 1e-6)
+
+
+def tab_features(tab):
+    """Pitch classes sounding (12) and starting (12), ten times a second."""
+    n = int(np.ceil(tab.duration * SR / HOP)) + 1
+    on, off, fps = np.zeros((12, n)), np.zeros((12, n)), SR / HOP
+    for track in tab.tracks:
+        if not any(track.tuning):  # drums
+            continue
+        for note in track.notes:
+            a, z = note.start * fps, max(note.end, note.start + 0.1) * fps
+            i, j = min(int(np.ceil(a)), n - 1), min(int(np.ceil(z)), n)
+            on[note.midi % 12, i:j] += np.exp(-np.arange(j - i) / (1.5 * fps))
+            off[note.midi % 12, min(int(round(a)), n - 1)] += 1
+    return _smooth(on, off)
+
+
+def audio_features(path):
+    import librosa
+    y, _ = librosa.load(str(path), sr=SR, mono=True)
+    q = np.abs(librosa.cqt(y, sr=SR, hop_length=512, fmin=librosa.note_to_hz("C2"), n_bins=72,
+                           tuning=librosa.estimate_tuning(y=y, sr=SR)))
+    q = np.log1p(20 * q / (np.percentile(q, 99) + 1e-9))
+    rise = np.maximum(np.diff(q, axis=1, prepend=q[:, :1]), 0)
+    t, grid = np.arange(q.shape[1]) * 512 / SR, np.arange(0, len(y) / SR, HOP / SR)
+    on, off = (np.stack([np.interp(grid, t, row) for row in x.reshape(6, 12, -1).sum(axis=0)]) for x in (q, rise))
+    return _smooth(on, off)
+
+
+def _smooth(on, off):
+    k = np.array([0.25, 0.5, 1.0, 0.5, 0.25])
+    off = np.stack([np.convolve(r, k, "same") for r in off])
+    on = np.sqrt(on)
+    return np.vstack([_unit(on - on.min(axis=0)), 0.7 * _unit(off) * (off.sum(axis=0) > 1e-3)])
+
+
+def _up(t, k):
+    """The features of the tab k semitones higher."""
+    return np.vstack([np.roll(t[:12], k, axis=0), np.roll(t[12:], k, axis=0)])
+
+
+def _straight(t, a):
+    """For each of the twelve keys, the best fit at one constant pace: (likeness, pace, start frame)."""
+    n, m = t.shape[1], a.shape[1]
+    best = [(-1.0, 1.0, 0)] * 12
+    size = 1 << int(np.ceil(np.log2(m + 1.2 * n + 1)))
+    fa = np.fft.rfft(a, size)
+    for pace in np.arange(0.85, 1.1501, 0.0025):
+        k = int(n * pace)
+        ft = np.conj(np.fft.rfft(np.stack([np.interp(np.arange(k) / pace, np.arange(n), row) for row in t]), size))
+        lags = np.arange(-k // 3, m - k // 2)
+        for up in range(12):
+            r = np.fft.irfft((fa * _up(ft, up)).sum(axis=0), size)[lags % size] / k
+            j = int(np.argmax(r))
+            best[up] = max(best[up], (float(r[j]), float(pace), int(lags[j])))
+    return best
+
+
+def _follow(t, a, pace, start, room):
+    """The best path near a constant pace: (likeness, audio frame of each tab frame)."""
+    n, m, w = t.shape[1], a.shape[1], int(room * SR / HOP)
+    base, d = np.round(start + pace * np.arange(n)).astype(int), np.arange(-w, w + 1)
+    at = base[:, None] + d
+    like = np.where((at >= 0) & (at < m), np.einsum("fi,fid->id", t, a[:, np.clip(at, 0, m - 1)]), 0.0)
+    # moving a frame off the pace costs a little, so that the path does so only where the music does
+    step, total, back = 0.25, like[0].copy(), np.zeros((n, len(d)), dtype=np.int8)
+    for i in range(1, n):
+        ways = np.stack([np.r_[-np.inf, total[:-1]] - step, total, np.r_[total[1:], -np.inf] - step])
+        k = np.argmax(ways, axis=0)
+        back[i], total = k - 1, like[i] + ways[k, np.arange(len(d))]
+    j, y, match = int(np.argmax(total)), np.empty(n), 0.0
+    for i in range(n - 1, -1, -1):
+        y[i] = start + pace * i + d[j]
+        match += like[i, j] / n
+        j += back[i, j]
+    return float(match), y
+
+
+def align(tab, audio, room=10.0):
+    """The Fit of a tab to a recording, which may start earlier and end later than the tab. The tab's
+    tempo may be off by 15%, and the player may drift `room` seconds from a constant pace."""
+    a = audio_features(audio)
+    t = tab_features(tab)
+    keys = _straight(t, a)
+    _, pace, start = keys[0]
+    match, y = _follow(t, a, pace, start, room)
+    k = max(range(1, 12), key=lambda k: keys[k][0])
+    chance, _ = _follow(_up(t, k), a, *keys[k][1:], room)
+    x, y = np.arange(len(y)) * HOP / SR, y * HOP / SR
+    kernel = np.hanning(43)[1:-1]  # tempo wanders slowly: smooth over about two seconds
+    drift = np.convolve(np.pad(y - pace * x, 20, "edge"), kernel / kernel.sum(), "valid")
+    return Fit(x, np.maximum.accumulate(pace * x + drift), pace, match, chance)

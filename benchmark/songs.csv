@@ -16,7 +16,7 @@ dire-straits-brothers-in-arms,Dire Straits,Brothers in Arms,rock,1985,4/4,G# min
 dire-straits-romeo-and-juliet,Dire Straits,Romeo and Juliet,rock,1980,4/4,F major,88,open/other,no,heldout,estimate
 dire-straits-sultans-of-swing,Dire Straits,Sultans of Swing,rock,1978,4/4,D minor,149,standard,no,tuning,estimate
 don-henley-the-boys-of-summer,Don Henley,The Boys of Summer,rock,1984,4/4,F# minor,88,standard,no,tuning,estimate
-eagles-hotel-california,Eagles,Hotel California,rock,1976,4/4,B minor,74,standard,yes,tuning,estimate
+eagles-hotel-california,Eagles,Hotel California,rock,1976,4/4,B minor,74,standard,no,tuning,file
 eagles-take-it-to-the-limit,Eagles,Take It to the Limit,rock,1975,3/4,C major,90,standard,no,tuning,estimate
 elton-john-rocket-man,Elton John,Rocket Man,rock,1972,4/4,Bb major,68,standard,no,heldout,estimate
 elvis-presley-are-you-lonesome-tonight,Elvis Presley,Are You Lonesome Tonight,rock,1960,3/4,C major,75,standard,no,heldout,estimate
@@ -131,7 +131,7 @@ gorillaz-clint-eastwood,Gorillaz,Clint Eastwood,alt,2001,4/4,Eb minor,84,standar
 gorillaz-feel-good-inc,Gorillaz,Feel Good Inc,alt,2005,4/4,Eb minor,139,standard,no,heldout,estimate
 interpol-evil,Interpol,Evil,alt,2004,4/4,F major,124,standard,no,tuning,estimate
 jeff-buckley-grace,Jeff Buckley,Grace,alt,1994,6/8,E minor,64,drop,no,heldout,estimate
-jeff-buckley-hallelujah,Jeff Buckley,Hallelujah,alt,1994,12/8,C major,56,standard,yes,tuning,estimate
+jeff-buckley-hallelujah,Jeff Buckley,Hallelujah,alt,1994,6/8,C major,69,standard,yes,tuning,file
 jeff-buckley-lover-you-shouldve-come-over,Jeff Buckley,Lover You Shouldve Come Over,alt,1994,12/8,D major,47,standard,no,tuning,estimate
 london-grammar-hey-now,London Grammar,Hey Now,alt,2013,4/4,Bb minor,95,standard,no,heldout,estimate
 london-grammar-strong,London Grammar,Strong,alt,2013,4/4,Bb major,78,standard,no,tuning,estimate
@@ -478,7 +478,7 @@ shawn-mendes-mercy,Shawn Mendes,Mercy,pop,2016,12/8,B major,74,standard,no,heldo
 shawn-mendes-stitches,Shawn Mendes,Stitches,pop,2015,4/4,C# minor,150,standard,yes,tuning,estimate
 sia-chandelier,Sia,Chandelier,pop,2014,4/4,Bb minor,117,standard,no,tuning,estimate
 sia-elastic-heart,Sia,Elastic Heart,pop,2013,4/4,D minor,130,standard,no,heldout,estimate
-sia-snowman,Sia,Snowman,pop,2017,12/8,Db major,105,standard,no,tuning,estimate
+sia-snowman,Sia,Snowman,pop,2017,6/8,Db major,70,standard,no,tuning,file
 sixpence-none-the-richer-kiss-me,Sixpence None the Richer,Kiss Me,pop,1997,4/4,Eb major,100,standard,no,heldout,estimate
 skeeter-davis-the-end-of-the-world,Skeeter Davis,The End of the World,pop,1962,12/8,Bb major,70,standard,no,heldout,estimate
 stephen-sanchez-until-i-found-you,Stephen Sanchez,Until I Found You,pop,2021,12/8,Bb major,67,standard,no,heldout,estimate
@@ -957,7 +957,7 @@ laufey-the-christmas-waltz,Laufey,The Christmas Waltz,jazz,2021,3/4,F major,100,
 louis-armstrong-what-a-wonderful-world,Louis Armstrong,What a Wonderful World,jazz,1967,12/8,F major,72,standard,no,heldout,estimate
 miles-davis-so-what,Miles Davis,So What,jazz,1959,4/4,D minor,136,standard,no,tuning,estimate
 misc-christmas-o-holy-night,Misc Christmas,O Holy Night,jazz,,12/8,C major,60,standard,no,heldout,estimate
-misc-christmas-silent-night,Misc Christmas,Silent Night,jazz,,6/8,A major,50,standard,no,heldout,estimate
+misc-christmas-silent-night,Misc Christmas,Silent Night,jazz,,3/4,C major,100,standard,no,heldout,file
 misc-christmas-what-child-is-this,Misc Christmas,What Child Is This,jazz,,3/4,E minor,90,standard,no,tuning,estimate
 misc-soundtrack-mission-impossible-theme,Misc Soundtrack,Mission Impossible Theme,jazz,1967,5/4,G minor,160,standard,no,heldout,estimate
 misc-soundtrack-the-godfather-love-theme,Misc Soundtrack,The Godfather Love Theme,jazz,1972,4/4,C minor,70,standard,no,tuning,estimate

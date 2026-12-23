@@ -10,13 +10,27 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `data/` | Each song's `<id>.gp` and `<id>.json`. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the order of `songs.csv`. Local only. |
+| `data/youtube.csv` | Where each song's recording is, and how sure the match is. Local only. |
 
 ```bash
 python -m benchmark             # check both files and print the balance
 python -m benchmark overview    # rewrite OVERVIEW.md
 python -m benchmark missing     # songs whose files aren't in data/ yet
-python -m unittest benchmark.test_benchmark
+python -m benchmark import DIR  # take in the .gp and .json files of a folder
+python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align
 ```
+
+`import` copies each file to `data/` and replaces the song's estimates with what the tab says. It
+finds the song by `source_url` in the `.json`, so file names don't matter; `X.gp` goes with
+`X.gp.meta.json`, `X.gp.json` or `X.json`. The originals stay where they are. It prints what
+changed, marks with `!` where the two files disagree, and skips what it can't read.
+
+`tabs.py` reads a tab: bars, chords and notes in playing order (repeats, endings and codas followed),
+in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
+
+`align.py` finds where each moment of the tab is in the recording, by comparing the pitches (needs
+librosa). `Fit.lead` is how much better the tab's own key fits than any other: near or below zero
+means a wrong recording, such as a live version, and the song must not be scored on it.
 
 ## Columns of songs.csv
 
@@ -25,13 +39,13 @@ python -m unittest benchmark.test_benchmark
 | `id` | `artist-title`, as in the tab's link. Names the files in `data/`. Never changes. |
 | `artist`, `title` | For people to read. |
 | `genre` | One of twelve; the names are in `catalog.py`. |
-| `year` | First release of this recording. Empty: not known. |
-| `meter` | `4/4`, `3/4`, `6/8`, ..., or `mixed` when it changes within the song. |
+| `year` | First release of this recording, from memory: the files don't have it. Empty: not known. |
+| `meter` | `4/4`, `3/4`, `6/8`, ..., or `mixed` when no kind of meter has 85% of the song. |
 | `key` | As it sounds, not as fingered with a capo. |
 | `bpm` | Of the beat that is felt: the dotted quarter in 6/8 and 12/8. |
 | `tuning`, `capo` | Of the main guitar. |
 | `split` | `tuning` or `heldout`, see below. |
-| `traits` | `estimate`: year to capo were filled in from memory. `file`: read from the song's own files. |
+| `traits` | `estimate`: meter to capo were filled in from memory. `file`: read from the song's `.gp`. |
 
 **Estimates only serve to balance the list.** Nothing may be scored against a song whose traits
 are still `estimate`; its own files replace them first.

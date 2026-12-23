@@ -1,17 +1,24 @@
 import sys
 from collections import Counter
 
-from . import catalog, overview, scores
+from . import catalog, intake, overview, scores
 
 
-def main(cmd="check"):
-    if cmd not in ("check", "overview", "missing"):
-        sys.exit("python -m benchmark [check | overview | missing]")
+def main(cmd="check", *folder):
+    if cmd not in ("check", "overview", "missing", "import") or len(folder) != (cmd == "import"):
+        sys.exit("python -m benchmark [check | overview | missing | import <folder>]")
     songs, history = catalog.load(), scores.load()
     wrong = catalog.problems(songs) + scores.problems(history)
     if wrong:
         sys.exit("\n".join(wrong))
-    if cmd == "overview":
+    if cmd == "import":
+        songs, lines = intake.take(songs, folder[0])
+        print("\n".join(lines) or f"no .gp files in {folder[0]}")
+        wrong = catalog.problems(songs)
+        if wrong:
+            sys.exit("\n".join(["songs.csv not changed:", *wrong]))
+        catalog.save(songs)
+    if cmd in ("overview", "import"):
         overview.FILE.write_text(overview.text(songs, history), encoding="utf-8")
         print("wrote", overview.FILE)
     elif cmd == "missing":
@@ -27,4 +34,4 @@ def main(cmd="check"):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:2])
+    main(*sys.argv[1:])
