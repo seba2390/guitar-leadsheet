@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import chords, features, fretnet, harmony, meter, pitch, shapes, spelling, tab
+from . import chords, features, fingering, fretnet, harmony, meter, pitch, shapes, spelling, tab
 
 PC = harmony.PC_SHARP
 
@@ -144,9 +144,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
     tab_notes = None
     if fnet is not None:
-        w_ear = float(options.get("w_ear", 0.4))
-        tab_notes = tab.assign(notes, None, None, tab_params,
-                               heard=lambda n: w_ear * fretnet.string_costs(n, fnet["frets"])) if notes else []
+        tab_notes = tab.assign(notes, None, None, tab_params, heard=_string_costs(notes, fnet, options)) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)
     allowed = chords._allowed(params["detail"])
     cand_list = []
@@ -359,6 +357,17 @@ def _voicing_salience(bp, t0, t1, w_events=0.7):
             ev[n["pitch"] - 21] += ov * n["amp"]
     return ((1 - w_events) * post / max(post.max(), 1e-6)
             + w_events * ev / max(ev.max(), 1e-6))
+
+
+def _string_costs(notes, fnet, options):
+    """What each string costs for a note: how it sounds (FretNet) and, with "w_hand", where
+    guitarists play such notes (fingering)."""
+    w_ear, w_hand = float(options.get("w_ear", 0.4)), float(options.get("w_hand", 0.0))
+    hand = {}
+    if w_hand and fingering.available():
+        can = [n for n in notes if tab.TUNING[0] <= n["pitch"] <= tab.TUNING[-1] + fingering.FRETS]
+        hand = {(n["start"], n["pitch"]): w_hand * c for n, c in zip(can, fingering.string_costs(can))}
+    return lambda n: w_ear * fretnet.string_costs(n, fnet["frets"]) + hand.get((n["start"], n["pitch"]), 0.0)
 
 
 def _bass_note(notes, t0, t1):
