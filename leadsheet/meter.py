@@ -29,11 +29,12 @@ def track(act, options=None):
     beats = tracked[:, 0]
     pos = tracked[:, 1].astype(int)
     bpb = int(pos.max())
-    in_two = None
+    regrouped = None
     if bpb == 3 and choice in AUTO:
-        in_two = compound_beats(act, beats, pos, float(options.get("half_bar", 0.6)), float(options.get("alternate", 0.15)))
-    if in_two is not None:
-        beats, pos, bpb = *in_two, 2
+        regrouped = regroup(act, beats, pos, float(options.get("half_bar", 0.6)), float(options.get("alternate", 0.15)))
+    if regrouped is not None:
+        beats, pos, bpb = regrouped
+    in_two = bpb == 2 and regrouped is not None
     ibi = float(np.median(np.diff(beats)))
     # the tracker needs a beat or two to lock on: extend the grid back to the start
     # (and on to the end) so the first and last chords have beats too
@@ -67,12 +68,12 @@ def track(act, options=None):
     label, unit, bpm = f"{bpb}/4", 4, 60.0 / ibi
     # Compound (6/8, 12/8) when beats split in three evenly. Swing also puts
     # weight on the last third but little on the middle one: that stays 4/4.
-    compound = in_two is not None or choice in ("6/8", "9/8", "12/8") or (
+    compound = in_two or choice in ("6/8", "9/8", "12/8") or (
         choice in AUTO and sub["triplet"] > 0.62 and sub["even"] > 0.6
         and bpb != 3)  # 9/8 is rare: three beats in triplets are nearly always a 3/4 with swing
     feel = "straight"
     shuffle_bpm = float(options.get("shuffle_bpm", 95))
-    if compound and in_two is None and choice in AUTO and 60.0 / ibi >= shuffle_bpm:
+    if compound and not in_two and choice in AUTO and 60.0 / ibi >= shuffle_bpm:
         # a fast beat split in three is written 4/4 with a shuffle feel; 12/8 and
         # 6/8 are for slow triplet music (ballads, slow blues)
         compound, feel = False, "shuffle"
@@ -86,12 +87,13 @@ def track(act, options=None):
             "swing": sub["swing"], "triplet": sub["triplet"], "feel": feel}
 
 
-def compound_beats(act, beats, pos, half_bar=0.6, alternate=0.15):
-    """6/8 that was tracked in threes: (beats, positions) in two, or None when it is 3/4 after all.
+def regroup(act, beats, pos, half_bar=0.6, alternate=0.15):
+    """6/8 that was tracked in threes: (beats, positions, beats in a bar) in two, or None when it is 3/4 after all.
 
     Either the bar is right, but there is as much going on halfway through it as on beats two and
     three, where a waltz has nothing; or what was tracked are the eighths, so that each "bar" is one
-    beat, and then every other one is stronger."""
+    beat, and then every other one is stronger. (Six eighths can be a slow waltz too: then the third
+    and fifth are stronger than the fourth.)"""
     bars = beats[pos == 1]
     if len(bars) < 8:
         return None
@@ -105,11 +107,18 @@ def compound_beats(act, beats, pos, half_bar=0.6, alternate=0.15):
     third = (third + np.mean(peak(both, bars[:-1] + 2 / 3 * length))) / 2
     if half > half_bar * third:
         new = np.sort(np.concatenate([bars, bars[:-1] + length / 2]))
-        return new, np.arange(len(new)) % 2 + 1
+        return new, np.arange(len(new)) % 2 + 1, 2
     strong = peak(act[:, 1], bars)
     even, odd = np.median(strong[::2]), np.median(strong[1::2])
     if np.median(length) < 60 / 45 and abs(even - odd) > alternate * (even + odd):
-        return bars, (np.arange(len(bars)) + (odd > even)) % 2 + 1
+        first = int(odd > even)
+        a = bars[first:-2:2]
+        long = bars[first + 2::2][:len(a)] - a
+        second, middle, third = (np.mean(peak(both, a + f * long)) for f in (1 / 3, 1 / 2, 2 / 3))
+        if (second + third) / 2 > 1.2 * middle:
+            new = np.sort(np.concatenate([a, a + long / 3, a + 2 * long / 3]))
+            return new, np.arange(len(new)) % 3 + 1, 3
+        return bars, (np.arange(len(bars)) + first) % 2 + 1, 2
     return None
 
 
