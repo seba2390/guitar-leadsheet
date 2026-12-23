@@ -26,7 +26,7 @@ def made(meter="4/4", beat=0.5, count=4):
     t = np.array([0.0, tab.duration])
     fit = align.Fit(t, t + 2, 1.0, 1.0, 1.0, 0.0)
     result = {"beats": [n.start + 2 for n in notes], "downbeats": [b.start + 2 for b in bars], "bpm": 60 / beat,
-              "meter_label": meter, "key": "G major", "chords": [(a + 2, b + 2, x) for a, b, x in chords],
+              "meter_label": meter, "key": "G major", "shapes": [], "chords": [(a + 2, b + 2, x) for a, b, x in chords],
               "notes": [{"start": n.start + 2, "end": n.end + 2, "pitch": n.midi, "string": 2} for n in notes]}
     song = catalog.Song("a-b", "A", "B", "rock", None, meter, "G major", round(60 / beat), "standard", "no", "tuning", "file")
     return song, tab, fit, result
@@ -39,7 +39,7 @@ class Scores(unittest.TestCase):
             song, tab, fit, result = made(*kind)
             got = score.score(song, tab, fit, 1.0, result)
             self.assertEqual(set(got), {"root", "majmin", "sevenths", "key", "key_near", "meter", "tempo", "tempo_level",
-                                        "beat_f", "downbeat_f", "notes_p", "notes_r", "notes_f", "string"})
+                                        "beat_f", "downbeat_f", "notes_p", "notes_r", "notes_f", "string"})  # single notes: no voicings
             for k, v in got.items():
                 self.assertAlmostEqual(v, 1.0, 3, f"{k} in {kind[0]}")
 
@@ -62,6 +62,20 @@ class Scores(unittest.TestCase):
         early = align.Fit(fit.tab, fit.audio - 5, 1.0, 1.0, 1.0, 0.0)  # its first three seconds aren't there
         moved = [(max(a - 5, 0), b - 5, x) for a, b, x in result["chords"] if b > 5]
         self.assertAlmostEqual(score.score(song, tab, early, 0.1, {**result, "chords": moved})["majmin"], 1.0, 3)
+
+    def test_voicings(self):
+        song, tab, fit, result = made()
+        shapes = {"G": (3, 2, 0, 0, 0, 3), "E": (0, 2, 2, 0, 0, 0), "C": (None, 3, 2, 0, 1, 0), "D": (None, None, 0, 2, 3, 2)}
+        held = [[tabs.Note(a, b, k, f, tabs.STANDARD[k] + f) for k, f in enumerate(shapes[x[0]]) if f is not None]
+                for a, b, x in tab.chords]
+        strummed = replace(tab, tracks=[tabs.Track("Guitar", tabs.STANDARD, 0, sum(held, []))])
+        right = [(a + 2, b + 2, list(shapes[x[0]])) for a, b, x in tab.chords]
+        self.assertEqual(score.voicings(strummed, fit, {"shapes": right}), {"voicing": 1, "voicing_notes": 1})
+        barre = [(a, b, [3, 5, 5, 4, 3, 3] if s[0] == 3 else s) for a, b, s in right]  # G as a barre chord
+        x = score.voicings(strummed, fit, {"shapes": barre})
+        self.assertAlmostEqual(x["voicing"], 0.75)
+        self.assertTrue(0.75 < x["voicing_notes"] < 1)
+        self.assertEqual(score.voicings(tab, fit, {"shapes": right}), {})  # one note at a time is no voicing
 
     def test_what_is_not_sure_is_not_scored(self):
         song, tab, fit, result = made()

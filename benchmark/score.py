@@ -136,6 +136,42 @@ def notes(tab, fit, result):
     return out
 
 
+def voicings(tab, fit, result):
+    """What the chord diagrams get right. In each chord the tab names, its main guitar's shape is the fret
+    held longest on every string that sounds a tenth of the time; it takes three strings to be one."""
+    main = tabs.main_guitar(tab)
+    if main is None or not main.notes or not result["shapes"]:
+        return {}
+    plain = tuple(main.tuning) == tabs.STANDARD and not main.capo
+    played = sorted(main.notes, key=lambda n: n.start)
+    starts = np.array([n.start for n in played])
+    longest = max(n.end - n.start for n in played)
+    total = same = agree = 0.0
+    for a, b, _ in tab.chords:
+        held = {}
+        for n in played[np.searchsorted(starts, a - longest):np.searchsorted(starts, b)]:
+            both = min(n.end, b) - max(n.start, a)
+            if both > 0.05:
+                frets = held.setdefault(n.string, {})
+                frets[n.fret, n.midi] = frets.get((n.fret, n.midi), 0) + both
+        shape = {k: max(v, key=v.get) for k, v in held.items() if sum(v.values()) >= 0.1 * (b - a)}
+        x, y = float(fit(a)), float(fit(b))
+        over = [(min(y, e) - max(x, s), frets) for s, e, frets in result["shapes"]]
+        if len(shape) < 3 or y <= max(x, 0):
+            continue
+        total += y - x
+        most, got = max(over, key=lambda o: o[0])
+        if most <= 0:
+            continue
+        got = {k: fret for k, fret in enumerate(got) if fret is not None}
+        same += (y - x) * (got == {k: fret for k, (fret, _) in shape.items()})
+        ours, theirs = {tabs.STANDARD[k] + fret for k, fret in got.items()}, {midi for _, midi in shape.values()}
+        agree += (y - x) * len(ours & theirs) / len(ours | theirs)
+    if total < 20:
+        return {}
+    return {"voicing_notes": agree / total, **({"voicing": same / total} if plain else {})}
+
+
 def key(song, result):
     if "key" in song.unscored.split():
         return {}
@@ -147,4 +183,4 @@ def score(song, tab, fit, tight, result):
     """One song's numbers; what its files don't say for sure is left out."""
     tight = tight >= TIGHT
     return {**chords(tab, fit, result), **key(song, result), **rhythm(song, tab, fit, result, tight),
-            **(notes(tab, fit, result) if tight else {})}
+            **({**notes(tab, fit, result), **voicings(tab, fit, result)} if tight else {})}

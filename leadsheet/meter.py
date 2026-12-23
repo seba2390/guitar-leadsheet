@@ -6,8 +6,8 @@ told from simple ones by how each beat divides: in threes or in twos.
 """
 import numpy as np
 
-METERS = {"auto": [3, 4], "2/4": [2], "3/4": [3], "4/4": [4], "5/4": [5], "6/8": [2], "7/4": [7],
-          "12/8": [4], "9/8": [3], "auto+odd": [3, 4, 5, 7]}
+AUTO = ("auto", "auto+odd")  # the same since odd meters are always looked for; older settings have the second
+METERS = {"2/4": [2], "3/4": [3], "4/4": [4], "5/4": [5], "6/8": [2], "7/4": [7], "12/8": [4], "9/8": [3]}
 
 
 def track(act, options=None):
@@ -15,7 +15,7 @@ def track(act, options=None):
 
     options = options or {}
     choice = options.get("meter", "auto")
-    bars = METERS.get(choice, [3, 4])
+    bars = METERS.get(choice, [3, 4, 5, 7])
     min_bpm = float(options.get("min_bpm", 55))
     max_bpm = float(options.get("max_bpm", 215))
     dbn = DBNDownBeatTrackingProcessor(beats_per_bar=bars, fps=100, min_bpm=min_bpm, max_bpm=max_bpm)
@@ -29,6 +29,11 @@ def track(act, options=None):
     beats = tracked[:, 0]
     pos = tracked[:, 1].astype(int)
     bpb = int(pos.max())
+    in_two = None
+    if bpb == 3 and choice in AUTO:
+        in_two = compound_beats(act, beats, pos, float(options.get("half_bar", 0.6)), float(options.get("alternate", 0.15)))
+    if in_two is not None:
+        beats, pos, bpb = *in_two, 2
     ibi = float(np.median(np.diff(beats)))
     # the tracker needs a beat or two to lock on: extend the grid back to the start
     # (and on to the end) so the first and last chords have beats too
@@ -62,11 +67,12 @@ def track(act, options=None):
     label, unit, bpm = f"{bpb}/4", 4, 60.0 / ibi
     # Compound (6/8, 12/8) when beats split in three evenly. Swing also puts
     # weight on the last third but little on the middle one: that stays 4/4.
-    compound = choice in ("6/8", "9/8", "12/8") or (
-        choice in ("auto", "auto+odd") and sub["triplet"] > 0.62 and sub["even"] > 0.6)
+    compound = in_two is not None or choice in ("6/8", "9/8", "12/8") or (
+        choice in AUTO and sub["triplet"] > 0.62 and sub["even"] > 0.6
+        and bpb != 3)  # 9/8 is rare: three beats in triplets are nearly always a 3/4 with swing
     feel = "straight"
     shuffle_bpm = float(options.get("shuffle_bpm", 95))
-    if compound and choice in ("auto", "auto+odd") and 60.0 / ibi >= shuffle_bpm:
+    if compound and in_two is None and choice in AUTO and 60.0 / ibi >= shuffle_bpm:
         # a fast beat split in three is written 4/4 with a shuffle feel; 12/8 and
         # 6/8 are for slow triplet music (ballads, slow blues)
         compound, feel = False, "shuffle"
@@ -78,6 +84,33 @@ def track(act, options=None):
             "first_downbeat": first, "downbeat_strength": strength.tolist(),
             "bpm": round(bpm, 1), "meter": label, "beat_unit": unit,
             "swing": sub["swing"], "triplet": sub["triplet"], "feel": feel}
+
+
+def compound_beats(act, beats, pos, half_bar=0.6, alternate=0.15):
+    """6/8 that was tracked in threes: (beats, positions) in two, or None when it is 3/4 after all.
+
+    Either the bar is right, but there is as much going on halfway through it as on beats two and
+    three, where a waltz has nothing; or what was tracked are the eighths, so that each "bar" is one
+    beat, and then every other one is stronger."""
+    bars = beats[pos == 1]
+    if len(bars) < 8:
+        return None
+
+    def peak(x, times):
+        at = np.round(np.asarray(times) * 100).astype(int)
+        return np.array([x[max(i - 3, 0): i + 4].max(initial=0.0) for i in at])
+
+    both, length = act[:, 0] + act[:, 1], np.diff(bars)
+    half, third = (np.mean(peak(both, bars[:-1] + f * length)) for f in (1 / 2, 1 / 3))
+    third = (third + np.mean(peak(both, bars[:-1] + 2 / 3 * length))) / 2
+    if half > half_bar * third:
+        new = np.sort(np.concatenate([bars, bars[:-1] + length / 2]))
+        return new, np.arange(len(new)) % 2 + 1
+    strong = peak(act[:, 1], bars)
+    even, odd = np.median(strong[::2]), np.median(strong[1::2])
+    if np.median(length) < 60 / 45 and abs(even - odd) > alternate * (even + odd):
+        return bars, (np.arange(len(bars)) + (odd > even)) % 2 + 1
+    return None
 
 
 def subdivision(act, beats):
@@ -138,7 +171,7 @@ def grid_features(act, beats, notes, phases, bpb, bpm, ratio):
 
 
 def tempo_model():
-    """The fitted grid chooser (bench/rhythm_lab.py fit), or None."""
+    """The fitted grid chooser, or None."""
     import json
     from pathlib import Path
     f = Path(__file__).with_name("data") / "tempo_choice.json"

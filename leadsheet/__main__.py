@@ -28,7 +28,7 @@ def main():
     ap.add_argument("--detail", default="full", choices=["triads", "sevenths", "full"],
                     help="chord symbols: triads only, up to sevenths, or full extensions")
     ap.add_argument("--meter", default="auto",
-                    help="auto, auto+odd (also 5/4, 7/4), or a fixed 2/4, 3/4, 4/4, 6/8, 9/8, 12/8")
+                    help="auto, or a fixed 2/4, 3/4, 4/4, 6/8, 9/8, 12/8")
     ap.add_argument("--tab", action=argparse.BooleanOptionalAction, default=True,
                     help="every note on a staff with its tab below (default), or --no-tab: a chord chart only")
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value (advanced)")
