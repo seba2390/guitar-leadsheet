@@ -8,6 +8,7 @@ demucs==4.1.0
 beat-this==1.1.0    # beats and bar lines; its weights come from leadsheet.weights
 lv-chordia==1.1.0   # chords with sevenths; its weights are in the package
 librosa>=0.10
+safetensors         # Dettato's weights
 scipy
 certifi
 soundfile

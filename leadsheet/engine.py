@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import (chordnamer, chords, features, fingering, fretnet, harmony, keyfinder, meter, pitch, shapes, spelling, tab,
+from . import (chordnamer, chords, features, fingering, fretnet, harmony, keyfinder, meter, notechooser, pitch, shapes, spelling, tab,
                tuning, tuningfinder, voicing)
 
 PC = harmony.PC_SHARP
@@ -63,6 +63,7 @@ def listen(mix, guitar, out, options, fresh=False):
         keyp=features.key_probabilities(mix, out, fresh),
         second=second,
         guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second),
+        band=features.whole_band(guitar, out, fresh, dev) if options.get("notes", "chosen") != "merged" else None,
         fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
         if options.get("fretnet", "on") != "off" else None)
 
@@ -138,6 +139,9 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             if s2 > best_s:
                 best_s, grid = s2, g2
     rh, beats, intervals, feats, bpb, phase, beat_pos, path, scores, nscore = grid
+    if net.band is not None:  # the chords and the tempo were found with the notes that are surest; the tab gets those a player would write
+        notes = notechooser.choose(guitar_net["all"], net.band, net.second, beats, beat_pos, options.get("note_model"),
+                                   keep=float(options.get("keep_notes", notechooser.KEEP)))
     w_rep = float(options.get("w_rep", 0.5))
     if w_rep and len(beats) > 16:  # once the bars are settled: what the same place says in the other verses
         scores, nscore = chords.pooled(scores, nscore, w_rep)

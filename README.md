@@ -64,7 +64,7 @@ python3.11 -m venv .venv
 cd app && cargo run --release
 ```
 
-The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --title "Artist - Song"`. The first run downloads the two models that are not in a package (`python -m leadsheet.weights` does only that). Options: `--no-tab` (a chart of the chords only), `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...), `--tuning` (`auto`, `standard` or the strings from the lowest, like `"D A D G B E"`), `--capo` (`auto` or its fret) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libasound2-dev`, `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
+The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --title "Artist - Song"`. The first run downloads the three models that are not in a package (`python -m leadsheet.weights` does only that). Options: `--no-tab` (a chart of the chords only), `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...), `--tuning` (`auto`, `standard` or the strings from the lowest, like `"D A D G B E"`), `--capo` (`auto` or its fret) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libasound2-dev`, `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
 
 ### A second listener
 
@@ -72,9 +72,10 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 ## How it works
 
-[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the notes. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) can listen along (see below). A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
+[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the guitar's notes and [Dettato](https://github.com/kobimusic/dettato) those of the whole band. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) can listen along (see below). A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
 
 - decodes chords beat by beat from all of that evidence, weighed by a small network that learned from tabs, with changes cheaper on strong beats and one decision per chord and song on whether it has a seventh, and names each with as much detail as you choose (C, C7, C7(#9));
+- chooses which of all the notes heard belong in the tab: many small decision trees, learned from tabs, weigh how clearly each network hears a note, what sounds with it, where it falls in the beat and how the other verses go;
 - finds the guitar's tuning and capo from its lowest notes, the chords, the kind of guitar and the bass (with MuScriptor; a song often doesn't give it away, so it is taken for standard unless something else is likely, and you can set it yourself). Strings, frets and shapes are then chosen as that guitar has them;
 - picks each voicing from every playable shape on the neck (about 380,000): the one that shares the most notes with what a small network, learned from tabs, thinks the guitarist holds;
 - finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
@@ -115,4 +116,4 @@ It sets the version, dates the changelog section, runs fmt and clippy, opens a p
 
 ## License
 
-MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. MuScriptor, which is not included, is CC BY-NC 4.0. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).
+MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. Dettato is Apache 2.0. MuScriptor, which is not included, is CC BY-NC 4.0. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).

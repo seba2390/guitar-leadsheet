@@ -117,9 +117,24 @@ def second_listener(mix: Path, out: Path, fresh=False, device=None):
     return mn.notes(_cache_npz(kept, lambda: mn.predict(mix, device), fresh and mn.available()))
 
 
+def whole_band(wav: Path, out: Path, fresh=False, device=None):
+    """What Dettato hears of every instrument (dettato.predict), or None when it isn't there and can't be
+    downloaded: a song must not fail for it."""
+    from . import dettato
+    kept = out / "feat_dettato_maps.npz"
+    if not kept.exists():
+        try:
+            dettato.fetch()
+        except (OSError, RuntimeError) as e:
+            print(f"the tab does without Dettato: {e}", flush=True)
+            return None
+    heard = _cache_npz(kept, lambda: {k: v.astype(np.float16) for k, v in dettato.predict(wav, device).items()}, fresh)
+    return {k: v.astype(np.float32) for k, v in heard.items()}
+
+
 def guitar_notes(wav: Path, out: Path, fresh=False, device=None, onset_threshold=0.4, second=None):
     """What the guitar network hears: the probability that each of 88 notes sounds
-    and starts (frames x 88, with frame times), and the note events. `second`: another
+    and starts (frames x 88, with frame times), the note events, and all of its output. `second`: another
     transcriber's notes, to merge with them (ensemble)."""
     from . import ensemble
     from . import guitarnet as gn
@@ -133,4 +148,4 @@ def guitar_notes(wav: Path, out: Path, fresh=False, device=None, onset_threshold
     else:
         notes = gn.notes(data, onset_threshold)
     return {"note": data["frame"], "onset": data["onset"], "times": np.arange(len(data["frame"]), dtype=np.float32) / gn.FPS,
-            "notes": notes}
+            "notes": notes, "all": data}

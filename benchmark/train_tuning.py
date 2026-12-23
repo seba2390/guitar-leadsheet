@@ -40,7 +40,7 @@ def look(song):
     seen, real = [], finder.find
     finder.find = lambda second, segments, _=None: seen.append((second, segments)) or tuning.Guitar()
     try:
-        run.analyze(song.id, {"key": "rules", "hand_model": "none", "voicing": "library"})
+        run.analyze(song.id, {"key": "rules", "hand_model": "none", "voicing": "library", "notes": "merged"})
     finally:
         finder.find = real
     if not seen[0][0]:

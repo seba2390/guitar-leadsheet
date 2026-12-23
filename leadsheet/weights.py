@@ -43,8 +43,8 @@ def fetch(url, path, sha256):
 
 
 def main():
-    from . import beatnet, guitarnet
-    for net in (guitarnet, beatnet):
+    from . import beatnet, dettato, guitarnet
+    for net in (guitarnet, dettato, beatnet):
         print("Successfully downloaded", net.fetch().name, flush=True)
 
 

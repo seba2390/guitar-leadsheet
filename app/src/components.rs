@@ -45,7 +45,7 @@ pub enum Kind {
 const MB: u64 = 1_000_000;
 
 /// What setup puts into the engine's folder.
-pub const ENGINE: [Part; 9] = [
+pub const ENGINE: [Part; 10] = [
     Part {
         kind: Kind::Separation,
         name: "Demucs 4.1",
@@ -94,6 +94,15 @@ pub const ENGINE: [Part; 9] = [
         link: "https://huggingface.co/xavriley/midi-transcription-models",
         license: "MIT",
         size: Some(99 * MB),
+    },
+    Part {
+        kind: Kind::Notes,
+        name: "Dettato",
+        note: "Hears the notes of the whole band; what it, the guitar's own network and the \
+               beat agree on goes into the tab (KobiMusic, 2026)",
+        link: "https://github.com/kobimusic/dettato",
+        license: "Apache-2.0",
+        size: Some(61 * MB),
     },
     Part {
         kind: Kind::Library,

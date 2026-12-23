@@ -7,7 +7,7 @@ What the model gets in the app is not one guitarist's notes: two thirds are othe
 part of what it learns from is the engine's own notes of the recordings, on the strings the tab gives
 them; the rest is the tabs' guitars with the tab's other players mixed in, notes left out and false ones
 added, each with the sound of a real note of that pitch on that string.
-Run it after benchmark.run has heard the songs; held-out songs are never opened.
+Run it after benchmark.run has heard the songs and benchmark.train_notes has made its five models; held-out songs are never opened.
 """
 import argparse
 import hashlib
@@ -67,7 +67,8 @@ def heard(song):
     if tight < score.TIGHT or main is None or len(main.tuning) != 6:
         return None
     guitar = Guitar(score.opens(main), main.capo)
-    found = [n for n in run.analyze(song.id, {"clues": "1", "key": "rules", "hand_model": "none", **run.known(tab)}).get("heard", ())
+    found = [n for n in run.analyze(song.id, {"clues": "1", "key": "rules", "hand_model": "none", **run.known(tab),
+                                             "note_model": run.unseen(song.artist)["note_model"]}).get("heard", ())
              if min(guitar.open) <= n["pitch"] <= max(guitar.open) + MAX_FRET]
     strings = np.full(len(found), NOBODY)
     place = {id(n): i for i, n in enumerate(found)}
@@ -135,7 +136,8 @@ def band(song, rng, bank):
 def train(songs, recordings, steps=STEPS, seed=0):
     import torch
     torch.manual_seed(seed)
-    rng, net, bank = np.random.default_rng(seed), fingering.build(), sounds(recordings)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    rng, net, bank = np.random.default_rng(seed), fingering.build().to(device), sounds(recordings)
     best = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-2)
     pace = torch.optim.lr_scheduler.OneCycleLR(best, 4e-3, total_steps=steps)
     share = np.sqrt([sum(len(g[0]) for g in s[1]) for s in songs])
@@ -156,14 +158,14 @@ def train(songs, recordings, steps=STEPS, seed=0):
             at = order[keep]
             w, r = fingering.inputs(start[at], pitch[at], length[at], None if ear is None else ear[keep], opens)
             whole[i, :len(at)], real[i, :len(at)], want[i, :len(at)] = w, r, string[at]
-        loss = torch.nn.functional.cross_entropy(net(torch.from_numpy(whole), torch.from_numpy(real)).reshape(-1, 6),
-                                                 torch.from_numpy(want).reshape(-1), ignore_index=NOBODY)
+        loss = torch.nn.functional.cross_entropy(net(torch.from_numpy(whole).to(device), torch.from_numpy(real).to(device)).reshape(-1, 6),
+                                                 torch.from_numpy(want).to(device).reshape(-1), ignore_index=NOBODY)
         best.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         best.step()
         pace.step()
-    return net.eval()
+    return net.cpu().eval()
 
 
 def right(net, recording):
@@ -203,7 +205,8 @@ def main():
         recordings = [r for r in pool.map(_heard, [s for s in known if (run.RUNS / s.id / "timing.npz").exists()], chunksize=1) if r]
         print(f"{len(songs)} tabs, {len(recordings)} recordings", flush=True)
         if not args.save:
-            done = pool.map(check, [(k, songs, recordings) for k in range(FOLDS)], chunksize=1)
+            with spawn.Pool(3) as few:  # they may share a graphics card
+                done = few.map(check, [(k, songs, recordings) for k in range(FOLDS)], chunksize=1)
     if args.save:
         torch.save({k: v.half() for k, v in train(songs, recordings).state_dict().items()}, fingering.WEIGHTS)
         return print("wrote", fingering.WEIGHTS)

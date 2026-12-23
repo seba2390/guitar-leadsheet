@@ -30,7 +30,7 @@ def look(song):
     seen, real = [], keyfinder.find
     keyfinder.find = lambda segments, key_probs, notes, _=None: seen.append(keyfinder.clues(segments, key_probs, notes))
     try:
-        run.analyze(song.id, {"chord_names": "rules"})
+        run.analyze(song.id, {"chord_names": "rules", "notes": "merged"})
     finally:
         keyfinder.find = real
     tonic = catalog.PITCHES.index(catalog.pitch(song.key))
