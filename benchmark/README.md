@@ -8,15 +8,16 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
 | `scores.csv` | One line per score of a version: date, version, set, metric, value. Lines are only added. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
-| `data/` | Each song's `<id>.gp` and `<id>.json`. Local only, never committed. |
+| `data/` | Each song's `<id>.gp`, `<id>.json` and audio. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the order of `songs.csv`. Local only. |
-| `data/youtube.csv` | Where each song's recording is, and how sure the match is. Local only. |
+| `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
 
 ```bash
 python -m benchmark             # check both files and print the balance
 python -m benchmark overview    # rewrite OVERVIEW.md
 python -m benchmark missing     # songs whose files aren't in data/ yet
 python -m benchmark import DIR  # take in the .gp and .json files of a folder
+python -m benchmark audio       # find, check and keep the recording of each of them
 python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align
 ```
 
@@ -32,6 +33,10 @@ in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
 librosa). `Fit.sure` says whether it is the right recording. It would rather doubt a right one than
 accept a wrong one, such as a live version; a song without it must not be scored. It was tried on
 39 songs with chords only, and on few real tabs so far.
+
+`recordings.py` tries up to six videos per song, likeliest first, and keeps the first that fits.
+A song whose recording isn't `confirmed` must not be scored. Some tabs, mostly of traditional songs,
+are arrangements that follow no recording.
 
 ## Columns of songs.csv
 

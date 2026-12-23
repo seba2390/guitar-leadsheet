@@ -5,8 +5,8 @@ from . import catalog, intake, overview, scores
 
 
 def main(cmd="check", *folder):
-    if cmd not in ("check", "overview", "missing", "import") or len(folder) != (cmd == "import"):
-        sys.exit("python -m benchmark [check | overview | missing | import <folder>]")
+    if cmd not in ("check", "overview", "missing", "import", "audio") or len(folder) != (cmd == "import"):
+        sys.exit("python -m benchmark [check | overview | missing | import <folder> | audio]")
     songs, history = catalog.load(), scores.load()
     wrong = catalog.problems(songs) + scores.problems(history)
     if wrong:
@@ -21,6 +21,9 @@ def main(cmd="check", *folder):
     if cmd in ("overview", "import"):
         overview.FILE.write_text(overview.text(songs, history), encoding="utf-8")
         print("wrote", overview.FILE)
+    elif cmd == "audio":
+        from . import recordings
+        recordings.find_all(songs)
     elif cmd == "missing":
         for s in songs:
             gone = [e for e in (".gp", ".json") if not (catalog.DATA / f"{s.id}{e}").exists()]

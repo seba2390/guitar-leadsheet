@@ -4,7 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from . import catalog, intake, tabs
+from . import catalog, intake, recordings, tabs
 
 
 def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64", minor=False, sharps=0):
@@ -124,6 +124,30 @@ class Tabs(unittest.TestCase):
         self.assertEqual((new.meter, new.key, new.bpm, new.traits, new.year), ("3/4", "G major", 60, "file", songs[0].year))
         self.assertEqual(sorted(f.name for f in data.iterdir()), [f"{new.id}.gp", f"{new.id}.json"])
         self.assertEqual(sum("skipped" in x for x in lines), 2)
+
+    def test_recordings(self):
+        song = next(s for s in catalog.load() if s.id == "eagles-hotel-california")
+        gp(self.dir / f"{song.id}.gp", [("4/4", "", 0, [G])] * 25)  # 100 seconds
+        def video(i, title, seconds, channel="Eagles"):
+            return {"id": i, "title": title, "channel": channel, "duration": seconds}
+        found = [video("live", "Hotel California (Live)", 100), video("long", "Hotel California", 400),
+                 video("else", "Desperado", 100), video("other", "Hotel California", 100, "Some Band"),
+                 video("gone", "Hotel California", 101), video("wrong", "Hotel California", 102),
+                 video("right", "Hotel California", 103), video("late", "Hotel California", 104)]
+        asked = []
+        def download(v, folder):
+            asked.append(v["id"])
+            f = Path(folder) / f"{v['id']}.m4a"
+            f.write_text(v["id"])
+            return None if v["id"] == "gone" else f
+        def align(tab, audio):
+            return type("Fit", (), {"sure": audio.stem == "right", "score": 5.0})
+        row, _ = recordings.find(song, None, self.dir, lambda q: found, download, align)
+        self.assertEqual((asked, row["confidence"], row["url"][-5:]), (["gone", "wrong", "right"], "confirmed", "right"))
+        self.assertEqual(recordings.audio_of(song.id, self.dir).read_text(), "right")
+        row, line = recordings.find(song, None, self.dir, lambda q: found[:1], download, align)
+        self.assertEqual(row["confidence"], "none")
+        self.assertIn("!", line)
 
 
 if __name__ == "__main__":
