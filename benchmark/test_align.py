@@ -52,8 +52,8 @@ class Align(unittest.TestCase):
         off = np.abs(fit(starts) - moved(starts))
         self.assertLess(np.median(off), 0.06)
         self.assertLess(np.percentile(off, 95), 0.15)
-        self.assertGreater(fit.lead, 0.08)
-        self.assertLess(wrong.lead, 0.05)
+        self.assertTrue(fit.sure)
+        self.assertFalse(wrong.sure)
 
 
 if __name__ == "__main__":

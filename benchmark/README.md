@@ -29,8 +29,9 @@ changed, marks with `!` where the two files disagree, and skips what it can't re
 in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
 
 `align.py` finds where each moment of the tab is in the recording, by comparing the pitches (needs
-librosa). `Fit.lead` is how much better the tab's own key fits than any other: near or below zero
-means a wrong recording, such as a live version, and the song must not be scored on it.
+librosa). `Fit.sure` says whether it is the right recording. It would rather doubt a right one than
+accept a wrong one, such as a live version; a song without it must not be scored. It was tried on
+39 songs with chords only, and on few real tabs so far.
 
 ## Columns of songs.csv
 

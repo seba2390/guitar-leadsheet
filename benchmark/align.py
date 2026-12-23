@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 
 SR, HOP = 22050, 2205  # ten frames a second
+SURE = 0.5
 
 
 @dataclass
@@ -12,12 +13,19 @@ class Fit:
     audio: np.ndarray  # the same moments in the recording
     pace: float        # recording seconds per tab second, over the whole song
     match: float       # how alike the pitches are along the way, 0 to about 1.5
-    chance: float      # the same with the tab moved to the other key that fits best
+    lead: float        # how much better the tab's own key fits than any other, at a constant pace
+    wobble: float      # seconds the path strays from its own ten-second average
 
     @property
-    def lead(self):
-        """How much better the right key fits than any other. A wrong song or key has about none."""
-        return self.match - self.chance
+    def score(self):
+        """Above SURE: the right recording. A wrong song fits no key best and its path wanders.
+        Fitted on 39 songs with expert chord timings, each against its own recording and three
+        others: leaving each song out in turn, 33 of 39 right ones and 0 of 117 wrong ones pass."""
+        return 50.9 * self.lead - 14.9 * self.wobble + 1.45
+
+    @property
+    def sure(self):
+        return self.score > SURE
 
     def __call__(self, t):
         return np.interp(t, self.tab, self.audio)
@@ -111,9 +119,10 @@ def align(tab, audio, room=10.0):
     keys = _straight(t, a)
     _, pace, start = keys[0]
     match, y = _follow(t, a, pace, start, room)
-    k = max(range(1, 12), key=lambda k: keys[k][0])
-    chance, _ = _follow(_up(t, k), a, *keys[k][1:], room)
+    lead = keys[0][0] - max(k[0] for k in keys[1:])
     x, y = np.arange(len(y)) * HOP / SR, y * HOP / SR
     kernel = np.hanning(43)[1:-1]  # tempo wanders slowly: smooth over about two seconds
     drift = np.convolve(np.pad(y - pace * x, 20, "edge"), kernel / kernel.sum(), "valid")
-    return Fit(x, np.maximum.accumulate(pace * x + drift), pace, match, chance)
+    own = y - pace * x
+    wobble = float(np.sqrt(np.mean((own - np.convolve(np.pad(own, 50, "edge"), np.ones(101) / 101, "valid")) ** 2)))
+    return Fit(x, np.maximum.accumulate(pace * x + drift), pace, match, lead, wobble)
