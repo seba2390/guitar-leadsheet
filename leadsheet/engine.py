@@ -108,7 +108,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                 best = (s, phase, pos, path)
         return (rh, beats, intervals, feats, bpb) + best[1:], phases
 
-    rh = meter.track(act, options)
+    rh = meter.track(act, options, out)
     grid, phases = decode(rh)
     # the beat level: the tracker locks on to half or double the beat a reader
     # counts; a fitted chooser weighs those grids against each other. Not for
@@ -126,7 +126,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             target = rh["bpm"] * ratio
             if not 30 <= target <= 320:
                 continue
-            rh2 = meter.track(act, {**options, "min_bpm": target * 0.9, "max_bpm": target * 1.1})
+            rh2 = meter.track(act, {**options, "min_bpm": target * 0.9, "max_bpm": target * 1.1}, out)
             if len(rh2["beats"]) < 8:
                 continue
             g2, ph2 = decode(rh2)
@@ -148,18 +148,20 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)
     allowed = chords._allowed(params["detail"])
     cand_list = []
+    played, placed = _sounding(notes), _sounding(tab_notes or [])
     for s in segs:
+        here = played(s["start"], s["end"])
         sal = np.mean([feats[i]["sal"] * (intervals[i, 1] - intervals[i, 0]) for i in range(s["b0"], s["b1"])], axis=0)
         pc, bass, _ = chords.fold(sal)
         s["pc"] = pc
         s["bass_pc"] = int(np.argmax(bass)) if bass.sum() > 0 else s["root"]
-        ev = shapes.evidence_vector(_voicing_salience(guitar_net, s["start"], s["end"],
+        ev = shapes.evidence_vector(_voicing_salience({**guitar_net, "notes": here}, s["start"], s["end"],
                                                       float(options.get("events_weight", 0.7))),
                                     float(options.get("deharm", 0.0)))
         s["evidence"] = ev
-        lowp = _bass_note(notes, s["start"], s["end"])
+        lowp = _bass_note(here, s["start"], s["end"])
         # the pitches the note events pick out: a shape playing exactly these wins ties
-        heard = shapes.heard_pitches(notes, s["start"], s["end"])
+        heard = shapes.heard_pitches(here, s["start"], s["end"])
         fll = None
         w_fret = float(options.get("w_fret", 0.1))
         if fnet is not None:  # which fret FretNet hears on each string
@@ -169,7 +171,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             w_strings = float(options.get("w_strings", 0.6))
             if fll is not None and w_strings:  # ... and the notes themselves, on their strings
                 fll = fll + w_strings / max(w_fret, 1e-6) * shapes.fret_loglik(
-                    fretnet.shape_from_notes(tab_notes, s["start"], s["end"]),
+                    fretnet.shape_from_notes(placed(s["start"], s["end"]), s["start"], s["end"]),
                     float(options.get("str_played", 0.2)))
         # roots to try: the decoder's, plus the two the segment's notes like best
         tmpl = chords.template_scores(pc, params) + params["w_prior"] * chords.PRIOR[None, :]
@@ -343,6 +345,12 @@ def right_hand_pattern(notes, beats, beat_pos, bpb, threshold=0.4, subdiv=4):
             "bass": [bool(x) for x in bass / bars >= threshold], "bars": bars, "subdiv": subdiv}
 
 
+def _sounding(notes):
+    """A function that gives the notes sounding between two times, in their order."""
+    starts, ends = (np.array([n[k] for n in notes]) for k in ("start", "end"))
+    return lambda t0, t1: [notes[i] for i in np.flatnonzero((starts < t1) & (ends > t0))]
+
+
 def _voicing_salience(bp, t0, t1, w_events=0.7):
     """Pitch evidence for picking a voicing: the note events (duration x
     loudness) blended with the 75th percentile of the note probabilities."""
@@ -360,13 +368,14 @@ def _voicing_salience(bp, t0, t1, w_events=0.7):
 
 
 def _string_costs(notes, fnet, options):
-    """What each string costs for a note: how it sounds (FretNet) and, with "w_hand", where
-    guitarists play such notes (fingering)."""
-    w_ear, w_hand = float(options.get("w_ear", 0.4)), float(options.get("w_hand", 0.0))
+    """What each string costs for a note: how it sounds (FretNet) and where guitarists play such
+    notes (fingering; another model of it with "hand_model", a file)."""
+    w_ear, w_hand = float(options.get("w_ear", 0.4)), float(options.get("w_hand", 1.0))
+    net = options.get("hand_model") or fingering.WEIGHTS
     hand = {}
-    if w_hand and fingering.available():
+    if w_hand and Path(net).exists():
         can = [n for n in notes if tab.TUNING[0] <= n["pitch"] <= tab.TUNING[-1] + fingering.FRETS]
-        hand = {(n["start"], n["pitch"]): w_hand * c for n, c in zip(can, fingering.string_costs(can))}
+        hand = {(n["start"], n["pitch"]): w_hand * c for n, c in zip(can, fingering.string_costs(can, fingering.load(net)))}
     return lambda n: w_ear * fretnet.string_costs(n, fnet["frets"]) + hand.get((n["start"], n["pitch"]), 0.0)
 
 

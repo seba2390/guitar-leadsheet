@@ -9,6 +9,7 @@ segment's chord. Across the song, a Viterbi pass keeps the hand from jumping
 around the neck when the evidence does not ask for it.
 """
 from functools import lru_cache
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -190,97 +191,93 @@ def evidence_vector(sal88, deharm=0.0):
     return e
 
 
-LOW, HIGH = 40, 88  # the pitches a library shape can play
-
-
 @lru_cache(maxsize=1)
-def _plays():
-    """Per shape, which pitches it plays: bool (S, HIGH - LOW), and how many."""
+def _halves():
+    """The library as pairs of half shapes: (every half on the low three strings, on the high three,
+    and which of each a shape has). There are a few thousand halves, so what adds up over the strings
+    is added up for those, and a shape is one lookup in each."""
+    f, _ = library()
+    out = []
+    for k in (0, 3):
+        code = ((f[:, k] + 1).astype(np.int32) * 32 + f[:, k + 1] + 1) * 32 + f[:, k + 2] + 1
+        kinds, which = np.unique(code, return_inverse=True)
+        out.append((np.stack([kinds >> 10, kinds >> 5 & 31, kinds & 31]), which.ravel().astype(np.int32)))
+    (low, i), (high, j) = out
+    return low, high, i, j
+
+
+@lru_cache(maxsize=48)
+def _spelling(root, allowed):
+    """The shapes that spell a chord on `root` of an allowed quality (bytes of a bool array, or None),
+    and what `candidates` needs to know of each."""
     f, pitches = library()
-    has = np.zeros((len(f), HIGH - LOW), bool)
-    rows = np.repeat(np.arange(len(f)), 6)
-    cols = pitches.ravel().astype(np.int64)
-    m = cols >= 0
-    has[rows[m], cols[m] - LOW] = True
-    return has, has.sum(1)
+    pcmask, lowest, quality, prior = shape_tables()
+    q = quality[root]
+    ok = q >= 0
+    if allowed is not None:
+        ok &= np.frombuffer(allowed, bool)[np.clip(q, 0, NQ - 1)]
+    sub = np.flatnonzero(ok)
+    _, _, i, j = _halves()
+    srt = np.sort(pitches[sub], axis=1).astype(np.int64)
+    again = np.where((srt[:, 1:] == srt[:, :-1]) & (srt[:, 1:] >= 0), srt[:, 1:], 0)  # a pitch's second string
+    twice = np.flatnonzero(again.any(1))
+    key = np.zeros(len(sub), np.int64)  # the set of pitches it plays, as bits
+    for k in range(6):
+        key |= np.where(srt[:, k] >= 0, 1 << np.maximum(srt[:, k] - TUNING[0], 0), 0)
+    return SimpleNamespace(sub=sub, i=i[sub], j=j[sub], prior=prior[sub].astype(float), lowest=lowest[sub],
+                           quality=q[sub], twice=twice, again=again[twice], key=key)
 
 
-def candidates(evidence, root, quality=None, allowed_q=None, top=25, bass_pitch=None,
-               tau=0.35, miss=0.9, q_bonus=None, free=None, heard=None, heard_bonus=0.0,
-               fret_ll=None, w_fret=0.0, match=None, match_bonus=0.0):
-    """The best `top` shapes for a segment: indices and scores.
+def candidates(evidence, root, allowed_q=None, top=25, bass_pitch=None, tau=0.35, miss=0.9, q_bonus=None,
+               heard=None, heard_bonus=0.0, fret_ll=None, w_fret=0.0):
+    """The best `top` shapes for a segment that spell a chord on `root`: indices and scores.
 
     Each sounding note scores (evidence - tau); every strong pitch heard that the
-    shape leaves out costs `miss` times its evidence. Only shapes whose pitch
-    classes spell a chord on `root` are considered, unless `free` is given: then
-    any shape may win, those that don't spell one (rootless and partial voicings)
-    at a cost of `free`."""
-    f, pitches = library()
-    pcmask, lowest, qual, prior = shape_tables()
-    has, n_pitches = _plays()
-    q = qual[root]
-    ok = q >= 0
-    if allowed_q is not None:
-        ok &= allowed_q[np.clip(q, 0, NQ - 1)]
-    # score only the shapes that can win
-    sub = np.flatnonzero(ok) if free is None else np.arange(len(f))
-    if len(sub) == 0:
+    shape leaves out costs `miss` times its evidence."""
+    c = _spelling(int(root), None if allowed_q is None else np.asarray(allowed_q, bool).tobytes())
+    if len(c.sub) == 0:
         return np.array([], int), np.array([])
-    pt = pitches[sub]
-    sounding = pt >= 0
-    ev = np.where(sounding, evidence[np.clip(pt, 0, 127)], 0)
-    score = np.where(sounding, ev - tau, 0).sum(1)
-    # strong pitches the shape doesn't play (guitar range only)
-    strong = np.nonzero(evidence[40:89] > 0.35)[0] + 40
-    if len(strong):
-        inside = strong[strong < HIGH]
-        played = has[sub][:, inside - LOW] @ evidence[inside].astype(np.float64)
-        score = score - miss * (evidence[strong].sum() - played)
-    score = score + prior[sub]
-    if bass_pitch is not None:
-        lo = lowest[sub]
-        score -= 0.5 * (lo != bass_pitch) + 0.06 * np.abs(lo - bass_pitch).clip(0, 12)
-    if q_bonus is not None:
-        score += q_bonus[np.clip(q[sub], 0, NQ - 1)]
+    evidence = np.asarray(evidence, float)
+    strong = np.where(evidence > 0.35, evidence, 0.0)  # in the guitar's range only
+    strong[:40] = strong[89:] = 0
+    table = np.zeros((6, 21))  # what each string adds, by fret + 1; 0 = muted
+    at = TUNING[:, None] + np.arange(20)
+    table[:, 1:] = evidence[at] - tau + miss * strong[at]
     if fret_ll is not None and w_fret:
-        score = score + w_fret * fret_ll[sub]
-    if match is not None and match_bonus:
-        # the shape FretNet reads off the strings, exactly
-        want = np.array([-1 if x is None else x for x in match], np.int8)
-        score = score + match_bonus * (f[sub] == want[None, :]).all(1)
-    if heard and heard_bonus:
+        table += w_fret * fret_ll
+    low, high, _, _ = _halves()
+    score = (table[0][low[0]] + table[1][low[1]] + table[2][low[2]])[c.i]
+    score += (table[3][high[0]] + table[4][high[1]] + table[5][high[2]])[c.j]
+    score[c.twice] -= miss * strong[c.again].sum(1)  # on two strings it is still one pitch heard
+    score += c.prior - miss * strong.sum()
+    if bass_pitch is not None:
+        away = np.abs(np.arange(1000) - bass_pitch)
+        score -= (0.5 * (away > 0) + 0.06 * np.minimum(away, 12))[c.lowest]
+    if q_bonus is not None:
+        score += q_bonus[c.quality]
+    if heard and heard_bonus and min(heard) >= TUNING[0]:
         # shapes that play exactly the pitches picked out of the note events
-        hp = sorted(set(int(x) for x in heard))
-        if all(LOW <= x < HIGH for x in hp):
-            n_in = has[sub][:, np.array(hp) - LOW].sum(1)
-            exact = (n_in == len(hp)) & (n_pitches[sub] == len(hp))
-            score = score + heard_bonus * exact
-    if free is not None:
-        score = np.where(ok[sub], score, score - free)
-    k = min(top, len(sub))
+        score[c.key == sum(1 << int(p - TUNING[0]) for p in set(heard))] += heard_bonus
+    k = min(top, len(score))
     best = np.argpartition(-score, k - 1)[:k]
     best = best[np.argsort(-score[best], kind="stable")]
-    return sub[best], score[best]
+    return c.sub[best], score[best]
 
 
 def fret_loglik(p, played=0.2, floor=1e-3):
-    """How well each library shape fits FretNet's hearing of a chord: `p` is
+    """How well each fret of each string fits FretNet's hearing of a chord: `p` is
     fretnet.shape_probs() (6 strings x [silent, fret 0, fret 1, ...]). A string
     counts as sounding in proportion to its non-silent probability (reaching
-    certainty at `played`); then the fret is scored by its share. Returns one
-    log-likelihood per library shape."""
-    f, _ = library()
-    n_cls = p.shape[1]
-    table = np.zeros((6, 21))  # index fret + 1; 0 = muted
-    for st in range(6):
-        sound = min(1.0, (1.0 - float(p[st, 0])) / played)
-        frets = p[st, 1:] / max(float(p[st, 1:].sum()), 1e-9)
-        table[st, 0] = np.log(max(1.0 - sound, floor))
-        for k in range(min(20, n_cls - 1)):
-            table[st, k + 1] = np.log(max(sound * float(frets[k]), floor))
-        table[st, n_cls:] = np.log(floor)
-    idx = np.clip(f + 1, 0, 20)
-    return table[np.arange(6)[None, :], idx].sum(1)
+    certainty at `played`); then the fret is scored by its share. Returns
+    log-likelihoods, 6 strings x [muted, fret 0, ...]; a shape's is their sum."""
+    n = min(20, p.shape[1] - 1)
+    frets = p[:, 1:].astype(float)
+    sound = np.minimum(1.0, (1.0 - p[:, 0].astype(float)) / played)
+    table = np.full((6, 21), np.log(floor))
+    table[:, 0] = np.log(np.maximum(1.0 - sound, floor))
+    share = frets / np.maximum(frets.sum(1, keepdims=True), 1e-9)
+    table[:, 1:n + 1] = np.log(np.maximum(sound[:, None] * share[:, :n], floor))
+    return table
 
 
 def heard_pitches(notes, start, end, max_notes=5, min_share=0.07):

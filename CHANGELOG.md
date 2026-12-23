@@ -19,6 +19,8 @@ A redesigned song page that shows the whole song at a glance, and plays it.
 - Beside a song the sidebar shows only its icons, to leave the song more room; a button brings it back.
 - Key, tempo, meter, tuning and length stand together at the top, and chord names have real flat and sharp signs.
 - **Time signatures**: 6/8 is told from 3/4, and 5/4 and 7/4 are found without asking for them. On the 76 songs it was tuned on, the time signature is right 94% of the time (was 76%) and the tempo 87% (was 78%).
+- **Tablature**: notes go on the string a guitarist would play them on more often, with what a small model learned from tabs. For artists it had not seen, 60% of the notes found are on the right string (was 55%).
+- **Speed**: finding the beats, the chords and their shapes takes a fraction of the time, with the same result, and hardly any when a song is analyzed again with other settings.
 
 ## [0.1.3] - 2026-12-22
 

@@ -62,16 +62,12 @@ def build(hidden=160):
     return Fingering()
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=6)
 def load(path=WEIGHTS):
     import torch
     net = build()
     net.load_state_dict({k: v.float() for k, v in torch.load(path, map_location="cpu", weights_only=True).items()})
     return net.eval()
-
-
-def available():
-    return WEIGHTS.exists()
 
 
 def string_costs(notes, net=None):

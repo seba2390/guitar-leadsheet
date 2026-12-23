@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import align, catalog, recordings, score, tabs
+from . import align, catalog, recordings, score, tabs, train_fingering
 from .scores import METRICS
 
 RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
@@ -71,6 +71,8 @@ def one(job):
     try:
         (RUNS / song.id).mkdir(parents=True, exist_ok=True)
         tab, fit, tight = lined_up(song.id)
+        if song.split == "tuning":  # the app's own fingering model was trained on this song's tab
+            options = {"hand_model": str(train_fingering.unseen(song.artist)), **options}
         result = listen(song.id, dict(options))
         got = score.score(song, tab, fit, tight, result)
         said = {k: result[k] for k in ("key", "bpm", "meter_label")}
@@ -130,6 +132,8 @@ def main():
     wanted = lambda sid: sid in listed if listed is not None else a.only in sid
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
              and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
+    if any(s.split == "tuning" and not train_fingering.unseen(s.artist).exists() for s in songs):
+        return print("first run python -m benchmark.train_fingering: a tuning song is scored with a model that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()
     spawn = multiprocessing.get_context("spawn")

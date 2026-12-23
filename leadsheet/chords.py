@@ -147,9 +147,7 @@ def pitch_salience(bp, t0, t1):
 def fold(sal88, sharpen=1.5):
     """88-pitch salience -> (pitch classes C=0.., bass pitch classes), each summing to 1."""
     s = np.clip(sal88, 0, None) ** sharpen
-    pc = np.zeros(12)
-    for k in range(88):
-        pc[(k + 21) % 12] += s[k]
+    pc = np.bincount((np.arange(88) + 21) % 12, s, 12)
     tot = pc.sum()
     pc = pc / tot if tot > 1e-6 else pc
     # bass: the lowest pitches that sound clearly, weighted toward the bottom
@@ -166,14 +164,8 @@ def fold(sal88, sharpen=1.5):
 
 def template_scores(pc, params):
     """Score every (root, quality) against a pitch-class distribution: (12, NQ)."""
-    out = np.zeros((12, NQ))
-    for r in range(12):
-        rot = np.roll(pc, -r)  # rot[k] = salience of root + k
-        inside = MASK @ rot
-        outside = (1 - MASK) @ rot
-        missing = ((rot[None, :] < 0.035) * ESS).sum(axis=1)
-        out[r] = inside - params["outside"] * outside - params["missing"] * missing
-    return out
+    rot = pc[(np.arange(12)[:, None] + np.arange(12)) % 12]  # rot[r, k] = salience of root r + k
+    return rot @ MASK.T - params["outside"] * (rot @ (1 - MASK).T) - params["missing"] * ((rot < 0.035) @ ESS.T)
 
 
 def _lv_classes():
@@ -205,6 +197,9 @@ def lv_scores(lv, t0, t1):
     return by_type[LV_TRIAD].T, np.tile(sev[LV_SEVENTH], (12, 1)), float(tri[0])
 
 
+THIRD_AT = np.array([{"maj": 0, "min": 1}.get(THIRD[q], 2) for q in QNAMES])
+
+
 def beat_evidence(intervals, crf_logp, chroma, bp, params, lv):
     """Per beat: score[i, r, q] and a no-chord score, plus per-beat folded features."""
     n = len(intervals)
@@ -218,10 +213,7 @@ def beat_evidence(intervals, crf_logp, chroma, bp, params, lv):
         lp = _mean_over(crf_t, crf_logp, t0, t1)
         maj = np.roll(lp[:12], 9)  # index by C-based root
         mnr = np.roll(lp[12:24], 9)
-        crf = np.zeros((12, NQ))
-        for qi, q in enumerate(QNAMES):
-            th = THIRD[q]
-            crf[:, qi] = maj if th == "maj" else mnr if th == "min" else np.maximum(maj, mnr) - 0.3
+        crf = np.stack([maj, mnr, np.maximum(maj, mnr) - 0.3], 1)[:, THIRD_AT]
         sal = pitch_salience(bp, t0, t1)
         pc, bass, energy = fold(sal)
         cv = np.roll(_mean_over(ch_t, chroma, t0, t1), 9)

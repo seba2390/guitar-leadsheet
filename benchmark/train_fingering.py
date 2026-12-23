@@ -44,6 +44,11 @@ def fold(artist):
     return int(hashlib.md5(artist.encode()).hexdigest(), 16) % FOLDS
 
 
+def unseen(artist, data=catalog.DATA):
+    """The model of the five-fold check that was not trained on this artist."""
+    return data / f"fingering-fold{fold(artist)}.pt"
+
+
 def as_heard(notes, rng, missing=0.0, false=0.0):
     """(starts, pitches, lengths, strings) as a transcriber might give them: some notes missing, some
     false (string -100), none quite on time."""

@@ -4,22 +4,30 @@ The DBN tracks beats and bar positions jointly for each candidate bar length;
 the meter is the bar length it prefers. Compound meters (6/8, 9/8, 12/8) are
 told from simple ones by how each beat divides: in threes or in twos.
 """
+import hashlib
+
 import numpy as np
+
+from . import bartrack, features
 
 AUTO = ("auto", "auto+odd")  # the same since odd meters are always looked for; older settings have the second
 METERS = {"2/4": [2], "3/4": [3], "4/4": [4], "5/4": [5], "6/8": [2], "7/4": [7], "12/8": [4], "9/8": [3]}
 
 
-def track(act, options=None):
-    from madmom.features.downbeats import DBNDownBeatTrackingProcessor
-
+def track(act, options=None, keep=None):
+    """`keep`: a folder where the tracker's answers are kept; they only depend on `act` and the
+    bars and tempos it may choose from."""
     options = options or {}
     choice = options.get("meter", "auto")
     bars = METERS.get(choice, [3, 4, 5, 7])
     min_bpm = float(options.get("min_bpm", 55))
     max_bpm = float(options.get("max_bpm", 215))
-    dbn = DBNDownBeatTrackingProcessor(beats_per_bar=bars, fps=100, min_bpm=min_bpm, max_bpm=max_bpm)
-    tracked = dbn(act)
+    asked = (bars, min_bpm, max_bpm)
+    if keep is None:
+        tracked = bartrack.beats(act, *asked)
+    else:
+        name = hashlib.sha1(np.asarray(act).tobytes() + repr(asked).encode()).hexdigest()[:16]
+        tracked = features._cache_npz(keep / f"feat_beats_{name}.npz", lambda: {"beats": bartrack.beats(act, *asked)})["beats"]
     if len(tracked) < 4:
         # too short or silent: fall back to an even grid at 100 BPM
         dur = len(act) / 100.0
