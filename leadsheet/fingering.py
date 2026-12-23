@@ -1,8 +1,10 @@
-"""Where on the neck a guitarist plays a note: learned from tabs.
+"""Where on the neck a guitarist plays a note: learned from tabs and from the recordings of the songs.
 
-A small recurrent network reads the notes of a song, in order, and gives each string's probability
-for every one of them, from what is played before, after and together with it. It has never heard
-a sound: what the strings sound like is FretNet's part (`fretnet.string_costs`), and the two are added.
+A small recurrent network reads the notes of a song, in order, together with what FretNet hears of the
+string of each (`fretnet.string_costs`) and of the same pitch in the whole song. It gives each string's
+probability for every note. It learned from lists of notes like the ones it gets: other players' notes
+in between, some of the guitarist's missing. A guitarist plays a pitch on one string nearly all through
+a song, so the answers for a pitch are then averaged over the song.
 `python -m benchmark.train_fingering` trains it, on the tuning songs only.
 """
 from functools import lru_cache
@@ -16,6 +18,8 @@ WEIGHTS = Path(__file__).with_name("data") / "fingering.pt"
 TOGETHER = 0.03   # seconds between notes of one stroke
 LOWEST, FRETS, PITCHES = int(TUNING[0]), 22, 48
 UNLIKELY = 12.0   # what an impossible string costs, at most
+FAINT = 8.0       # from this cost on, a string is as good as not heard
+SONG = 1.0        # what the whole song says about a pitch, against the note itself
 
 
 def in_order(starts, pitches):
@@ -26,9 +30,25 @@ def in_order(starts, pitches):
     return np.lexsort((pitches, stroke))
 
 
-def inputs(starts, pitches, lengths):
+def over_song(pitches, x):
+    """For each note the mean of `x` (a row per note) over all notes of its pitch."""
+    _, which, count = np.unique(pitches, return_inverse=True, return_counts=True)
+    total = np.zeros((len(count), x.shape[1]))
+    np.add.at(total, which, x)
+    return (total / count[:, None])[which]
+
+
+def ears(costs, pitches):
+    """What the network is told of the sound of each note: the six strings' costs, 0 to 1, the note's own
+    and the song's for its pitch."""
+    own = np.minimum(costs, FAINT) / FAINT
+    return np.c_[own, over_song(pitches, own)]
+
+
+def inputs(starts, pitches, lengths, heard=None):
     """What the network sees of each note, for notes `in_order`: (pitch, place in the stroke, notes in
-    the stroke) and (time since the note before, length, step from the note before)."""
+    the stroke) and (time since the note before, length, step from the note before, `ears`, 1 if there
+    are any)."""
     gap = np.diff(starts, prepend=starts[0])
     new = gap > TOGETHER
     new[0] = True
@@ -38,7 +58,8 @@ def inputs(starts, pitches, lengths):
     size = np.bincount(stroke)[stroke]
     whole = np.c_[np.clip(pitches - LOWEST, 0, PITCHES - 1), np.minimum(place, 5), np.minimum(size, 6)]
     real = np.c_[np.log1p(np.clip(gap, 0, 3) * 10), np.log1p(np.clip(lengths, 0, 3) * 10),
-                 np.diff(pitches, prepend=pitches[0]) / 12]
+                 np.diff(pitches, prepend=pitches[0]) / 12,
+                 np.zeros((len(starts), 12)) if heard is None else heard, np.full(len(starts), heard is not None)]
     return whole.astype(np.int64), real.astype(np.float32)
 
 
@@ -50,7 +71,7 @@ def build(hidden=160):
         def __init__(self):
             super().__init__()
             self.pitch, self.place, self.size = nn.Embedding(PITCHES, 48), nn.Embedding(6, 8), nn.Embedding(7, 8)
-            self.reads = nn.LSTM(67, hidden, 2, batch_first=True, bidirectional=True, dropout=0.3)
+            self.reads = nn.LSTM(80, hidden, 2, batch_first=True, bidirectional=True, dropout=0.3)
             self.string = nn.Sequential(nn.Dropout(0.3), nn.Linear(2 * hidden, 6))
             self.register_buffer("open", torch.tensor(TUNING - LOWEST), persistent=False)
 
@@ -70,16 +91,18 @@ def load(path=WEIGHTS):
     return net.eval()
 
 
-def string_costs(notes, net=None):
-    """For each note, what each of the six strings costs: minus the log of its probability."""
+def string_costs(notes, net=None, heard=None):
+    """For each note, what each of the six strings costs: minus the log of its probability, plus the song's
+    mean for its pitch. `heard`: the same by ear (notes x 6, fretnet.string_costs)."""
     import torch
     if not notes:
         return np.zeros((0, 6))
     starts, pitches, ends = (np.array([n[k] for n in notes]) for k in ("start", "pitch", "end"))
     order = in_order(starts, pitches)
-    whole, real = inputs(starts[order], pitches[order], (ends - starts)[order])
+    heard = None if heard is None else ears(np.asarray(heard), pitches)[order]
+    whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], heard)
     with torch.no_grad():
         logits = (net or load())(torch.from_numpy(whole)[None], torch.from_numpy(real)[None])[0]
     out = np.empty((len(notes), 6))
     out[order] = np.minimum(-torch.log_softmax(logits, -1).numpy(), UNLIKELY)
-    return out
+    return out + SONG * over_song(pitches, out)

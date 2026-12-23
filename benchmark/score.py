@@ -101,6 +101,20 @@ def rhythm(song, tab, fit, result, tight):
     return out
 
 
+def match(fit, ref, est):
+    """Pairs (tab note, found note) of one pitch that start within 0.1 seconds."""
+    when, at, pairs, used = fit(np.array([n.start for n in ref])), {}, [], set()
+    for j, n in enumerate(est):
+        at.setdefault(int(n["pitch"]), []).append((n["start"], j))
+    for i in np.argsort(when):
+        near = [(abs(t - when[i]), j) for t, j in at.get(ref[i].midi, ()) if j not in used and abs(t - when[i]) <= 0.1]
+        if near:
+            j = min(near)[1]
+            used.add(j)
+            pairs.append((ref[i], est[j]))
+    return pairs
+
+
 def notes(tab, fit, result):
     """The lead sheet has one guitar, the tab every player. So: how many of its notes someone but the
     singer plays, how many of the main guitar's it has, and whether those are on the same string."""
@@ -113,22 +127,8 @@ def notes(tab, fit, result):
     if not est:
         return {"notes_f": 0.0}
 
-    def match(ref):
-        """Pairs (tab note, found note) of one pitch that start within 0.1 seconds."""
-        when, at, pairs = fit(np.array([n.start for n in ref])), {}, []
-        for j, n in enumerate(est):
-            at.setdefault(int(n["pitch"]), []).append((n["start"], j))
-        used = set()
-        for i in np.argsort(when):
-            near = [(abs(t - when[i]), j) for t, j in at.get(ref[i].midi, ()) if j not in used and abs(t - when[i]) <= 0.1]
-            if near:
-                j = min(near)[1]
-                used.add(j)
-                pairs.append((ref[i], est[j]))
-        return pairs
-
-    own = match(main.notes)
-    p, r = len(match(played)) / len(est), len(own) / len(main.notes)
+    own = match(fit, main.notes, est)
+    p, r = len(match(fit, played, est)) / len(est), len(own) / len(main.notes)
     out = {"notes_p": p, "notes_r": r, "notes_f": 2 * p * r / (p + r) if p + r else 0.0}
     strings = [n.string == e["string"] for n, e in own if e.get("string") is not None]
     if len(strings) >= 20 and tuple(main.tuning) == tabs.STANDARD and not main.capo:
@@ -136,31 +136,40 @@ def notes(tab, fit, result):
     return out
 
 
+def held(tab):
+    """The main guitar's shape in each chord the tab names: (start, end, {string: (fret, midi)}). It is the
+    fret held longest on every string that sounds a tenth of the time, and takes three strings to be one."""
+    main = tabs.main_guitar(tab)
+    if main is None or not main.notes:
+        return
+    played = sorted(main.notes, key=lambda n: n.start)
+    starts = np.array([n.start for n in played])
+    longest = max(n.end - n.start for n in played)
+    for a, b, _ in tab.chords:
+        frets = {}
+        for n in played[np.searchsorted(starts, a - longest):np.searchsorted(starts, b)]:
+            both = min(n.end, b) - max(n.start, a)
+            if both > 0.05:
+                on = frets.setdefault(n.string, {})
+                on[n.fret, n.midi] = on.get((n.fret, n.midi), 0) + both
+        shape = {k: max(v, key=v.get) for k, v in frets.items() if sum(v.values()) >= 0.1 * (b - a)}
+        if len(shape) >= 3:
+            yield a, b, shape
+
+
 def voicings(tab, fit, result):
-    """What the chord diagrams get right. In each chord the tab names, its main guitar's shape is the fret
-    held longest on every string that sounds a tenth of the time; it takes three strings to be one."""
+    """What the chord diagrams get right, against `held`."""
     main = tabs.main_guitar(tab)
     if main is None or not main.notes or not result["shapes"]:
         return {}
     plain = tuple(main.tuning) == tabs.STANDARD and not main.capo
-    played = sorted(main.notes, key=lambda n: n.start)
-    starts = np.array([n.start for n in played])
-    longest = max(n.end - n.start for n in played)
     total = same = agree = 0.0
-    for a, b, _ in tab.chords:
-        held = {}
-        for n in played[np.searchsorted(starts, a - longest):np.searchsorted(starts, b)]:
-            both = min(n.end, b) - max(n.start, a)
-            if both > 0.05:
-                frets = held.setdefault(n.string, {})
-                frets[n.fret, n.midi] = frets.get((n.fret, n.midi), 0) + both
-        shape = {k: max(v, key=v.get) for k, v in held.items() if sum(v.values()) >= 0.1 * (b - a)}
+    for a, b, shape in held(tab):
         x, y = float(fit(a)), float(fit(b))
-        over = [(min(y, e) - max(x, s), frets) for s, e, frets in result["shapes"]]
-        if len(shape) < 3 or y <= max(x, 0):
+        if y <= max(x, 0):
             continue
         total += y - x
-        most, got = max(over, key=lambda o: o[0])
+        most, got = max(((min(y, e) - max(x, s), frets) for s, e, frets in result["shapes"]), key=lambda o: o[0])
         if most <= 0:
             continue
         got = {k: fret for k, fret in enumerate(got) if fret is not None}

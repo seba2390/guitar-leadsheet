@@ -75,9 +75,9 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 [Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the notes. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) can listen along (see below). A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
 
 - decodes chords beat by beat from all of that evidence, weighed by a small network that learned from tabs, with changes cheaper on strong beats and one decision per chord and song on whether it has a seventh, and names each with as much detail as you choose (C, C7, C7(#9));
-- picks each voicing from every playable shape on the neck (about 380,000), preferring the exact pitches heard, common fingerings and a hand that stays put;
+- picks each voicing from every playable shape on the neck (about 380,000): the one that shares the most notes with what a small network, learned from tabs, thinks the guitarist holds;
 - finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
-- puts every note on a string and fret for the tab.
+- puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes, and always within reach of one hand.
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Results are a starting point: check them by ear. Only use links to recordings you're allowed to download.
 

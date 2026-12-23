@@ -15,7 +15,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import chordnamer, chords, features, fingering, fretnet, harmony, keyfinder, meter, pitch, shapes, spelling, tab
+from . import (chordnamer, chords, features, fingering, fretnet, harmony, keyfinder, meter, pitch, shapes, spelling, tab,
+               voicing)
 
 PC = harmony.PC_SHARP
 
@@ -155,7 +156,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
     tab_notes = None
     if fnet is not None:
-        tab_notes = tab.assign(notes, None, None, tab_params, heard=_string_costs(notes, fnet, options)) if notes else []
+        tab_notes = tab.place(notes, _string_costs(notes, fnet, options)) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)
     allowed = chords._allowed(params["detail"])
     cand_list = []
@@ -267,6 +268,18 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         if named and (s["bass"] - s["root"]) % 12 not in chords.QUALITIES[s["quality"]][0]:
             s["bass"] = s["root"]  # the lowest note of the shape: as a slash chord it was right one time in five
     segs = _merge_same(segs)
+    # the names stay; the shape is the one the guitarist seems to hold
+    model = Path(options.get("shape_model") or voicing.WEIGHTS)
+    if tab_notes and segs and options.get("voicing", "learned") != "library" and (model.exists() or "clues" in options):
+        frets = [fretnet.shape_probs(fnet["frets"], s["start"], s["end"]) for s in segs]
+        frets = frets if all(p is not None for p in frets) else None
+        if "clues" in options:  # for benchmark.train_voicing
+            clues = voicing.clues(segs, tab_notes, guitar_net, frets)
+        else:
+            held = voicing.choose(segs, tab_notes, guitar_net, frets, voicing.load(model),
+                                  float(options.get("w_placed", voicing.PLACED)), float(options.get("w_habit", voicing.HABIT)))
+            for s, idx in zip(segs, held):
+                s["shape"], s["pitches"] = shapes.shape_of(idx), shapes.pitches_of(idx)
     timings["voicings"] = time.time() - t; t = time.time()
 
     for s in segs:
@@ -319,7 +332,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         for k in ("pc", "evidence", "b1"):
             s.pop(k, None)
         s["bass_pc"] = int(s["bass_pc"])
-    return pitch.original_times({"meta": meta, "segments": segs, "vocab": vocab, "pattern": pattern,
+    more = {}
+    if "clues" in options and fnet is not None and notes:  # for the trainers
+        more = {"heard": notes, **({"clues": clues} if tab_notes and segs else {})}
+    return pitch.original_times({**more, "meta": meta, "segments": segs, "vocab": vocab, "pattern": pattern,
                                  "beats": [float(b) for b in beats], "downbeats": downbeats,
                                  "beat_pos": beat_pos, "tab": tab_notes}, slower)
 
@@ -390,15 +406,14 @@ def _voicing_salience(bp, t0, t1, w_events=0.7):
 
 
 def _string_costs(notes, fnet, options):
-    """What each string costs for a note: how it sounds (FretNet) and where guitarists play such
-    notes (fingering; another model of it with "hand_model", a file)."""
-    w_ear, w_hand = float(options.get("w_ear", 0.4)), float(options.get("w_hand", 1.0))
-    net = options.get("hand_model") or fingering.WEIGHTS
-    hand = {}
-    if w_hand and Path(net).exists():
-        can = [n for n in notes if tab.TUNING[0] <= n["pitch"] <= tab.TUNING[-1] + fingering.FRETS]
-        hand = {(n["start"], n["pitch"]): w_hand * c for n, c in zip(can, fingering.string_costs(can, fingering.load(net)))}
-    return lambda n: w_ear * fretnet.string_costs(n, fnet["frets"]) + hand.get((n["start"], n["pitch"]), 0.0)
+    """What each string costs for each note: how it sounds (FretNet) and where guitarists play such notes
+    (fingering; another model of it with "hand_model", a file)."""
+    heard = np.array([fretnet.string_costs(n, fnet["frets"]) for n in notes])
+    if "clues" in options:  # for benchmark.train_fingering
+        for n, costs in zip(notes, heard):
+            n["heard"] = costs
+    net = Path(options.get("hand_model") or fingering.WEIGHTS)
+    return fingering.string_costs(notes, fingering.load(net), heard) if net.exists() else heard
 
 
 def _bass_note(notes, t0, t1):

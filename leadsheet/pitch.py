@@ -77,7 +77,7 @@ def original_times(res, factor):
     meta = res["meta"]
     res["beats"] = [b / factor for b in res["beats"]]
     res["downbeats"] = [b / factor for b in res["downbeats"]]
-    for x in res["segments"] + res["tab"]:
+    for x in res["segments"] + res["tab"] + res.get("heard", []):
         x["start"] /= factor
         x["end"] /= factor
     meta["duration"] /= factor

@@ -11,6 +11,8 @@ import numpy as np
 TUNING = (40, 45, 50, 55, 59, 64)
 MAX_FRET = 19
 GROUP_S = 0.035
+REACH = 4      # frets between the lowest and the highest finger: tabs of all kinds keep to it
+STRAY = 8.0    # what it costs to take a note for another player's, as a string's cost
 
 PARAMS = {"move": 0.22, "height": 0.035, "span": 0.18, "open": 0.05, "shape": 0.8, "top": 40,
           "high_string_low_fret": 0.0,
@@ -63,7 +65,7 @@ def _placements(pitches, shape, params, limit, heard=None):
         if i == len(pitches):
             fretted = [f for f in frets.values() if f > 0]
             span = max(fretted) - min(fretted) if fretted else 0
-            if span > 4:
+            if span > REACH:
                 return
             c = cost + params["span"] * span
             res.append((c, dict(frets)))
@@ -93,6 +95,39 @@ def _placements(pitches, shape, params, limit, heard=None):
 def _centroid(frets, prev):
     fretted = [f for f in frets.values() if f > 0]
     return float(np.mean(fretted)) if fretted else prev
+
+
+def place(notes, costs):
+    """The notes with "string" (0 = low E) and "fret". `costs`: notes x 6, what each string costs a note.
+    Notes struck together go where one hand reaches them all, one to a string, in the hand position that
+    explains them best. Several players' notes come together here, so a note that hand doesn't reach is
+    taken for someone else's and left out, and so are notes above the neck."""
+    on_neck = [i for i, n in enumerate(notes) if TUNING[0] <= n["pitch"] <= TUNING[-1] + MAX_FRET]
+    if not on_neck:
+        return []
+    notes, frets = [notes[i] for i in on_neck], np.array([notes[i]["pitch"] for i in on_neck])[:, None] - TUNING
+    costs = np.where((frets >= 0) & (frets <= MAX_FRET), np.asarray(costs, float)[on_neck], np.inf)
+    worth = STRAY - (costs - costs.min(1, keepdims=True))  # of having a note on a string, against leaving it out
+    out = []
+    for stroke in groups(notes):
+        for i, s in _in_one_hand(worth[stroke], frets[stroke]):
+            out.append({**notes[stroke[i]], "string": int(s), "fret": int(frets[stroke[i], s])})
+    return sorted(out, key=lambda n: (n["start"], n["string"]))
+
+
+def _in_one_hand(worth, frets):
+    """[(note, string)] of one stroke: of all hand positions, the one whose notes are worth the most."""
+    from scipy.optimize import linear_sum_assignment
+    if len(worth) == 1:
+        return [(0, int(worth[0].argmax()))]
+    best, most = [], -1.0
+    for low in sorted(set(frets[(worth > 0) & (frets > 0)])) or [1]:
+        reached = np.where((frets == 0) | ((frets >= low) & (frets <= low + REACH)), worth, 0).clip(0)
+        note, string = linear_sum_assignment(-reached)
+        if reached[note, string].sum() > most + 1e-9:
+            most = reached[note, string].sum()
+            best = [(i, s) for i, s in zip(note, string) if reached[i, s] > 0]
+    return best
 
 
 def assign(notes, segments=None, beats=None, params=None, heard=None):
