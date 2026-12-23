@@ -27,11 +27,14 @@ def unseen(artist, data=catalog.DATA):
 def look(song):
     """(the artist's fold, the song's clues, its key's place among the 24)."""
     from . import run
-    got = run.analyze(song.id, {"key": "rules"})
-    kept = np.load(run.RUNS / song.id / "feat_guitarnet.npz")["frame"].astype(np.float32).mean(0)
-    net = np.load(run.RUNS / song.id / "feat_key.npz")["p"]
+    seen, real = [], keyfinder.find
+    keyfinder.find = lambda segments, key_probs, notes, _=None: seen.append(keyfinder.clues(segments, key_probs, notes))
+    try:
+        run.analyze(song.id, {"chord_names": "rules"})
+    finally:
+        keyfinder.find = real
     tonic = catalog.PITCHES.index(catalog.pitch(song.key))
-    return fold(song.artist), keyfinder.clues(got["segments"], net, kept), tonic + 12 * song.key.endswith("minor")
+    return fold(song.artist), seen[0], tonic + 12 * song.key.endswith("minor")
 
 
 def learn(songs):

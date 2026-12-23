@@ -21,7 +21,7 @@ A redesigned song page that shows the whole song at a glance, and plays it.
 - **Time signatures**: 6/8 is told from 3/4, and 5/4 and 7/4 are found without asking for them. On the 76 songs it was tuned on, the time signature is right 94% of the time (was 76%) and the tempo 87% (was 78%).
 - **Tablature**: notes go on the string a guitarist would play them on more often, with what a small model learned from tabs. For artists it had not seen, 60% of the notes found are on the right string (was 55%).
 - **Key**: found from how the song's chords, cadences and phrases sit in each key, learned from songs whose key is known. For artists it had not seen it is right 79% of the time (was 74%).
-- **Chords**: a verse is read together with the other verses like it, and chords get the plain names a songbook uses. Seventh chords are right 68% of the time (was 64%).
+- **Chords**: a verse is read together with the other verses like it, a small network learned from tabs weighs everything heard on each beat, and whether a chord has a seventh is decided once for the whole song. For artists it had not seen, the root is right 84% of the time, major or minor 83% (was 81%) and seventh chords 70% (was 64%).
 - **A second listener**: with MuScriptor installed (optional, see the README), far more of the guitar's notes are found: 60% of the main guitar's instead of 40%, on 48 songs.
 - **Speed**: finding the beats, the chords and their shapes takes a fraction of the time, with the same result, and hardly any when a song is analyzed again with other settings.
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import align, catalog, recordings, score, tabs, train_fingering, train_key
+from . import align, catalog, recordings, score, tabs, train_chords, train_fingering, train_key
 from .scores import METRICS
 
 RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
@@ -67,7 +67,8 @@ def analyze(sid, options):
 
 def unseen(artist):
     """The models of the five-fold checks that never saw this artist, as engine options."""
-    return {"hand_model": train_fingering.unseen(artist), "key_weights": train_key.unseen(artist)}
+    return {"hand_model": train_fingering.unseen(artist), "key_weights": train_key.unseen(artist),
+            "chord_model": train_chords.unseen(artist)}
 
 
 def one(job):
@@ -138,8 +139,8 @@ def main():
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
              and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
     if any(s.split == "tuning" and not all(m.exists() for m in unseen(s.artist).values()) for s in songs):
-        return print("first run python -m benchmark.train_fingering and benchmark.train_key: a tuning song is scored with "
-                     "models that never saw its artist")
+        return print("first run python -m benchmark.train_fingering, benchmark.train_chords and benchmark.train_key: "
+                     "a tuning song is scored with models that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()
     spawn = multiprocessing.get_context("spawn")

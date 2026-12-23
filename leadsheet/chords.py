@@ -70,6 +70,7 @@ THIRD = {q: (4 in iv and "maj") or (3 in iv and "min") or None for q, (iv, _, _)
 THIRD["7(#9)"] = "maj"
 # names a songbook uses less than the notes suggest: it writes C where the singer adds a 6 or a 9
 FANCY = np.array([q not in ("", "m", "7", "maj7", "m7", "sus4", "sus2", "5", "dim", "7sus4") for q in QUALITIES], float)
+SEVENTH = {q: 10 in iv and "7" or 11 in iv and "maj7" or "" for q, (iv, _, _) in QUALITIES.items()}
 
 # pitch-class masks: MASK[q, k] = 1 if interval k is in quality q
 MASK = np.zeros((NQ, 12))
@@ -98,6 +99,7 @@ for _q, (_iv, _, _) in QUALITIES.items():
     else:
         FAMILY[_q] = "maj"
 FAMILIES = ["maj", "min", "dim", "aug", "sus", "5"]
+PLAIN = {"maj": "", "min": "m", "dim": "dim", "aug": "aug", "sus": "sus4", "5": "5"}  # each family's simplest quality
 FAM_OF = np.array([FAMILIES.index(FAMILY[q]) for q in QNAMES])
 
 DEFAULT_PARAMS = {

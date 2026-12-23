@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import chords, features, fingering, fretnet, harmony, keyfinder, meter, pitch, shapes, spelling, tab
+from . import chordnamer, chords, features, fingering, fretnet, harmony, keyfinder, meter, pitch, shapes, spelling, tab
 
 PC = harmony.PC_SHARP
 
@@ -60,6 +60,7 @@ def listen(mix, guitar, out, options, fresh=False):
         lv=features.chord_network(mix, out, fresh),
         chroma=features.deep_chroma(guitar, out, fresh),
         keyp=features.key_probabilities(mix, out, fresh),
+        second=second,
         guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second),
         fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
         if options.get("fretnet", "on") != "off" else None)
@@ -138,7 +139,13 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     rh, beats, intervals, feats, bpb, phase, beat_pos, path, scores, nscore = grid
     w_rep = float(options.get("w_rep", 0.5))
     if w_rep and len(beats) > 16:  # once the bars are settled: what the same place says in the other verses
-        path = chords.viterbi(*chords.pooled(scores, nscore, w_rep), beat_pos, bpb, params)
+        scores, nscore = chords.pooled(scores, nscore, w_rep)
+        path = chords.viterbi(scores, nscore, beat_pos, bpb, params)
+    rules_path = path  # what the key is found from
+    named = options.get("chord_names", "learned") != "rules" and len(beats) > 16
+    if named:
+        heard = chordnamer.hear(intervals, net, scores, nscore)
+        path = chordnamer.name(heard, beat_pos, bpb, options.get("chord_model"))
     timings["chords"] = time.time() - t; t = time.time()
 
     segs = chords.segments_from_path(path, intervals)
@@ -186,7 +193,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         tmpl[:, chords.FAM_OF == chords.FAMILIES.index("5")] -= float(options.get("no_five", 0.8 if separated else 0.0))
         tmpl[:, ~allowed] = -1e9
         by_root = tmpl.max(axis=1)
-        others = [int(r) for r in np.argsort(-by_root) if r != s["root"]][:int(options.get("alt_roots", 2))]
+        others = [int(r) for r in np.argsort(-by_root) if r != s["root"]][:int(options.get("alt_roots", 0 if named else 2))]
         ids, scs, roots = [], [], []
         lock = options.get("fn_lock", "auto")
         fn_lock = lock == "on" or (lock == "auto" and Path(guitar).resolve() != Path(mix).resolve())
@@ -195,8 +202,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             t_scores = t_scores + float(options.get("seg_lv7", 1.0)) * sevenths[r]
             bonus = 0.6 * (t_scores - t_scores.max()) - float(options.get("plain", 1.0)) * chords.FANCY
             if r == s["root"]:
-                fam = s["quality"]  # the decoder's family for this segment
-                bonus[chords.FAM_OF != chords.FAMILIES.index(fam)] -= 0.5
+                if named:  # shapes that spell the name it was given
+                    bonus[chordnamer.KIND != chordnamer.NAMES.index(s["quality"])] -= float(options.get("w_name", 1.0))
+                else:  # the decoder's family for this segment
+                    bonus[chords.FAM_OF != chords.FAMILIES.index(s["quality"])] -= 0.5
                 bonus += float(options.get("root_bonus", 0.6))
             else:
                 bonus += 0.6 * (by_root[r] - by_root[s["root"]]) - 0.2
@@ -249,10 +258,14 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         s["root"] = s.pop("_roots")[int(np.nonzero(cidx == idx)[0][0])]
         s["shape"] = shapes.shape_of(idx)
         s["pitches"] = shapes.pitches_of(idx)
-        q = shapes.quality_of(idx, s["root"])
-        s["quality"] = q if q is not None else {"maj": "", "min": "m", "dim": "dim", "aug": "aug",
-                                                "sus": "sus4", "5": "5"}.get(s["quality"], s["quality"])
+        q, name = shapes.quality_of(idx, s["root"]), s["quality"]
+        if named and name != "other" and (q is None or chordnamer.NAMES[chordnamer.KIND[chords.QNAMES.index(q)]] != name):
+            # the shape adds or leaves out a note: the name stays, without its seventh where those aren't wanted
+            q = name if allowed[chords.QNAMES.index(name)] else name[:-1].replace("maj", "")
+        s["quality"] = q if q is not None else chords.PLAIN.get(s["quality"], "")
         s["bass"] = min(s["pitches"]) % 12
+        if named and (s["bass"] - s["root"]) % 12 not in chords.QUALITIES[s["quality"]][0]:
+            s["bass"] = s["root"]  # the lowest note of the shape: as a slash chord it was right one time in five
     segs = _merge_same(segs)
     timings["voicings"] = time.time() - t; t = time.time()
 
@@ -273,7 +286,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     # ---- key and mode
     found = None
     if options.get("key", "learned") != "rules":
-        found = keyfinder.find(segs, keyp, guitar_net["note"].mean(0), options.get("key_weights"))
+        basis = [{**s, "quality": chords.PLAIN[s["quality"]], "bass": s["root"], "beats": s["b1"] - s["b0"],
+                  "bar": (s["b0"] - bar1) // bpb + 1, "beat_in_bar": (s["b0"] - bar1) % bpb + 1}
+                 for s in chords.segments_from_path(rules_path, intervals) if s["root"] is not None]
+        found = keyfinder.find(basis, keyp, guitar_net["note"].mean(0), options.get("key_weights"))
     tonal = harmony.tonality_v2(segs, keyp, found)
     key = spelling.key_fifths(tonal["scale_major"])
     for s in segs:
