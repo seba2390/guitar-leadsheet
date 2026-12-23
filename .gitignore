@@ -9,6 +9,8 @@ work/
 *.m4a
 *.wav
 *.mp3
+# except the guitar notes the app plays
+!app/assets/sounds/**/*.mp3
 
 # Rust app build output
 app/target/
