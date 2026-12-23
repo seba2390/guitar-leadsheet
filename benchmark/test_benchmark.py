@@ -19,7 +19,7 @@ class Benchmark(unittest.TestCase):
     def test_mistakes_are_found(self):
         s = self.songs[0]
         for wrong in ({"genre": "polka"}, {"meter": "4/5"}, {"key": "H major"}, {"bpm": 0}, {"year": 19},
-                      {"split": "train"}, {"tuning": "?"}, {"capo": "2"}, {"id": "A b"}, {"title": ""}):
+                      {"split": "train"}, {"tuning": "?"}, {"capo": "2"}, {"part": "?"}, {"id": "A b"}, {"title": ""}):
             self.assertEqual(len(catalog.problems([replace(s, **wrong)])), 1, wrong)
         self.assertEqual(len(catalog.problems([s, s])), 1)
         r = self.scores[0]
@@ -32,10 +32,11 @@ class Benchmark(unittest.TestCase):
             self.assertEqual(catalog.load(Path(d) / "songs.csv"), self.songs)
 
     def test_genres_are_even_and_splits_balanced(self):
-        genres = Counter(s.genre for s in self.songs)
+        even = [s for s in self.songs if s.part == "even"]
+        genres = Counter(s.genre for s in even)
         self.assertLess(max(genres.values()) / min(genres[g] for g in catalog.GENRES), 1.1)
         for m in catalog.METER_CLASSES:
-            c = Counter(s.split for s in self.songs if s.meter_class == m)
+            c = Counter(s.split for s in even if s.meter_class == m)
             self.assertLess(abs(c["tuning"] - c["heldout"]) / sum(c.values()), 0.1, m)
 
     def test_overview_is_up_to_date(self):

@@ -16,6 +16,7 @@ METERS = {"4/4": "4/4", "2/4": "4/4", "2/2": "4/4", "3/4": "3/4", "6/8": "6/8", 
           "5/4": "odd", "7/4": "odd", "7/8": "odd", "mixed": "odd"}
 TUNINGS = ("standard", "half-step down", "whole-step down", "lower", "drop", "open/other", "7 or 8 strings")
 SPLITS = ("tuning", "heldout")
+PARTS = ("even", "extra")
 TRAITS = ("estimate", "file")
 PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 _SPELLED = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#", "Cb": "B", "E#": "F", "B#": "C", "Fb": "E"}
@@ -41,6 +42,7 @@ class Song:
     capo: str         # "yes" or "no"
     split: str        # "tuning": may guide the engine. "heldout": only ever scored
     traits: str       # "estimate": meter to capo are from memory. "file": read from the song's .gp
+    part: str = "even"  # "even": picked to spread every trait. "extra": more songs, mostly to learn from
 
     @property
     def meter_class(self):
@@ -91,7 +93,7 @@ def problems(songs):
     """Everything wrong with the list, as sentences; an empty list when it is sound."""
     out, seen = [], set()
     allowed = {"genre": GENRES, "meter": METERS, "tuning": TUNINGS, "capo": ("yes", "no"),
-               "split": SPLITS, "traits": TRAITS}
+               "split": SPLITS, "traits": TRAITS, "part": PARTS}
     for s in songs:
         if s.id in seen:
             out.append(f"{s.id}: listed twice")

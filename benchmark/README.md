@@ -9,7 +9,7 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `scores.csv` | One line per score of a version: date, version, set, metric, value. Lines are only added. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `data/` | Each song's `<id>.gp`, `<id>.json` and audio. Local only, never committed. |
-| `links.txt` | Where each song's tab is, in the order of `songs.csv`. Local only. |
+| `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
 
 ```bash
@@ -51,7 +51,8 @@ are arrangements that follow no recording.
 | `bpm` | Of the beat that is felt: the dotted quarter in 6/8 and 12/8. |
 | `tuning`, `capo` | Of the main guitar. |
 | `split` | `tuning` or `heldout`, see below. |
-| `traits` | `estimate`: meter to capo were filled in from memory. `file`: read from the song's `.gp`. |
+| `traits` | `estimate`: meter to capo were filled in from memory or from Wikipedia. `file`: read from the song's `.gp`. |
+| `part` | `even`: one of the 1,200 picked to spread every trait. `extra`: the rest, mostly 4/4 in standard tuning, there mainly to learn from. |
 
 **Estimates only serve to balance the list.** Nothing may be scored against a song whose traits
 are still `estimate`; its own files replace them first.
@@ -60,10 +61,12 @@ are still `estimate`; its own files replace them first.
 
 - **Held-out songs are never tuned on.** They are scored for a release, not while trying things out.
   Every time they are scored counts, and is mentioned with the result.
-- **A song keeps its split.** New songs are divided evenly within each genre and time signature.
+- **A song keeps its split.** New even songs are divided equally within each genre and time signature; new extra ones
+  are for tuning.
 - **Sets aren't compared with each other.** When songs are added or removed, score the previous
   version again on the new list, so that the timeline compares like with like.
-- **Balance**: genres equal; more 3/4, 6/8 and odd meters than in real life, because that is where
+- **The two parts are scored apart**, so that the many extra 4/4 songs don't hide how the rarer kinds do.
+- **Balance** of the even part: genres equal; more 3/4, 6/8 and odd meters than in real life, because that is where
   the engine fails; every key, tempo range and common tuning present.
 - Recordings, tabs and links never go into the repository.
 
