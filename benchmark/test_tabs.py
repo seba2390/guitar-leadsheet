@@ -183,6 +183,8 @@ class Tabs(unittest.TestCase):
         row, line = recordings.find(song, None, self.dir, lambda q: found[:1], download, align)
         self.assertEqual(row["confidence"], "none")
         self.assertIn("!", line)
+        row, line = recordings.find(song, None, self.dir, lambda q: found[4:5], download, align)
+        self.assertIsNone(row)  # the only one can't be downloaded today: not "none" either
 
         def blocked(v, folder):
             raise recordings.Blocked("sign in")

@@ -115,7 +115,9 @@ def find(song, row=None, data=catalog.DATA, search=search, download=download, al
                                channel=v["channel"], seconds=round(v["duration"]), confidence="confirmed",
                                why=f"fits the tab, score {fit.score:.1f}")
                     return new, f"{song.id}: confirmed, score {fit.score:.1f}: {v['title']} ({v['channel']})"
-    why = f"{len(tried)} recordings tried, none fits the tab" if tried else "no recording could be tried"
+    if seen and not tried:  # YouTube gave none of them: that says nothing about the song, so look again next time
+        return row, f"{song.id}: ! no recording could be tried"
+    why = f"{len(tried)} recordings tried, none fits the tab" if tried else "no recording looks like it"
     return dict(row or {}, id=song.id, confidence="none", why=why), f"{song.id}: ! {why}"
 
 

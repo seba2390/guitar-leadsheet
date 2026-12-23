@@ -66,9 +66,13 @@ cd app && cargo run --release
 
 The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --title "Artist - Song"`. The first run downloads the two models that are not in a package (`python -m leadsheet.weights` does only that). Options: `--no-tab` (a chart of the chords only), `--separation` (`htdemucs`, `htdemucs_6s` with its own guitar stem for band recordings, `htdemucs_ft`, `none`), `--detail` (`triads`, `sevenths`, `full`), `--meter` (`auto`, `auto+odd`, or a fixed `3/4`, `6/8`, ...) and `--device` (`auto`, `cpu`, `mps`, `cuda`). On Linux, the app needs `libasound2-dev`, `libfontconfig-dev`, `libxkbcommon-x11-dev` and `libx11-xcb-dev` to build.
 
+### A second listener
+
+With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed, Leadsheet finds many more of the guitar's notes, above all distorted ones. It is optional: its weights are CC BY-NC 4.0 with terms that each user has to accept on Hugging Face, and it needs about 3.3 GB of memory and, on an M1 Pro, about a minute a song. Install the package with `.venv/bin/pip install --no-deps muscriptor` (what else it needs is there already, and a newer NumPy would break madmom), download the model's folder and point `LEADSHEET_MUSCRIPTOR` at it. `--opt second=off` leaves it out.
+
 ## How it works
 
-[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the notes. A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
+[Demucs](https://github.com/adefossez/demucs) isolates the guitar. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the notes. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) can listen along (see below). A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
 
 - decodes chords beat by beat from all of that evidence, with changes cheaper on strong beats, and names each with as much detail as you choose (C, C7, C7(#9));
 - picks each voicing from every playable shape on the neck (about 380,000), preferring the exact pitches heard, common fingerings and a hand that stays put;
@@ -110,4 +114,4 @@ It sets the version, dates the changelog section, runs fmt and clippy, opens a p
 
 ## License
 
-MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).
+MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. MuScriptor, which is not included, is CC BY-NC 4.0. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).

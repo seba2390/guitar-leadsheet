@@ -51,6 +51,7 @@ def chord_params(options, separated=False):
 def listen(mix, guitar, out, options, fresh=False):
     """Every network's output for a recording, each from its cache if it is there."""
     dev = options.get("nn_device")
+    second = features.second_listener(mix, out, fresh, dev) if options.get("second", "on") != "off" else None
     return SimpleNamespace(
         act=features.merge_beats(features.downbeat_activations(mix, out, fresh),
                                  features.beat_this(mix, out, fresh, dev),
@@ -59,7 +60,7 @@ def listen(mix, guitar, out, options, fresh=False):
         lv=features.chord_network(mix, out, fresh),
         chroma=features.deep_chroma(guitar, out, fresh),
         keyp=features.key_probabilities(mix, out, fresh),
-        guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4))),
+        guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second),
         fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
         if options.get("fretnet", "on") != "off" else None)
 
@@ -188,7 +189,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         fn_lock = lock == "on" or (lock == "auto" and Path(guitar).resolve() != Path(mix).resolve())
         for r in [s["root"]] + others:
             t_scores = tmpl[r]
-            t_scores = t_scores + float(options.get("seg_lv7", 0.3)) * sevenths[r]
+            t_scores = t_scores + float(options.get("seg_lv7", 1.0)) * sevenths[r]
             bonus = 0.6 * (t_scores - t_scores.max())
             if r == s["root"]:
                 fam = s["quality"]  # the decoder's family for this segment

@@ -307,7 +307,7 @@ mgmt-electric-feel,MGMT,Electric Feel,alt,2007,mixed,C minor,103,standard,no,hel
 modest-mouse-float-on,Modest Mouse,Float on,alt,2004,4/4,F# major,101,standard,no,tuning,estimate,,extra
 muse-animals,Muse,Animals,alt,2009,5/4,A minor,117,standard,no,tuning,estimate,,even
 muse-blackout,Muse,Blackout,alt,2003,6/8,G major,45,standard,no,tuning,estimate,,extra
-muse-feeling-good,Muse,Feeling Good,alt,2001,12/8,G minor,75,drop,no,tuning,estimate,,even
+muse-feeling-good,Muse,Feeling Good,alt,2001,12/8,G minor,72,standard,no,tuning,file,chords,even
 muse-hysteria,Muse,Hysteria,alt,2003,4/4,A minor,94,standard,no,tuning,estimate,,extra
 muse-plug-in-baby,Muse,Plug in Baby,alt,2001,4/4,B minor,136,standard,no,tuning,estimate,,extra
 muse-unintended,Muse,Unintended,alt,1999,12/8,E major,60,standard,no,tuning,estimate,,extra
@@ -626,7 +626,7 @@ tool-the-patient,Tool,The Patient,metal,2001,mixed,D major,106,drop,no,tuning,es
 tool-the-pot,Tool,The Pot,metal,2006,4/4,D major,107,drop,no,tuning,estimate,,extra
 tool-ticks-and-leeches,Tool,Ticks and Leeches,metal,2001,mixed,D major,140,drop,no,tuning,estimate,,even
 tool-vicarious,Tool,Vicarious,metal,2006,mixed,D major,86,drop,no,heldout,estimate,,even
-trivium-in-waves,Trivium,In Waves,metal,2011,4/4,B minor,150,7 or 8 strings,no,tuning,estimate,,even
+trivium-in-waves,Trivium,In Waves,metal,2011,4/4,C# minor,153,drop,no,tuning,file,,even
 a-day-to-remember-all-i-want,A Day to Remember,All I Want,punk,2010,4/4,D minor,160,drop,no,tuning,file,,even
 a-day-to-remember-the-downfall-of-us-all,A Day to Remember,The Downfall of Us All,punk,2009,4/4,C major,120,drop,no,heldout,estimate,,even
 against-me-i-was-a-teenage-anarchist,Against Me!,I Was a Teenage Anarchist,punk,2010,4/4,A major,190,standard,no,tuning,estimate,,extra
@@ -651,7 +651,7 @@ blink-182-first-date,blink-182,First Date,punk,2001,4/4,C major,192,standard,no,
 blink-182-i-miss-you,blink-182,I Miss You,punk,2003,4/4,B major,110,standard,no,heldout,estimate,,even
 blink-182-stay-together-for-the-kids,blink-182,Stay Together for the Kids,punk,2001,4/4,C major,150,standard,no,tuning,estimate,,extra
 blink-182-whats-my-age-again,blink-182,Whats My Age Again,punk,1999,4/4,Gb major,158,standard,no,tuning,estimate,,even
-bowling-for-soup-1985,Bowling for Soup,1985,punk,2004,4/4,Gb major,120,half-step down,no,heldout,estimate,,even
+bowling-for-soup-1985,Bowling for Soup,1985,punk,2004,4/4,B major,120,standard,no,heldout,file,,even
 brand-new-jesus-christ,Brand New,Jesus Christ,punk,2006,4/4,F# minor,76,standard,no,tuning,estimate,,even
 brand-new-the-boy-who-blocked-his-own-shot,Brand New,The Boy Who Blocked His Own Shot,punk,2003,4/4,E major,82,standard,no,tuning,estimate,,extra
 buzzcocks-ever-fallen-in-love-with-someone-you-shouldntve,Buzzcocks,Ever Fallen in Love with Someone You Shouldntve,punk,1978,4/4,E major,175,standard,no,heldout,estimate,,extra
@@ -895,7 +895,7 @@ james-blunt-goodbye-my-lover,James Blunt,Goodbye My Lover,pop,2004,4/4,E major,9
 jason-mraz-i-wont-give-up,Jason Mraz,I Won't Give Up,pop,2012,6/8,E major,45,standard,no,heldout,estimate,,even
 john-mayer-daughters,John Mayer,Daughters,pop,2003,6/8,D major,63,standard,no,heldout,estimate,,even
 john-mayer-your-body-is-a-wonderland,John Mayer,Your Body Is a Wonderland,pop,2001,4/4,F major,94,drop,no,tuning,file,,even
-joji-glimpse-of-us,Joji,Glimpse of Us,pop,2022,3/4,Ab major,170,standard,no,heldout,estimate,,even
+joji-glimpse-of-us,Joji,Glimpse of Us,pop,2022,4/4,Ab major,57,standard,no,heldout,file,chords,even
 kate-bush-army-dreamers,Kate Bush,Army Dreamers,pop,1980,6/8,Bb major,65,standard,no,heldout,estimate,,even
 kate-bush-running-up-that-hill,Kate Bush,Running Up That Hill,pop,1985,4/4,C minor,108,standard,no,heldout,estimate,,extra
 kate-bush-wuthering-heights,Kate Bush,Wuthering Heights,pop,1978,mixed,A major,60,standard,no,tuning,estimate,,even
@@ -1026,7 +1026,7 @@ bob-dylan-tangled-up-in-blue,Bob Dylan,Tangled Up in Blue,folk,1975,4/4,A major,
 bob-dylan-the-times-they-are-a-changin,Bob Dylan,The Times They Are a Changin,folk,1964,3/4,G major,115,standard,no,tuning,estimate,,even
 bob-dylan-to-ramona,Bob Dylan,To Ramona,folk,1964,3/4,C major,120,standard,no,heldout,estimate,,even
 bon-iver-flume,Bon Iver,Flume,folk,2007,4/4,C major,100,open/other,no,heldout,estimate,,even
-bon-iver-holocene,Bon Iver,Holocene,folk,2011,4/4,C# major,147,open/other,no,tuning,estimate,,even
+bon-iver-holocene,Bon Iver,Holocene,folk,2011,4/4,Db major,74,open/other,yes,tuning,file,,even
 bon-iver-re-stacks,Bon Iver,Re Stacks,folk,2007,4/4,D major,100,open/other,no,heldout,estimate,,even
 bon-iver-skinny-love,Bon Iver,Skinny Love,folk,2007,4/4,A major,76,open/other,no,heldout,estimate,,even
 cat-stevens-yusuf-islam-father-and-son,Cat Stevens (Yusuf Islam),Father and Son,folk,1970,4/4,G major,70,standard,no,tuning,estimate,,extra
@@ -1235,7 +1235,7 @@ jason-isbell-elephant,Jason Isbell,Elephant,country,2013,4/4,G major,100,standar
 jim-reeves-hell-have-to-go,Jim Reeves,Hell Have to Go,country,1959,12/8,C major,60,standard,no,tuning,estimate,,even
 jim-reeves-welcome-to-my-world,Jim Reeves,Welcome to My World,country,1964,3/4,C major,90,standard,no,heldout,estimate,,even
 john-prine-angel-from-montgomery,John Prine,Angel from Montgomery,country,1971,4/4,D major,90,standard,no,tuning,estimate,,extra
-john-prine-hello-in-there,John Prine,Hello in There,country,1971,4/4,F major,90,standard,yes,heldout,estimate,,even
+john-prine-hello-in-there,John Prine,Hello in There,country,1971,4/4,C major,67,standard,yes,heldout,file,chords,even
 john-prine-in-spite-of-ourselves,John Prine,In Spite of Ourselves,country,1999,3/4,D major,170,standard,no,tuning,estimate,,even
 john-prine-paradise,John Prine,Paradise,country,1971,3/4,D major,160,standard,no,heldout,estimate,,even
 john-prine-sam-stone,John Prine,Sam Stone,country,1971,4/4,F major,70,standard,no,heldout,estimate,,even
@@ -1420,7 +1420,7 @@ rory-gallagher-i-fall-apart,Rory Gallagher,I Fall Apart,blues,1971,4/4,A minor,1
 rory-gallagher-out-on-the-western-plain,Rory Gallagher,Out on the Western Plain,blues,1975,4/4,D major,150,open/other,no,heldout,estimate,,even
 seasick-steve-walkin-man,Seasick Steve,Walkin Man,blues,2008,4/4,E major,100,open/other,no,tuning,estimate,,even
 skip-james-devil-got-my-woman,Skip James,Devil Got My Woman,blues,1931,4/4,D minor,90,open/other,no,heldout,estimate,,even
-skip-james-hard-time-killing-floor-blues,Skip James,Hard Time Killing Floor Blues,blues,1931,4/4,D minor,80,open/other,no,heldout,estimate,,even
+skip-james-hard-time-killing-floor-blues,Skip James,Hard Time Killing Floor Blues,blues,1931,4/4,D minor,97,open/other,no,heldout,file,,even
 son-house-death-letter,Son House,Death Letter,blues,1965,4/4,G major,100,open/other,no,tuning,estimate,,even
 stevie-ray-vaughan-double-trouble-cold-shot,Stevie Ray Vaughan Double Trouble,Cold Shot,blues,1984,4/4,Ab major,96,half-step down,no,heldout,estimate,,even
 stevie-ray-vaughan-double-trouble-couldnt-stand-the-weather,Stevie Ray Vaughan Double Trouble,Couldnt Stand the Weather,blues,1984,4/4,C# minor,105,half-step down,no,tuning,estimate,,even
@@ -1464,7 +1464,7 @@ al-green-lets-stay-together,Al Green,Lets Stay Together,soul,1971,4/4,F major,10
 al-green-love-and-happiness,Al Green,Love and Happiness,soul,1972,4/4,D major,95,standard,no,tuning,estimate,,extra
 al-green-tired-of-being-alone,Al Green,Tired of Being Alone,soul,1971,4/4,C major,98,standard,no,tuning,estimate,,extra
 alabama-shakes-hold-on,Alabama Shakes,Hold on,soul,2012,4/4,C major,90,standard,no,tuning,estimate,,extra
-alicia-keys-fallin,Alicia Keys,Fallin,soul,2001,12/8,E minor,64,standard,no,heldout,estimate,,even
+alicia-keys-fallin,Alicia Keys,Fallin,soul,2001,12/8,E minor,64,standard,no,heldout,file,,even
 alicia-keys-if-i-aint-got-you,Alicia Keys,If I Ain't Got You,soul,2003,6/8,G major,40,standard,no,heldout,estimate,,even
 aloe-blacc-i-need-a-dollar,Aloe Blacc,I Need a Dollar,soul,2010,4/4,E minor,98,standard,no,tuning,estimate,,even
 amy-winehouse-back-to-black,Amy Winehouse,Back to Black,soul,2006,4/4,D minor,123,standard,no,tuning,estimate,,extra

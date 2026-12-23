@@ -1,17 +1,19 @@
-"""Notes that several transcribers agree on.
+"""Notes that two transcribers agree on.
 
 The guitar network (guitarnet) is good at clean guitar and all but deaf to distortion; MuScriptor
-is good at distortion, and now and then takes a guitar for a piano. Asked together, twice for
-MuScriptor (the recording, and the guitar separated from it), they make up for each other:
+hears the whole recording, is good at distortion, and now and then takes a guitar for a piano.
+Together they make up for each other:
 
 * what the network is sure of stays;
-* what it hears faintly stays if MuScriptor hears it too, and so does what MuScriptor hears both times;
-* where the guitars are mostly distorted, all that MuScriptor hears in the recording is added.
+* what it thinks it hears stays if MuScriptor hears it too, on whatever instrument;
+* what it hears faintly stays if MuScriptor hears it on a guitar;
+* where the guitars are mostly distorted, all that MuScriptor hears is added.
 """
 import numpy as np
 
 SAME = 0.05       # seconds between two starts of one note
 DISTORTED = 0.5   # share of MuScriptor's guitar notes from which a song counts as distorted
+SURE, LIKELY, FAINT = 0.5, 0.25, 0.08  # the network's onset probabilities for the three lists
 
 
 class _Heard:
@@ -36,16 +38,15 @@ def _with(notes, more):
     return notes + [n for n in more if n not in heard]
 
 
-def merge(sure, faint, mix, stem):
-    """One list of notes, by start. `sure` and `faint`: the guitar network's, at its usual threshold and
-    at a low one. `mix` and `stem`: MuScriptor's guitar notes in the recording and in the separated
-    guitar, each with "distorted" (bool). A note is {"start", "end", "pitch", ...}; the network's
-    own version of a note is kept over MuScriptor's, as it has the better ending."""
-    in_sure, in_mix, in_stem = _Heard(sure), _Heard(mix), _Heard(stem)
-    notes = [n for n in faint if n in in_sure or n in in_mix or n in in_stem]
-    notes = _with(notes, sure)
-    notes = _with(notes, [n for n in stem if n in in_mix])
-    heard = mix + stem
-    if heard and np.mean([n["distorted"] for n in heard]) > DISTORTED:
-        notes = _with(notes, mix)
+def merge(sure, likely, faint, second):
+    """One list of notes, by start. `sure`, `likely` and `faint`: the guitar network's, at ever lower
+    thresholds. `second`: MuScriptor's notes, each with "guitar" and "distorted" (bool). A note is
+    {"start", "end", "pitch", ...}; the network's own version of a note is kept over
+    MuScriptor's, as it has the better ending."""
+    guitar = [n for n in second if n["guitar"]]
+    anything, on_guitar = _Heard(second), _Heard(guitar)
+    notes = _with(sure, [n for n in likely if n in anything])
+    notes = _with(notes, [n for n in faint if n in on_guitar])
+    if guitar and np.mean([n["distorted"] for n in guitar]) > DISTORTED:
+        notes = _with(notes, guitar)
     return sorted(notes, key=lambda n: (n["start"], n["pitch"]))

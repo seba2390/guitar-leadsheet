@@ -108,14 +108,29 @@ def fretnet(wav: Path, out: Path, fresh=False, device=None):
     return {"frets": frets, "onsets": onsets}
 
 
-def guitar_notes(wav: Path, out: Path, fresh=False, device=None, onset_threshold=0.4):
+def second_listener(mix: Path, out: Path, fresh=False, device=None):
+    """MuScriptor's notes, or None where neither it nor its notes are there."""
+    from . import muscriptor_notes as mn
+    kept = out / "feat_muscriptor.npz"
+    if not kept.exists() and not mn.available():
+        return None
+    return mn.notes(_cache_npz(kept, lambda: mn.predict(mix, device), fresh and mn.available()))
+
+
+def guitar_notes(wav: Path, out: Path, fresh=False, device=None, onset_threshold=0.4, second=None):
     """What the guitar network hears: the probability that each of 88 notes sounds
-    and starts (frames x 88, with frame times), and the note events."""
+    and starts (frames x 88, with frame times), and the note events. `second`: another
+    transcriber's notes, to merge with them (ensemble)."""
+    from . import ensemble
     from . import guitarnet as gn
 
     def run():
         return {k: v.astype(np.float16) for k, v in gn.predict(wav, device).items()}
 
     data = {k: v.astype(np.float32) for k, v in _cache_npz(out / "feat_guitarnet.npz", run, fresh).items()}
+    if second:
+        notes = ensemble.merge(*(gn.notes(data, k) for k in (ensemble.SURE, ensemble.LIKELY, ensemble.FAINT)), second)
+    else:
+        notes = gn.notes(data, onset_threshold)
     return {"note": data["frame"], "onset": data["onset"], "times": np.arange(len(data["frame"]), dtype=np.float32) / gn.FPS,
-            "notes": gn.notes(data, onset_threshold)}
+            "notes": notes}
