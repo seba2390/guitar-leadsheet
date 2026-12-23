@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import align, catalog, recordings, score, tabs, train_fingering
+from . import align, catalog, recordings, score, tabs, train_fingering, train_key
 from .scores import METRICS
 
 RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
@@ -46,7 +46,7 @@ SAME = ("cents.txt", "feat_beatthis_final0.npz", "feat_downbeats.npz", "feat_cho
         "feat_key.npz")  # what the networks hear in the whole recording, whichever way the guitar is separated
 
 
-def listen(sid, options):
+def analyze(sid, options):
     """What the app would make of the recording. With the option stems=<name>, of the guitar that is
     already in stems/<name>/mix, made by another separator."""
     from leadsheet import engine, separate
@@ -62,7 +62,12 @@ def listen(sid, options):
     else:
         with separating:
             guitar = separate.separate(mix, out / "stems", device="auto")["guitar"]
-    return score.view(engine.analyze_audio(mix, guitar, out, sid, options, progress=lambda *_: None))
+    return engine.analyze_audio(mix, guitar, out, sid, options, progress=lambda *_: None)
+
+
+def unseen(artist):
+    """The models of the five-fold checks that never saw this artist, as engine options."""
+    return {"hand_model": train_fingering.unseen(artist), "key_weights": train_key.unseen(artist)}
 
 
 def one(job):
@@ -71,9 +76,9 @@ def one(job):
     try:
         (RUNS / song.id).mkdir(parents=True, exist_ok=True)
         tab, fit, tight = lined_up(song.id)
-        if song.split == "tuning":  # the app's own fingering model was trained on this song's tab
-            options = {"hand_model": str(train_fingering.unseen(song.artist)), **options}
-        result = listen(song.id, dict(options))
+        if song.split == "tuning":  # the app's own models learned from this song's tab
+            options = {**{k: str(m) for k, m in unseen(song.artist).items()}, **options}
+        result = score.view(analyze(song.id, dict(options)))
         got = score.score(song, tab, fit, tight, result)
         said = {k: result[k] for k in ("key", "bpm", "meter_label")}
         return song.id, {"scores": got, "said": said, "tight": tight, "seconds": time.time() - start}, None
@@ -132,8 +137,9 @@ def main():
     wanted = lambda sid: sid in listed if listed is not None else a.only in sid
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
              and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
-    if any(s.split == "tuning" and not train_fingering.unseen(s.artist).exists() for s in songs):
-        return print("first run python -m benchmark.train_fingering: a tuning song is scored with a model that never saw its artist")
+    if any(s.split == "tuning" and not all(m.exists() for m in unseen(s.artist).values()) for s in songs):
+        return print("first run python -m benchmark.train_fingering and benchmark.train_key: a tuning song is scored with "
+                     "models that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()
     spawn = multiprocessing.get_context("spawn")

@@ -76,7 +76,7 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 - decodes chords beat by beat from all of that evidence, with changes cheaper on strong beats, and names each with as much detail as you choose (C, C7, C7(#9));
 - picks each voicing from every playable shape on the neck (about 380,000), preferring the exact pitches heard, common fingerings and a hand that stays put;
-- finds the key and mode from the chords, cadences and madmom's key network, and the meter from how beats group and split;
+- finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
 - puts every note on a string and fret for the tab.
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Results are a starting point: check them by ear. Only use links to recordings you're allowed to download.

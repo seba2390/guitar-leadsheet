@@ -68,6 +68,8 @@ NQ = len(QNAMES)
 # madmom's major/minor class for each quality (None: no third, use the better of the two)
 THIRD = {q: (4 in iv and "maj") or (3 in iv and "min") or None for q, (iv, _, _) in QUALITIES.items()}
 THIRD["7(#9)"] = "maj"
+# names a songbook uses less than the notes suggest: it writes C where the singer adds a 6 or a 9
+FANCY = np.array([q not in ("", "m", "7", "maj7", "m7", "sus4", "sus2", "5", "dim", "7sus4") for q in QUALITIES], float)
 
 # pitch-class masks: MASK[q, k] = 1 if interval k is in quality q
 MASK = np.zeros((NQ, 12))
@@ -233,6 +235,37 @@ def beat_evidence(intervals, crf_logp, chroma, bp, params, lv):
     allowed = _allowed(params.get("detail", "full"))
     scores[:, :, ~allowed] = -1e9
     return scores, nscore, feats
+
+
+def repeats(looks, reach=8, most=6, least=0.3, sharp=4.0):
+    """How much each beat has to learn from every other one, as (n, n) weights: a beat counts when the
+    `reach` beats before and after it look like those around this one, as in another verse.
+    `looks`: a vector per beat."""
+    n = len(looks)
+    x = looks - looks.mean(0)
+    x = x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+    alike = np.zeros((n + 2 * reach, n + 2 * reach))
+    alike[reach:n + reach, reach:n + reach] = x @ x.T
+    total = np.zeros((n, n))
+    for d in range(2 * reach + 1):
+        total += alike[d:d + n, d:d + n]
+    total /= 2 * reach + 1
+    near = np.abs(np.subtract.outer(np.arange(n), np.arange(n))) < 4
+    total[near] = -1
+    if n > most:
+        total[total < -np.partition(-total, most - 1, axis=1)[:, most - 1:most]] = -1
+    return np.where(total > least, np.exp(sharp * (total - 1)), 0.0)
+
+
+def pooled(scores, nscore, weight):
+    """`beat_evidence`'s scores, each beat's averaged with those of the beats it repeats, which count `weight`."""
+    ok = scores[0, 0] > -1e8
+    own = scores[:, :, ok].max(2)
+    w = weight * repeats(np.exp(own - own.max(1, keepdims=True)))
+    whole = 1 + w.sum(1)
+    scores = scores.copy()
+    scores[:, :, ok] = (scores[:, :, ok] + np.tensordot(w, scores[:, :, ok], 1)) / whole[:, None, None]
+    return scores, (nscore + w @ nscore) / whole
 
 
 def _allowed(detail):

@@ -57,10 +57,11 @@ def _third(q):
     return None
 
 
-def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.06,
+def tonality_v2(segments, key_probs, found=None, w_net=1.0, w_chords=2.5, net_tonic=0.06,
                 quality_check=0.6, cadence=0.5, last=0.15, first=0.25) -> dict:
     """Key from madmom's key network and the chords' fit to each major scale,
-    then the mode from the chord the music rests on (as in `tonality`)."""
+    then the mode from the chord the music rests on (as in `tonality`). `found`: (tonic, "major" or
+    "minor") when the key finder has settled those; then only the mode is still open."""
     dur = np.zeros(12)       # beats per root
     fit = np.zeros(12)       # per major scale: share of chord-time that is diatonic
     total = sum(s["beats"] for s in segments) or 1
@@ -126,6 +127,9 @@ def tonality_v2(segments, key_probs, w_net=1.0, w_chords=2.5, net_tonic=0.06,
         if weight[tonic] < 1.6 * max(ion, aeo):
             tonic = scale_major if ion >= aeo else (scale_major + 9) % 12
             degree = (tonic - scale_major) % 12
+    if found and (tonic, "minor" if degree in (2, 4, 9, 11) else "major") != found:
+        tonic, degree = found[0], 0 if found[1] == "major" else 9
+        scale_major = (tonic - degree) % 12
     flats = scale_major in {5, 10, 3, 8, 1, 6}
     madmom_label = ["A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab"]
     c = int(np.argmax(p))

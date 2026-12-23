@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from . import chords, features, fingering, fretnet, harmony, meter, pitch, shapes, spelling, tab
+from . import chords, features, fingering, fretnet, harmony, keyfinder, meter, pitch, shapes, spelling, tab
 
 PC = harmony.PC_SHARP
 
@@ -107,7 +107,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                            float(np.mean([pos[i] == 1 for i in changes])) if changes else 0.0))
             if best is None or s > best[0]:
                 best = (s, phase, pos, path)
-        return (rh, beats, intervals, feats, bpb) + best[1:], phases
+        return (rh, beats, intervals, feats, bpb) + best[1:] + (scores, nscore), phases
 
     rh = meter.track(act, options, out)
     grid, phases = decode(rh)
@@ -135,7 +135,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             tempo_alts.append({"bpm": rh2["bpm"], "meter": rh2["meter"], "score": round(s2, 3)})
             if s2 > best_s:
                 best_s, grid = s2, g2
-    rh, beats, intervals, feats, bpb, phase, beat_pos, path = grid
+    rh, beats, intervals, feats, bpb, phase, beat_pos, path, scores, nscore = grid
+    w_rep = float(options.get("w_rep", 0.5))
+    if w_rep and len(beats) > 16:  # once the bars are settled: what the same place says in the other verses
+        path = chords.viterbi(*chords.pooled(scores, nscore, w_rep), beat_pos, bpb, params)
     timings["chords"] = time.time() - t; t = time.time()
 
     segs = chords.segments_from_path(path, intervals)
@@ -190,7 +193,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         for r in [s["root"]] + others:
             t_scores = tmpl[r]
             t_scores = t_scores + float(options.get("seg_lv7", 1.0)) * sevenths[r]
-            bonus = 0.6 * (t_scores - t_scores.max())
+            bonus = 0.6 * (t_scores - t_scores.max()) - float(options.get("plain", 1.0)) * chords.FANCY
             if r == s["root"]:
                 fam = s["quality"]  # the decoder's family for this segment
                 bonus[chords.FAM_OF != chords.FAMILIES.index(fam)] -= 0.5
@@ -256,9 +259,22 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     for s in segs:
         s["beats"] = s["b1"] - s["b0"]
 
+    # ---- tablature (every note, on a string)
+    if tab_notes is None:
+        tab_notes = tab.assign(notes, segs, beats, tab_params) if notes else []
+    timings["tab"] = time.time() - t; t = time.time()
+
+    # ---- bars: number 1 is where the music starts, on the sheet, in the tab and in the app
+    bar1, pickup = first_bar(beats, beat_pos, bpb, segs, tab_notes)
+    for s in segs:
+        s["bar"] = (s["b0"] - bar1) // bpb + 1
+        s["beat_in_bar"] = (s["b0"] - bar1) % bpb + 1
+
     # ---- key and mode
-    key_opts = {k[4:]: float(v) for k, v in options.items() if k.startswith("key_")}
-    tonal = harmony.tonality_v2(segs, keyp, **key_opts)
+    found = None
+    if options.get("key", "learned") != "rules":
+        found = keyfinder.find(segs, keyp, guitar_net["note"].mean(0), options.get("key_weights"))
+    tonal = harmony.tonality_v2(segs, keyp, found)
     key = spelling.key_fifths(tonal["scale_major"])
     for s in segs:
         s["chord"] = harmony.label(s["root"], s["quality"], s["bass"], key)
@@ -272,17 +288,6 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                      "count": sum(1 for s in segs if s["chord"] == c),
                      "alternatives": [list(k) for k, _ in cnt.most_common()[1:3]]}
                     for c, cnt in shapes_by.items()), key=lambda c: -c["count"])
-
-    # ---- tablature (every note, on a string)
-    if tab_notes is None:
-        tab_notes = tab.assign(notes, segs, beats, tab_params) if notes else []
-    timings["tab"] = time.time() - t; t = time.time()
-
-    # ---- bars: number 1 is where the music starts, on the sheet, in the tab and in the app
-    bar1, pickup = first_bar(beats, beat_pos, bpb, segs, tab_notes)
-    for s in segs:
-        s["bar"] = (s["b0"] - bar1) // bpb + 1
-        s["beat_in_bar"] = (s["b0"] - bar1) % bpb + 1
 
     pattern = right_hand_pattern(notes, list(beats), beat_pos, bpb,
                                  subdiv=3 if rh["beat_unit"] == 8 else 4) if notes else None
