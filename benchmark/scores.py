@@ -15,6 +15,8 @@ METRICS = {"root": "Chord root right (% of time)", "majmin": "Major/minor right 
            "sevenths": "Sevenths right (% of time)", "on_sheet": "Time on chords the sheet uses (%)",
            "changes_f": "Chord changes found (F, %)", "sevenths_f": "Sevenths vocabulary (F, %)",
            "key": "Key right (%)", "meter": "Time signature right (%)", "tempo": "Tempo right (%)",
+           "key_near": "Key right or related (%)", "tempo_level": "Tempo, or half or double it (%)",
+           "notes_p": "Notes someone plays (%)", "notes_r": "Main guitar's notes found (%)",
            "beat_f": "Beats (F, %)", "downbeat_f": "Bar lines (F, %)", "notes_f": "Notes (F, %)",
            "string": "Notes on the right string (%)", "voicing": "Voicing exactly right (%)",
            "voicing_held": "Voicing as held right (%)"}

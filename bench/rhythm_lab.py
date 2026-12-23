@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from bench import metrics
-from bench.run import _in_set, gs_tracks
+from bench.run import gs_tracks
 
 OUT = Path(__file__).resolve().parent / "results" / "rhythm_lab.pkl"
 RATIOS = (0.5, 2 / 3, 0.75, 1.0, 4 / 3, 1.5, 2.0)  # as leadsheet.meter.TEMPO_RATIOS, and 1
@@ -50,14 +50,11 @@ def _dump_one(item):
     try:
         out = Path(__file__).resolve().parent / "runs" / "v2" / track.name
         out.mkdir(parents=True, exist_ok=True)
-        if split == "songs":  # the mix for rhythm, the separated guitar for notes
-            mix, wav = engines._song_audio(track, out, {})
-        else:
-            mix = wav = engines._audio(track)
+        mix = wav = engines._audio(track)
         mix, wav, out, slower, _ = pitch.in_tune(mix, wav, out)
         net = engine.listen(mix, wav, out, {})
         duration = float(len(net.act) / 100.0)
-        params = engine.chord_params({}, split == "songs")
+        params = engine.chord_params({})
         base = _grid(net, duration, {}, params)
         grids = {1.0: base}
         for r in RATIOS:
@@ -71,9 +68,6 @@ def _dump_one(item):
             if g is not None:
                 grids[r] = g
         truth = json.loads((track / "truth.json").read_text())
-        if split == "songs":  # a tempo and meter from the sheet, no beat times
-            return {"split": split, "name": track.name, "grids": grids, "ref_beats": [], "ref_down": [],
-                    "tempo": float(truth["bpm"]) / slower, "meter": truth.get("meter")}
         return {"split": split, "name": track.name, "grids": grids,
                 "ref_beats": [b["time"] * slower for b in truth["beats"]],
                 "ref_down": [b["time"] * slower for b in truth["beats"] if b["position"] == 1],
@@ -83,19 +77,9 @@ def _dump_one(item):
         return None
 
 
-def _tuning_songs():
-    """The songs with a tempo on their sheet, without the held-out ones."""
-    for t in sorted((Path(__file__).resolve().parent / "data" / "songs").glob("*")):
-        if (t / "truth.json").exists():
-            truth = json.loads((t / "truth.json").read_text())
-            if truth.get("bpm") and _in_set(truth.get("set", "band"), "songs"):
-                yield t
-
-
-def dump(jobs=8, splits=("dev", "test", "songs")):
-    """Decode `splits`; what the file holds of other splits is kept. (GuitarSet and
-    the songs need different Beat This! weights: LEADSHEET_BEATS.)"""
-    items = [(s, t) for s in splits for t in (_tuning_songs() if s == "songs" else gs_tracks(s, "comp"))]
+def dump(jobs=8, splits=("dev", "test")):
+    """Decode `splits`; what the file holds of other splits is kept."""
+    items = [(s, t) for s in splits for t in gs_tracks(s, "comp")]
     rows = [r for r in pickle.load(open(OUT, "rb")) if r["split"] not in splits] if OUT.exists() else []
     with Pool(jobs) as pool:
         rows += [r for r in pool.imap_unordered(_dump_one, items) if r]
@@ -174,12 +158,12 @@ def score(o):
     return {s: {k: round(float(np.mean(v)), 3) for k, v in d.items()} for s, d in by.items()}
 
 
-def fit(C=1.0, splits=("dev", "songs"), ratios=(0.5, 2.0), w_songs=4.0):
+def fit(C=1.0, splits=("dev",), ratios=(0.5, 2.0)):
     """Fit the grid chooser: leadsheet/data/tempo_choice.json. GuitarSet's tempos
-    run fast (bossa, jazz); the songs with a tempo on their sheet, weighted up,
-    teach it how slow pop is counted."""
+    run fast (bossa, jazz). The one in use also learned from an older set of songs, now removed,
+    how slow pop is counted: don't replace it before the songs of benchmark/ can teach that."""
     from sklearn.linear_model import LogisticRegression
-    X, y, w = [], [], []
+    X, y = [], []
     for row in pickle.load(open(OUT, "rb")):
         if row["split"] not in splits:
             continue
@@ -187,12 +171,11 @@ def fit(C=1.0, splits=("dev", "songs"), ratios=(0.5, 2.0), w_songs=4.0):
             if g and (r == 1.0 or any(abs(r - q) < 1e-6 for q in ratios)):
                 X.append(g["x"])
                 y.append(abs(g["bpm"] - row["tempo"]) <= 0.04 * row["tempo"])
-                w.append(w_songs if row["split"] == "songs" else 1.0)
     X, y = np.asarray(X), np.asarray(y)
     mu, sd = X.mean(0), X.std(0) + 1e-6
-    m = LogisticRegression(C=C, max_iter=5000, class_weight="balanced").fit((X - mu) / sd, y, sample_weight=w)
+    m = LogisticRegression(C=C, max_iter=5000, class_weight="balanced").fit((X - mu) / sd, y)
     model = {"mu": mu.tolist(), "sd": sd.tolist(), "coef": m.coef_[0].tolist(),
-             "intercept": float(m.intercept_[0]), "C": C, "ratios": list(ratios), "w_songs": w_songs,
+             "intercept": float(m.intercept_[0]), "C": C, "ratios": list(ratios),
              "splits": list(splits), "n": int(len(y))}
     f = Path(__file__).resolve().parents[1] / "leadsheet" / "data" / "tempo_choice.json"
     f.write_text(json.dumps(model, indent=1))
@@ -201,10 +184,10 @@ def fit(C=1.0, splits=("dev", "songs"), ratios=(0.5, 2.0), w_songs=4.0):
 
 if __name__ == "__main__":
     if sys.argv[1] == "fit":
-        fit(splits=tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("dev", "songs"))
+        fit(splits=tuple(sys.argv[2].split(",")) if len(sys.argv) > 2 else ("dev",))
     elif sys.argv[1] == "dump":
         dump(int(sys.argv[2]) if len(sys.argv) > 2 else 8,
-             tuple(sys.argv[3].split(",")) if len(sys.argv) > 3 else ("dev", "test", "songs"))
+             tuple(sys.argv[3].split(",")) if len(sys.argv) > 3 else ("dev", "test"))
     else:
         opts = {k: float(v) for k, v in (a.split("=", 1) for a in sys.argv[2:])}
         print(opts, score(opts))

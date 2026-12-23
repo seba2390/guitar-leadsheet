@@ -126,3 +126,71 @@ def align(tab, audio, room=10.0):
     own = y - pace * x
     wobble = float(np.sqrt(np.mean((own - np.convolve(np.pad(own, 50, "edge"), np.ones(101) / 101, "valid")) ** 2)))
     return Fit(x, np.maximum.accumulate(pace * x + drift), pace, match, lead, wobble)
+
+
+FINE = 256  # samples per frame when looking closely
+
+
+def _attacks(path):
+    """How strongly each pitch class starts (12) and anything at all starts (1), 86 times a second."""
+    import librosa
+    y, _ = librosa.load(str(path), sr=SR, mono=True)
+    q = np.log1p(20 * np.abs(librosa.cqt(y, sr=SR, hop_length=FINE, fmin=librosa.note_to_hz("C2"), n_bins=72,
+                                         tuning=librosa.estimate_tuning(y=y, sr=SR))))
+    rise = np.maximum(q[:, 2:] - q[:, :-2], 0)
+    pitched = np.pad(rise, ((0, 0), (1, 1))).reshape(6, 12, -1).sum(axis=0)
+    overall = librosa.onset.onset_strength(y=y, sr=SR, hop_length=FINE)[:pitched.shape[1]]
+    unit = lambda x: (x - x.mean(axis=-1, keepdims=True)) / (x.std(axis=-1, keepdims=True) + 1e-9)
+    return unit(pitched), unit(np.pad(overall, (0, pitched.shape[1] - len(overall))))
+
+
+def _starts(tab):
+    """(when, pitch class) of every note of a pitched track, once each."""
+    found = {(round(n.start, 3), n.midi % 12) for t in tab.tracks if any(t.tuning) for n in t.notes}
+    return np.array(sorted(found)).reshape(-1, 2)
+
+
+def refine(tab, audio, fit, reach=0.2):
+    """(the Fit moved so that notes start where they are heard to, how tight it is from 0 to 1).
+
+    Every second of the tab, the eight seconds around it are tried up to `reach` seconds early and
+    late; the path through those tries that is best while changing slowly is the new one. Tight is the
+    share of the song where the loudness of attacks, not used for this, agrees within 45 ms."""
+    pitched, overall = _attacks(audio)
+    fps, starts = SR / FINE, _starts(tab)
+    at, pc = np.round(fit(starts[:, 0]) * fps).astype(int), starts[:, 1].astype(int)
+    w = int(reach * fps)
+    lags, m = np.arange(-w, w + 1), pitched.shape[1]
+
+    def heard(rows, frames):
+        k = frames[:, None] + lags
+        return np.where((k >= 0) & (k < m), rows[..., np.clip(k, 0, m - 1)] if rows.ndim == 1
+                        else rows[pc[:, None], np.clip(k, 0, m - 1)], 0.0)
+
+    def around(x, centers, half):
+        total = np.vstack([np.zeros(len(lags)), np.cumsum(x, axis=0)])
+        a, b = np.searchsorted(starts[:, 0], centers - half), np.searchsorted(starts[:, 0], centers + half)
+        return (total[b] - total[a]) / np.maximum(b - a, 4)[:, None]
+
+    centers = np.arange(0.0, tab.duration + 1, 1.0)
+    score = around(heard(pitched, at), centers, 4.0) - 0.15 * (lags / fps / 0.1) ** 2  # the first fit is about right
+    # a change of one frame (12 ms) between one second and the next is cheap, a jump isn't
+    n, cost = len(lags), 0.02 * np.abs(lags[:, None] - lags[None]) ** 1.5
+    total, back = score[0].copy(), np.zeros((len(centers), n), int)
+    for i in range(1, len(centers)):
+        ways = total[None] - cost
+        back[i] = np.argmax(ways, axis=1)
+        total = score[i] + ways[np.arange(n), back[i]]
+    path = np.empty(len(centers), int)
+    path[-1] = int(np.argmax(total))
+    for i in range(len(centers) - 1, 0, -1):
+        path[i - 1] = back[i, path[i]]
+    move = np.interp(fit.tab, centers, np.convolve(np.pad(lags[path] / fps, 1, "edge"), np.ones(3) / 3, "valid"))
+    new = Fit(fit.tab, np.maximum.accumulate(fit.audio + move), fit.pace, fit.match, fit.lead, fit.wobble)
+
+    at = np.round(new(starts[:, 0]) * fps).astype(int)
+    spans = np.arange(6.0, max(tab.duration - 6, 6.1), 6.0)
+    w = int(0.12 * fps)
+    lags = np.arange(-w, w + 1)
+    check = around(heard(overall, at), spans, 6.0)
+    return new, float(np.mean(np.abs(lags[np.argmax(check, axis=1)]) <= 0.045 * fps))

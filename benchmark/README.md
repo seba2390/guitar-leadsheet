@@ -8,7 +8,8 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
 | `scores.csv` | One line per score of a version: date, version, set, metric, value. Lines are only added. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
-| `data/` | Each song's `<id>.gp`, `<id>.json` and audio. Local only, never committed. |
+| `results/` | What each scored version got on every song, one file per run. |
+| `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
 
@@ -16,9 +17,12 @@ The songs the engine is measured on, what they are like, and how each version sc
 python -m benchmark             # check both files and print the balance
 python -m benchmark overview    # rewrite OVERVIEW.md
 python -m benchmark missing     # songs whose files aren't in data/ yet
-python -m benchmark import DIR  # take in the .gp and .json files of a folder
+python -m benchmark import DIR  # take in the .gp, .gpx and .json files of a folder
 python -m benchmark audio       # find, check and keep the recording of each of them
-python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align
+python -m benchmark fetch       # get the recordings already found, on another machine
+python -m benchmark.run         # run the engine on every song and score it
+benchmark/spark.sh HOST --jobs 14 --tag NAME   # the same on a DGX Spark
+python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align benchmark.test_score
 ```
 
 `import` copies each file to `data/` and replaces the song's estimates with what the tab says. It
@@ -31,12 +35,17 @@ in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
 
 `align.py` finds where each moment of the tab is in the recording, by comparing the pitches (needs
 librosa). `Fit.sure` says whether it is the right recording. It would rather doubt a right one than
-accept a wrong one, such as a live version; a song without it must not be scored. It was tried on
-39 songs with chords only, and on few real tabs so far.
+accept a wrong one, such as a live version; a song without it must not be scored. On the first 152
+songs with a tab, 146 recordings fit, most by a wide margin.
 
-`recordings.py` tries up to six videos per song, likeliest first, and keeps the first that fits.
+`recordings.py` tries up to six videos per song and keeps the first that fits. It passes over live and
+alternate versions unless the tab is of one, and stops when YouTube asks whether we are a person.
 A song whose recording isn't `confirmed` must not be scored. Some tabs, mostly of traditional songs,
 are arrangements that follow no recording.
+
+`score.py` compares a lead sheet with the tab. Chords count by time, among the tab's own chord names.
+Beats and bar lines may be 0.1 seconds off, notes too. The lead sheet has one guitar and the tab every
+player, so a note is right when anyone but the singer plays it, and found is counted against the main guitar.
 
 ## Columns of songs.csv
 
@@ -52,6 +61,7 @@ are arrangements that follow no recording.
 | `tuning`, `capo` | Of the main guitar. |
 | `split` | `tuning` or `heldout`, see below. |
 | `traits` | `estimate`: meter to capo were filled in from memory or from Wikipedia. `file`: read from the song's `.gp`. |
+| `unscored` | `key`, `chords` or both: the song's own files don't settle it, so it isn't scored. |
 | `part` | `even`: one of the 1,200 picked to spread every trait. `extra`: the rest, mostly 4/4 in standard tuning, there mainly to learn from. |
 
 **Estimates only serve to balance the list.** Nothing may be scored against a song whose traits
@@ -70,5 +80,6 @@ are still `estimate`; its own files replace them first.
   the engine fails; every key, tempo range and common tuning present.
 - Recordings, tabs and links never go into the repository.
 
-The sets named `songs-0.1` in `scores.csv` are the 136 songs of versions 0.1.0 to 0.1.3, defined in
-`bench/songs.py` and measured against community chord sheets. The scripts that measure are in `bench/`.
+The sets named `songs-0.1` in `scores.csv` are the 136 songs of versions 0.1.0 to 0.1.3, measured against
+community chord sheets. They are gone since 2026-12-23; only their scores are kept, and they can't be
+compared with those of the songs here. `bench/` measures on GuitarSet.

@@ -1,0 +1,107 @@
+"""How well a lead sheet of a recording agrees with the song's tab: every number from 0 to 1."""
+import re
+
+import mir_eval
+import numpy as np
+
+from . import catalog, tabs
+
+TIGHT = 0.6          # below it the tab isn't lined up closely enough to score beats and notes
+VOICE = r"voc|vox|voice|sing|lyric|choir"
+
+
+def beats(tab):
+    """(beats, bar lines) of the tab in its own seconds; a beat is what is felt, as in songs.csv."""
+    found, lines = [], []
+    for b in tab.bars:
+        n, unit = map(int, b.meter.split("/"))
+        count = n // 3 if unit == 8 and n % 3 == 0 else n / 2 if unit == 8 else n * 4 / unit
+        found += list(b.start + (b.end - b.start) * np.arange(0, count, 1) / count)
+        lines.append(b.start)
+    return np.array(found), np.array(lines)
+
+
+def chords(tab, fit, result):
+    known = tabs.sure_chords(tab)
+    if known is None or not result["chords"]:
+        return {}
+    ref = [(float(fit(a)), float(fit(b)), x) for a, b, x in known]
+    ref = [r for r in ref if r[1] - r[0] > 1e-3]
+    a = np.array([r[:2] for r in ref])
+    a[1:, 0] = a[:-1, 1]
+    iv, names = mir_eval.util.adjust_intervals(np.array([c[:2] for c in result["chords"]], float),
+                                               [c[2] for c in result["chords"]], a.min(), a.max(), "N", "N")
+    iv, r, e = mir_eval.util.merge_labeled_intervals(a, [r[2] for r in ref], iv, names)
+    long, out = mir_eval.util.intervals_to_durations(iv), {}
+    for name, same in (("root", mir_eval.chord.root), ("majmin", mir_eval.chord.majmin), ("sevenths", mir_eval.chord.sevenths)):
+        got = same(r, e)
+        if long[got >= 0].sum() > 20:
+            out[name] = float(mir_eval.chord.weighted_accuracy(got, long))
+    return out
+
+
+def rhythm(song, tab, fit, result, tight):
+    out, kind = {}, catalog.METERS[song.meter]
+    if song.meter != "mixed":  # the engine names one time signature
+        got = result["meter_label"]
+        out["meter"] = float(got == song.meter if kind == "odd" else catalog.METERS.get(got) == kind)
+    real = song.bpm / fit.pace
+    near = lambda x: abs(result["bpm"] * x / real - 1) <= 0.04
+    out["tempo"] = float(near(1))
+    out["tempo_level"] = float(any(near(x) for x in (1, 2, 0.5, 3, 1 / 3)))
+    if tight:
+        ref, lines = beats(tab)
+        a, z = fit(0.0), fit(tab.duration)
+        inside = lambda x: np.array([t for t in x if a - 0.1 <= t <= z + 0.1])
+        out["beat_f"] = float(mir_eval.beat.f_measure(fit(ref), inside(result["beats"]), 0.1))
+        out["downbeat_f"] = float(mir_eval.beat.f_measure(fit(lines), inside(result["downbeats"]), 0.1))
+    return out
+
+
+def notes(tab, fit, result):
+    """The lead sheet has one guitar, the tab every player. So: how many of its notes someone but the
+    singer plays, how many of the main guitar's it has, and whether those are on the same string."""
+    main = tabs.main_guitar(tab)
+    if main is None or not main.notes or not result["notes"]:
+        return {}
+    a, z = fit(0.0), fit(tab.duration)
+    est = [n for n in result["notes"] if a - 0.1 <= n["start"] <= z]
+    played = [n for t in tab.tracks if any(t.tuning) and not re.search(VOICE, t.name, re.I) for n in t.notes]
+    if not est:
+        return {"notes_f": 0.0}
+
+    def match(ref):
+        """Pairs (tab note, found note) of one pitch that start within 0.1 seconds."""
+        when, at, pairs = fit(np.array([n.start for n in ref])), {}, []
+        for j, n in enumerate(est):
+            at.setdefault(int(n["pitch"]), []).append((n["start"], j))
+        used = set()
+        for i in np.argsort(when):
+            near = [(abs(t - when[i]), j) for t, j in at.get(ref[i].midi, ()) if j not in used and abs(t - when[i]) <= 0.1]
+            if near:
+                j = min(near)[1]
+                used.add(j)
+                pairs.append((ref[i], est[j]))
+        return pairs
+
+    own = match(main.notes)
+    p, r = len(match(played)) / len(est), len(own) / len(main.notes)
+    out = {"notes_p": p, "notes_r": r, "notes_f": 2 * p * r / (p + r) if p + r else 0.0}
+    strings = [n.string == e["string"] for n, e in own if e.get("string") is not None]
+    if len(strings) >= 20 and tuple(main.tuning) == tabs.STANDARD and not main.capo:
+        out["string"] = float(np.mean(strings))
+    return out
+
+
+def key(song, result):
+    if "key" in song.unscored.split():
+        return {}
+    a, b = (f"{catalog.pitch(k).lower()} {k.split()[1]}" for k in (song.key, result["key"]))
+    return {"key": float(a == b), "key_near": float(mir_eval.key.weighted_score(a, b))}
+
+
+def score(song, tab, fit, tight, result):
+    """One song's numbers; what its files don't say for sure is left out."""
+    tight = tight >= TIGHT
+    return {**chords(tab, fit, result), **key(song, result), **rhythm(song, tab, fit, result, tight),
+            **(notes(tab, fit, result) if tight else {})}

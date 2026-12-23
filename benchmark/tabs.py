@@ -1,14 +1,15 @@
-"""Read a Guitar Pro 7/8 file (.gp) into what the engine is measured on: bars, chords and notes, in
+"""Read a Guitar Pro file (.gp of version 7 and 8, .gpx of version 6) into what the engine is measured on: bars, chords and notes, in
 the order they are played and in seconds of the tab's own tempo."""
 import math
 import re
 import statistics
+import struct
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from .catalog import METERS, PITCHES
+from .catalog import _SPELLED, METERS, PITCHES
 
 MAX_SIZE = 200_000_000  # bytes unpacked; a real tab is a few MB
 NOTE_VALUES = {"Long": 16, "DoubleWhole": 8, "Whole": 4, "Half": 2, "Quarter": 1, "Eighth": 1 / 2, "16th": 1 / 4,
@@ -74,7 +75,32 @@ class Tab:
         return self.bars[-1].end
 
 
+def _gpx(data):
+    """The score inside a .gpx: a small file system in 4 KB blocks, each file a list of its blocks."""
+    data, size, at = data[4:], 0x1000, 0x1000
+    while at + 0x94 < len(data):
+        if data[at:at + 4] == b"\2\0\0\0":
+            name = data[at + 4:at + 131].split(b"\0")[0]
+            length, = struct.unpack_from("<I", data, at + 0x8C)
+            blocks = []
+            for n, in struct.iter_unpack("<I", data[at + 0x94:at + size]):
+                if n == 0:
+                    break
+                blocks.append(n)
+            if name == b"score.gpif":
+                return b"".join(data[n * size:(n + 1) * size] for n in blocks)[:min(length, MAX_SIZE)]
+            at = max([at // size, *blocks]) * size
+        at += size
+    raise ValueError("no score in the .gpx")
+
+
 def _score(path):
+    with open(path, "rb") as f:
+        head = f.read(4)
+        if head == b"BCFS":
+            return ET.fromstring(_gpx(head + f.read(MAX_SIZE)))
+    if head == b"BCFZ":
+        raise ValueError(f"{path}: a compressed .gpx isn't read yet")
     with zipfile.ZipFile(path) as z:
         info = z.getinfo("Content/score.gpif")
         if info.file_size > MAX_SIZE:
@@ -306,14 +332,19 @@ def read(path):
                     for x in () if grace else (beat.findtext("Notes") or "").split():
                         note = by_id["Note"][x]
                         p = {y.get("name"): y for y in note.findall("Properties/Property")}
-                        if "Midi" not in p or "String" not in p or "Muted" in p:
+                        if "String" not in p or "Fret" not in p or "Muted" in p:
                             continue
-                        string, tie = int(p["String"].findtext("String")), note.find("Tie")
+                        string, fret, tie = int(p["String"].findtext("String")), int(p["Fret"].findtext("Fret")), note.find("Tie")
+                        if "Midi" in p:
+                            midi = int(p["Midi"].findtext("Number"))
+                        elif string < len(tuning):  # a .gpx doesn't say it
+                            midi = tuning[string] + capo + fret
+                        else:
+                            continue
                         if tie is not None and tie.get("destination") == "true" and string in ringing:
                             ringing[string].end = z
                             continue
-                        ringing[string] = Note(a, z, string, int(p["Fret"].findtext("Fret")),
-                                               int(p["Midi"].findtext("Number")))
+                        ringing[string] = Note(a, z, string, fret, midi)
                         track.notes.append(ringing[string])
                     q += n
         track.notes.sort(key=lambda n: (n.start, n.string))
@@ -333,6 +364,45 @@ def read(path):
     chords = [(a, b, _chord(item, shift)) for a, b, item in spans]
     return Tab(*((root.findtext(f"Score/{x}") or "").strip() for x in ("Title", "Artist", "Album")), bars, tempos,
                chords, [item.get("name") for *_, item in spans], shift, tracks)
+
+
+def _heard(tab, a, b, notes):
+    """How long each pitch class sounds between a and b."""
+    h = [0.0] * 12
+    for n in notes:
+        if n.start >= b:
+            break
+        h[n.midi % 12] += max(min(n.end, b) - max(n.start, a), 0)
+    return h
+
+
+def sure_chords(tab, enough=0.6):
+    """The chords, with "X" (not scored) for a name that stays over more than four bars whose notes
+    don't fit it: there the names stop, the chord doesn't. None when the tab has no names, one name
+    covers most of the song, or the notes don't fit the names as a whole."""
+    notes = sorted((n for t in tab.tracks if any(t.tuning) for n in t.notes), key=lambda n: n.start)
+    bar, out = tab.duration / len(tab.bars), []
+    fits = [0.0] * 12
+    for a, b, label in tab.chords:
+        h, tones = _heard(tab, a, b, notes), _tones(label)
+        up = [sum(h[(p + k) % 12] for p in tones) for k in range(12)]
+        fits = [f + u for f, u in zip(fits, up)]
+        out.append((a, b, "X" if b - a > 4.5 * bar and up[0] < enough * sum(h) else label))
+    known = [(b - a, *_tones(x)) for a, b, x in out if x != "X"]
+    total = sum(sum(_heard(tab, a, b, notes)) for a, b, x in tab.chords if x not in ("X", "N"))
+    if not known or max(k[0] for k in known) > 0.5 * tab.duration or not total:
+        return None
+    return out if fits[0] >= enough * total and fits[0] >= max(fits) - 0.05 * total else None
+
+
+def key_fit(tab, name):
+    """How well the notes fit a key, -1 to 1 (Temperley's profiles)."""
+    h = _heard(tab, 0.0, tab.duration, sorted((n for t in tab.tracks if any(t.tuning) for n in t.notes),
+                                               key=lambda n: n.start))
+    tonic, mode = name.split()
+    p = (5, 2, 3.5, 2, 4.5, 4, 2, 4.5, 2, 3.5, 1.5, 4) if mode == "major" else (5, 2, 3.5, 4.5, 2, 4, 2, 4.5, 3.5, 2, 1.5, 4)
+    k = PITCHES.index(_SPELLED.get(tonic, tonic))
+    return statistics.correlation(h, [p[(i - k) % 12] for i in range(12)]) if any(h) else 0.0
 
 
 # ---------------------------------------------------------------- the columns of songs.csv

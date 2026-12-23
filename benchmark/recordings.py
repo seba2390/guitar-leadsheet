@@ -12,7 +12,7 @@ from . import catalog, tabs
 
 COLUMNS = ["id", "url", "title", "channel", "seconds", "reference", "confidence", "official", "why"]
 AUDIO = (".m4a", ".webm", ".opus", ".mp3", ".wav", ".flac")
-OTHER = r"\b(live|cover|karaoke|lesson|tutorial|remix|sped up|slowed|reaction|backing track|playthrough)\b"
+OTHER = r"\b(live|concert|session|acoustic|unplugged|demo|alternate|cover|karaoke|lesson|tutorial|remix|sped up|slowed|reaction|backing track|playthrough)\b"
 TRIES = 6
 
 
@@ -42,19 +42,23 @@ def save_links(rows, data=catalog.DATA):
 
 
 def candidates(tab, title, artist, videos):
-    """The videos worth trying, likeliest first: named like the song, about as long as the tab, and
-    not called live, a cover and so on unless the song is."""
-    own, out = _plain(f"{title} {artist}"), []
-    for k, v in enumerate(videos):
+    """The videos worth trying, in the order found: named like the song, about as long as the tab, and
+    not called live, a cover and so on unless the tab is: those follow the same chords, but not in time."""
+    own, out = _plain(f"{title} {artist} {tab.title} {tab.album}"), []
+    for v in videos:
         text, words = _plain(f"{v['title']} {v['channel']}"), _plain(title).split()
         found = sum(w in text for w in words) / max(len(words), 1)
         by = [w for w in _plain(artist).split() if w not in ("the", "and")]
         named = sum(w in text.replace(" ", "") for w in by) / max(len(by), 1)
         if found < 0.7 or named < 0.5 or not 0.8 * tab.duration <= (v["duration"] or 0) <= 1.6 * tab.duration:
             continue
-        other = set(re.findall(OTHER, text)) - set(re.findall(OTHER, own))
-        out.append((bool(other), k, v))
-    return [v for *_, v in sorted(out, key=lambda x: x[:2])]
+        if not set(re.findall(OTHER, text)) - set(re.findall(OTHER, own)):
+            out.append(v)
+    return out
+
+
+class Blocked(Exception):
+    """YouTube wants to know whether we are a person. Then we stop, and try again another day."""
 
 
 def search(query, n=10):
@@ -73,7 +77,9 @@ def download(video, folder):
     try:
         with yt_dlp.YoutubeDL(options) as y:
             y.download([f"https://www.youtube.com/watch?v={video['id']}"])
-    except yt_dlp.utils.DownloadError:
+    except yt_dlp.utils.DownloadError as e:
+        if "not a bot" in str(e):
+            raise Blocked("YouTube asks for a sign-in; stopped, try again later") from None
         return None
     return next(iter(Path(folder).glob(video["id"] + ".*")), None)
 
@@ -82,7 +88,7 @@ def find(song, row=None, data=catalog.DATA, search=search, download=download, al
     """(the song's new row for youtube.csv, one line to print). Keeps the audio when it is right."""
     if align is None:
         from .align import align
-    tab = tabs.read(data / f"{song.id}.gp")
+    tab = tabs.read(catalog.tab_of(song.id, data))
     artist = tab.artist if song.artist.startswith("Misc") and tab.artist else song.artist
     videos = []
     if row and row.get("url"):
@@ -113,11 +119,50 @@ def find(song, row=None, data=catalog.DATA, search=search, download=download, al
     return dict(row or {}, id=song.id, confidence="none", why=why), f"{song.id}: ! {why}"
 
 
-def find_all(songs, data=catalog.DATA, say=print):
+def _find(job):
+    song, row, data = job
+    try:
+        return song.id, *find(song, row, data)
+    except Blocked as e:
+        return song.id, None, e
+    except Exception as e:  # the network, a video that is gone: tried again next time
+        return song.id, row, f"{song.id}: ! {type(e).__name__}: {str(e)[:100]}"
+
+
+def find_all(songs, data=catalog.DATA, say=print, jobs=4):
+    """Every song that has its tab and wasn't looked for yet, a few at a time."""
+    import multiprocessing
     rows = links(data)
-    for s in songs:
-        done = rows.get(s.id, {}).get("confidence") in ("confirmed", "none")
-        if (data / f"{s.id}.gp").exists() and not done:
-            rows[s.id], line = find(s, rows.get(s.id), data)
-            save_links(rows, data)  # after each song, so that a stopped run goes on where it was
-            say(line)
+    todo = [(s, rows.get(s.id), data) for s in songs if catalog.tab_of(s.id, data)
+            and rows.get(s.id, {}).get("confidence") not in ("confirmed", "none")]
+    with multiprocessing.get_context("spawn").Pool(jobs) as pool:
+        for sid, row, line in pool.imap_unordered(_find, todo):
+            if isinstance(line, Blocked):
+                say(line, flush=True)
+                break  # leaving the pool stops the others
+            if row:
+                rows[sid] = row
+                save_links(rows, data)  # after each song, so that a stopped run goes on where it was
+            say(line, flush=True)
+
+
+def fetch(data=catalog.DATA, say=print, jobs=3):
+    """Get the confirmed recordings this machine doesn't have, from the links already found."""
+    from concurrent.futures import ThreadPoolExecutor
+    want = [r for r in links(data).values() if r["confidence"] == "confirmed" and not audio_of(r["id"], data)]
+
+    def get(row):
+        with tempfile.TemporaryDirectory() as d:
+            audio = download({"id": row["url"].split("v=")[-1]}, d)
+            if audio:
+                shutil.move(audio, data / f"{row['id']}{audio.suffix}")
+        return bool(audio) or say(f"{row['id']}: ! YouTube doesn't give it", flush=True)
+
+    got, pool = 0, ThreadPoolExecutor(jobs)
+    try:
+        for ok in pool.map(get, want):
+            got += bool(ok)
+    except Blocked as e:
+        say(e, flush=True)
+    pool.shutdown(cancel_futures=True)
+    say(f"{got} of {len(want)} missing recordings fetched", flush=True)

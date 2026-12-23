@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SONGS = HERE / "songs.csv"
-DATA = HERE / "data"  # the .gp and .json of each song; local, never committed
+DATA = HERE / "data"  # the .gp or .gpx, .json and audio of each song; local, never committed
 
 GENRES = {"rock": "Classic rock", "alt": "Alternative & indie", "metal": "Metal", "punk": "Punk & emo",
           "pop": "Pop", "folk": "Folk & singer-songwriter", "country": "Country", "blues": "Blues",
@@ -17,6 +17,7 @@ METERS = {"4/4": "4/4", "2/4": "4/4", "2/2": "4/4", "3/4": "3/4", "6/8": "6/8", 
 TUNINGS = ("standard", "half-step down", "whole-step down", "lower", "drop", "open/other", "7 or 8 strings")
 SPLITS = ("tuning", "heldout")
 PARTS = ("even", "extra")
+UNSCORED = ("", "key", "chords", "key chords")
 TRAITS = ("estimate", "file")
 PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 _SPELLED = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#", "Cb": "B", "E#": "F", "B#": "C", "Fb": "E"}
@@ -42,6 +43,7 @@ class Song:
     capo: str         # "yes" or "no"
     split: str        # "tuning": may guide the engine. "heldout": only ever scored
     traits: str       # "estimate": meter to capo are from memory. "file": read from the song's .gp
+    unscored: str = ""  # what its files don't say for sure: "key", "chords", "key chords" or ""
     part: str = "even"  # "even": picked to spread every trait. "extra": more songs, mostly to learn from
 
     @property
@@ -73,6 +75,11 @@ class Song:
 FIELDS = [f.name for f in fields(Song)]
 
 
+def tab_of(sid, data=DATA):
+    """The song's Guitar Pro file, or None."""
+    return next((f for f in (data / f"{sid}.gp", data / f"{sid}.gpx") if f.exists()), None)
+
+
 def load(path=SONGS):
     with open(path, newline="", encoding="utf-8") as f:
         rows = csv.DictReader(f)
@@ -93,7 +100,7 @@ def problems(songs):
     """Everything wrong with the list, as sentences; an empty list when it is sound."""
     out, seen = [], set()
     allowed = {"genre": GENRES, "meter": METERS, "tuning": TUNINGS, "capo": ("yes", "no"),
-               "split": SPLITS, "traits": TRAITS, "part": PARTS}
+               "split": SPLITS, "traits": TRAITS, "part": PARTS, "unscored": UNSCORED}
     for s in songs:
         if s.id in seen:
             out.append(f"{s.id}: listed twice")

@@ -1,4 +1,6 @@
 import json
+import re
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -100,6 +102,39 @@ class Tabs(unittest.TestCase):
         self.assertEqual([(round(n.start, 2), round(n.end, 2), n.fret) for n in t.tracks[0].notes],
                          [(0, 4, 0), (4, 4.67, 2), (4.67, 5.33, 2), (5.33, 6, 2)])
 
+    def test_gpx_is_the_same_score(self):
+        old = gp(self.dir / "x.gp", [("4/4", "", 0, [(0, 57, 3, 0, False)]), ("4/4", "", 1, [(0, 54, 2, 2, False)])], capo=2)
+        with zipfile.ZipFile(old) as z:
+            xml = z.read("Content/score.gpif")
+        # as Guitar Pro 6 writes it: no pitches, 4 KB blocks, the file's own ones not in a row
+        bare = re.sub(rb'<Property name="Midi">.*?</Property>', b"", xml)
+        parts = [bare[i:i + 4096].ljust(4096, b"\0") for i in range(0, len(bare), 4096)]
+        blocks = [3 + 2 * i for i in range(len(parts))]
+        entry = (b"\2\0\0\0" + b"score.gpif".ljust(136, b"\0") + struct.pack("<I", len(bare)) + b"\0" * 4
+                 + struct.pack(f"<{len(blocks) + 1}I", *blocks, 0))
+        data = bytearray(4096 * (max(blocks) + 1))
+        data[8192:8192 + len(entry)] = entry
+        for n, p in zip(blocks, parts):
+            data[4096 * n:4096 * (n + 1)] = p
+        (self.dir / "x.gpx").write_bytes(b"BCFS" + data)
+        self.assertEqual(tabs.read(self.dir / "x.gpx"), tabs.read(old))
+
+    def test_what_is_sure(self):
+        def tab(names, notes, **k):
+            return self.read([("4/4", "", c, [(0, m, 0, 0, False)]) for c, m in zip(names, notes)], **k)
+        good = tab([0, 1, 2] * 4, [55, 52, 48] * 4)
+        self.assertEqual(tabs.sure_chords(good), good.chords)
+        self.assertIsNone(tabs.sure_chords(tab([0, 1, 2] * 4, [56, 53, 49] * 4)))   # a semitone off
+        self.assertIsNone(tabs.sure_chords(tab([None] * 4, [55] * 4)))
+        said = lambda k: {"extra": {"ug": {"view": {"meta": {"tonality": k}}}}}
+        self.assertEqual(intake.true_key(good, said("Em")), ("E minor", True))    # C major: never set
+        g = self.read([("4/4", "", 0, [(0, m, 0, 0, False)]) for m in (55, 59, 62, 55)], sharps=1)
+        self.assertEqual(intake.true_key(g, said("G")), ("G major", True))
+        self.assertEqual(intake.true_key(g, said("Em")), ("E minor", True))
+        self.assertEqual(intake.true_key(g, said("Ab")), ("G major", True))
+        self.assertEqual(intake.true_key(g, {})[1], False)
+        self.assertEqual(intake.song_id("https://x.com/tab/r-e-m-/drive-official-1"), "r-e-m-drive")
+
     def test_traits(self):
         t = self.read([("6/8", "", 0, [(2, 55, 3, 0, False)])] * 9 + [("4/4", "", 0, [G])], ["0 0 105 2 false"],
                       tuning="38 45 50 55 59 64", minor=True, sharps=-3)
@@ -148,6 +183,11 @@ class Tabs(unittest.TestCase):
         row, line = recordings.find(song, None, self.dir, lambda q: found[:1], download, align)
         self.assertEqual(row["confidence"], "none")
         self.assertIn("!", line)
+
+        def blocked(v, folder):
+            raise recordings.Blocked("sign in")
+        with self.assertRaises(recordings.Blocked):  # not "none": it is looked for again another day
+            recordings.find(song, None, self.dir, lambda q: found, blocked, align)
 
 
 if __name__ == "__main__":
