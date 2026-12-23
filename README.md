@@ -79,7 +79,7 @@ The pipeline also runs on its own: `.venv/bin/python -m leadsheet song.mp3 --tit
 
 ## Accuracy
 
-Measured with `bench/` (see its scripts), 0.1.2 against now:
+Measured with `bench/` (see its scripts), 0.1.2 against now. The scores of every version, and the larger and more even set of songs that comes next, are in [benchmark/](benchmark/README.md).
 
 - **GuitarSet**, solo acoustic guitar with exact annotations; tuned and trained on players 00–02, scored on players 03–05.
 - **68 held-out recordings**, never tuned on, against the most trusted [Ultimate Guitar](https://www.ultimate-guitar.com) chord sheet of each, with the sheet's chords and key moved to sounding pitch. They were scored three times while this version was made: the first two times the chords had got worse, and the fixes (retuning, how much the band counts) were then set on the tuning songs.
