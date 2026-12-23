@@ -65,7 +65,7 @@ pub struct Transcription {
     pub separation: String,
     /// Chord symbols: "triads", "sevenths" or "full".
     pub detail: String,
-    /// "auto", "auto+odd" or a fixed meter such as "6/8".
+    /// "auto" or a fixed meter such as "6/8".
     pub meter: String,
     /// The sheet shows every note with its tab below, not only a chord chart.
     /// (Saved as `score`: before 0.1.3 the setting was `tab`, off unless chosen.)
@@ -106,10 +106,15 @@ impl Settings {
     }
 
     pub fn load() -> Self {
-        std::fs::read_to_string(Self::path())
+        let mut settings: Self = std::fs::read_to_string(Self::path())
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // up to 0.1.3 odd meters were a choice of their own
+        if settings.transcription.meter == "auto+odd" {
+            settings.transcription.meter = "auto".into();
+        }
+        settings
     }
 
     pub fn save(&self) {

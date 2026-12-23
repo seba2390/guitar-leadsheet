@@ -18,6 +18,7 @@ A redesigned song page that shows the whole song at a glance, and plays it.
 - Scrolling is smooth in long songs; only what is on screen is drawn.
 - Beside a song the sidebar shows only its icons, to leave the song more room; a button brings it back.
 - Key, tempo, meter, tuning and length stand together at the top, and chord names have real flat and sharp signs.
+- **Time signatures**: 6/8 is told from 3/4, and 5/4 and 7/4 are found without asking for them. On the 76 songs it was tuned on, the time signature is right 94% of the time (was 76%) and the tempo 87% (was 78%).
 
 ## [0.1.3] - 2026-12-22
 

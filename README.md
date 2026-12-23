@@ -94,7 +94,7 @@ Measured on whole songs, against a full tab of each lined up with its recording.
 | Guitar notes (F, within 0.1 s) | 40% | 37% |
 | Notes on the right string | 54% | 49% |
 
-Most songs have a whole band. Notes are the hardest part there: distorted guitars above all, and other instruments that are taken for the guitar. Songs in 6/8 and 12/8 are often read as 3/4.
+Most songs have a whole band. Notes are the hardest part there: distorted guitars above all, and other instruments that are taken for the guitar. Songs in 6/8 and 12/8 are often read as 3/4 in 0.1.3, and 5/4 and 7/4 are not looked for; both are changed in the version to come.
 
 Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
 

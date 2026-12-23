@@ -155,7 +155,6 @@ impl AppView {
             "meter",
             vec![
                 ("Auto", "auto"),
-                ("Odd too", "auto+odd"),
                 ("3/4", "3/4"),
                 ("4/4", "4/4"),
                 ("6/8", "6/8"),
@@ -224,8 +223,7 @@ impl AppView {
                     .into_any_element(),
                     setting_row(
                         "Meter",
-                        "Auto tells 3/4 from 4/4 and hears 6/8 when beats split in three. \
-                         Odd too also tries 5/4 and 7/4. Or fix it when you know.",
+                        "Auto tells 3/4, 4/4, 5/4, 6/8 and 7/4 apart. Or fix it when you know.",
                         meter,
                         p,
                     )
@@ -934,7 +932,7 @@ impl AppView {
 /// The option `value` names, as the `'static` string the choices hold.
 fn known(value: &str) -> &'static str {
     [
-        "triads", "sevenths", "full", "auto", "auto+odd", "3/4", "4/4", "6/8", "cpu", "gpu",
+        "triads", "sevenths", "full", "auto", "3/4", "4/4", "6/8", "cpu", "gpu",
     ]
     .into_iter()
     .find(|v| *v == value)
