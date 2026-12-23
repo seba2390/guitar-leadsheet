@@ -4,6 +4,7 @@ from dataclasses import replace
 import numpy as np
 
 from . import catalog, tabs
+from .compare import compare
 
 try:
     from . import align, score
@@ -83,6 +84,18 @@ class Scores(unittest.TestCase):
         self.assertEqual(set(x), {"root", "majmin", "sevenths", "meter", "tempo", "tempo_level"})
         x = score.score(replace(song, meter="mixed"), replace(tab, chords=[]), fit, 0.1, result)
         self.assertEqual(set(x), {"key", "key_near", "tempo", "tempo_level"})
+
+
+class Compare(unittest.TestCase):
+    def test_a_loss_is_not_paid_for_by_a_gain(self):
+        old = {"a": {"notes_f": 0.4, "string": 0.6}, "b": {"notes_f": 0.4}, "c": {"key": 1.0}}
+        new = {"a": {"notes_f": 0.6, "string": 0.57}, "b": {"notes_f": 0.5}}
+        rows = {r[0]: r for r in compare(old, new)}
+        self.assertEqual(set(rows), {"notes_f", "string"})  # only songs and measures that both have
+        self.assertEqual(rows["notes_f"][1], 2)
+        self.assertFalse(rows["notes_f"][-1])
+        self.assertTrue(rows["string"][-1])
+        self.assertFalse(any(r[-1] for r in compare(old, new, allow=4)))
 
 
 if __name__ == "__main__":
