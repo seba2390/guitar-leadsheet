@@ -28,7 +28,8 @@ def made(meter="4/4", beat=0.5, count=4):
     fit = align.Fit(t, t + 2, 1.0, 1.0, 1.0, 0.0)
     result = {"beats": [n.start + 2 for n in notes], "downbeats": [b.start + 2 for b in bars], "bpm": 60 / beat,
               "meter_label": meter, "key": "G major", "shapes": [], "chords": [(a + 2, b + 2, x) for a, b, x in chords],
-              "notes": [{"start": n.start + 2, "end": n.end + 2, "pitch": n.midi, "string": 2} for n in notes]}
+              "notes": [{"start": n.start + 2, "end": n.end + 2, "pitch": n.midi, "string": 2, "fret": 0} for n in notes],
+              "open": tabs.STANDARD, "capo": 0}
     song = catalog.Song("a-b", "A", "B", "rock", None, meter, "G major", round(60 / beat), "standard", "no", "tuning", "file")
     return song, tab, fit, result
 
@@ -40,7 +41,8 @@ class Scores(unittest.TestCase):
             song, tab, fit, result = made(*kind)
             got = score.score(song, tab, fit, 1.0, result)
             self.assertEqual(set(got), {"root", "majmin", "sevenths", "key", "key_near", "meter", "tempo", "tempo_level",
-                                        "beat_f", "downbeat_f", "notes_p", "notes_r", "notes_f", "string"})  # single notes: no voicings
+                                        "beat_f", "downbeat_f", "notes_p", "notes_r", "notes_f", "string", "fret",
+                                        "tuning", "capo"})  # single notes: no voicings
             for k, v in got.items():
                 self.assertAlmostEqual(v, 1.0, 3, f"{k} in {kind[0]}")
 
@@ -58,6 +60,14 @@ class Scores(unittest.TestCase):
         self.assertEqual((x["notes_p"], x["notes_r"], x["beat_f"]), (1, 0.5, 0))
         self.assertAlmostEqual(got(notes=[{**n, "string": 3} for n in result["notes"]])["string"], 0)
 
+    def test_a_guitar_that_is_not_in_standard_tuning(self):
+        song, tab, fit, result = made()
+        down = replace(tab, tracks=[replace(tab.tracks[0], tuning=tuple(p - 1 for p in tabs.STANDARD), capo=1)])
+        got = score.score(song, down, fit, 1.0, result)
+        self.assertEqual((got["tuning"], got["capo"], got["fret"]), (1, 0, 1))  # it sounds like standard
+        self.assertNotIn("string", got)
+        self.assertEqual(score.score(song, down, fit, 1.0, {**result, "open": (38, *tabs.STANDARD[1:]), "capo": 1})["tuning"], 0)
+
     def test_a_recording_that_starts_late_in_the_tab(self):
         song, tab, fit, result = made()
         early = align.Fit(fit.tab, fit.audio - 5, 1.0, 1.0, 1.0, 0.0)  # its first three seconds aren't there
@@ -71,9 +81,9 @@ class Scores(unittest.TestCase):
                 for a, b, x in tab.chords]
         strummed = replace(tab, tracks=[tabs.Track("Guitar", tabs.STANDARD, 0, sum(held, []))])
         right = [(a + 2, b + 2, list(shapes[x[0]])) for a, b, x in tab.chords]
-        self.assertEqual(score.voicings(strummed, fit, {"shapes": right}), {"voicing": 1, "voicing_notes": 1})
+        self.assertEqual(score.voicings(strummed, fit, {"open": tabs.STANDARD, "shapes": right}), {"voicing": 1, "voicing_notes": 1, "shape": 1})
         barre = [(a, b, [3, 5, 5, 4, 3, 3] if s[0] == 3 else s) for a, b, s in right]  # G as a barre chord
-        x = score.voicings(strummed, fit, {"shapes": barre})
+        x = score.voicings(strummed, fit, {"open": tabs.STANDARD, "shapes": barre})
         self.assertAlmostEqual(x["voicing"], 0.75)
         self.assertTrue(0.75 < x["voicing_notes"] < 1)
         self.assertEqual(score.voicings(tab, fit, {"shapes": right}), {})  # one note at a time is no voicing
@@ -81,9 +91,9 @@ class Scores(unittest.TestCase):
     def test_what_is_not_sure_is_not_scored(self):
         song, tab, fit, result = made()
         x = score.score(replace(song, unscored="key"), tab, fit, 0.1, result)
-        self.assertEqual(set(x), {"root", "majmin", "sevenths", "meter", "tempo", "tempo_level"})
+        self.assertEqual(set(x), {"root", "majmin", "sevenths", "meter", "tempo", "tempo_level", "tuning", "capo"})
         x = score.score(replace(song, meter="mixed"), replace(tab, chords=[]), fit, 0.1, result)
-        self.assertEqual(set(x), {"key", "key_near", "tempo", "tempo_level"})
+        self.assertEqual(set(x), {"key", "key_near", "tempo", "tempo_level", "tuning", "capo"})
 
 
 class Compare(unittest.TestCase):

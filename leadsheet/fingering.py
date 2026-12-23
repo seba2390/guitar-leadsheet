@@ -12,11 +12,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .shapes import TUNING
+from .tuning import STANDARD
 
 WEIGHTS = Path(__file__).with_name("data") / "fingering.pt"
 TOGETHER = 0.03   # seconds between notes of one stroke
-LOWEST, FRETS, PITCHES = int(TUNING[0]), 22, 48
+LOWEST, FRETS, PITCHES = 36, 22, 52  # from C2: a string can be tuned lower than the others
 UNLIKELY = 12.0   # what an impossible string costs, at most
 FAINT = 8.0       # from this cost on, a string is as good as not heard
 SONG = 1.0        # what the whole song says about a pitch, against the note itself
@@ -45,10 +45,10 @@ def ears(costs, pitches):
     return np.c_[own, over_song(pitches, own)]
 
 
-def inputs(starts, pitches, lengths, heard=None):
+def inputs(starts, pitches, lengths, heard=None, strings=STANDARD):
     """What the network sees of each note, for notes `in_order`: (pitch, place in the stroke, notes in
     the stroke) and (time since the note before, length, step from the note before, `ears`, 1 if there
-    are any)."""
+    are any, how far each string is from standard tuning)."""
     gap = np.diff(starts, prepend=starts[0])
     new = gap > TOGETHER
     new[0] = True
@@ -59,7 +59,8 @@ def inputs(starts, pitches, lengths, heard=None):
     whole = np.c_[np.clip(pitches - LOWEST, 0, PITCHES - 1), np.minimum(place, 5), np.minimum(size, 6)]
     real = np.c_[np.log1p(np.clip(gap, 0, 3) * 10), np.log1p(np.clip(lengths, 0, 3) * 10),
                  np.diff(pitches, prepend=pitches[0]) / 12,
-                 np.zeros((len(starts), 12)) if heard is None else heard, np.full(len(starts), heard is not None)]
+                 np.zeros((len(starts), 12)) if heard is None else heard, np.full(len(starts), heard is not None),
+                 np.tile(np.subtract(strings, STANDARD), (len(starts), 1))]
     return whole.astype(np.int64), real.astype(np.float32)
 
 
@@ -71,13 +72,13 @@ def build(hidden=160):
         def __init__(self):
             super().__init__()
             self.pitch, self.place, self.size = nn.Embedding(PITCHES, 48), nn.Embedding(6, 8), nn.Embedding(7, 8)
-            self.reads = nn.LSTM(80, hidden, 2, batch_first=True, bidirectional=True, dropout=0.3)
+            self.reads = nn.LSTM(86, hidden, 2, batch_first=True, bidirectional=True, dropout=0.3)
             self.string = nn.Sequential(nn.Dropout(0.3), nn.Linear(2 * hidden, 6))
-            self.register_buffer("open", torch.tensor(TUNING - LOWEST), persistent=False)
+            self.register_buffer("open", torch.tensor(STANDARD) - LOWEST, persistent=False)
 
         def forward(self, whole, real):
             x = torch.cat((self.pitch(whole[..., 0]), self.place(whole[..., 1]), self.size(whole[..., 2]), real), -1)
-            fret = whole[..., :1] - self.open
+            fret = whole[..., :1] - self.open - real[..., -6:]
             return self.string(self.reads(x)[0]).masked_fill((fret < 0) | (fret > FRETS), -1e4)
 
     return Fingering()
@@ -91,16 +92,17 @@ def load(path=WEIGHTS):
     return net.eval()
 
 
-def string_costs(notes, net=None, heard=None):
+def string_costs(notes, net=None, heard=None, strings=STANDARD):
     """For each note, what each of the six strings costs: minus the log of its probability, plus the song's
-    mean for its pitch. `heard`: the same by ear (notes x 6, fretnet.string_costs)."""
+    mean for its pitch. `heard`: the same by ear (notes x 6, fretnet.string_costs);
+    `strings`: what the open ones sound."""
     import torch
     if not notes:
         return np.zeros((0, 6))
     starts, pitches, ends = (np.array([n[k] for n in notes]) for k in ("start", "pitch", "end"))
     order = in_order(starts, pitches)
     heard = None if heard is None else ears(np.asarray(heard), pitches)[order]
-    whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], heard)
+    whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], heard, strings)
     with torch.no_grad():
         logits = (net or load())(torch.from_numpy(whole)[None], torch.from_numpy(real)[None])[0]
     out = np.empty((len(notes), 6))

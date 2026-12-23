@@ -1,6 +1,6 @@
 """Guitar chord voicings: every playable shape, scored against the notes heard.
 
-The library holds every fingering a hand can make in standard tuning (span of
+The library holds every fingering a hand can make (span of
 four frets, at most four fingers with a barre, three or more strings sounding,
 at most two muted strings inside the shape), each with its exact pitches. A
 segment's voicing is the shape whose pitches best explain the pitches Basic
@@ -14,8 +14,8 @@ from types import SimpleNamespace
 import numpy as np
 
 from .chords import MASK, ESS, NQ, QNAMES, QUALITIES
+from .tuning import STANDARD
 
-TUNING = np.array([40, 45, 50, 55, 59, 64])  # E2 A2 D3 G3 B3 E4, low E first
 MAX_POS = 14
 UNISON = 0.9
 OPEN_HIGH = 0.9
@@ -43,8 +43,8 @@ def finger_count(f):
 
 
 @lru_cache(maxsize=1)
-def library():
-    """(frets (S, 6) int8 with -1 = muted, pitches (S, 6) int16 with -1 = muted)."""
+def fingerings():
+    """Frets (S, 6), int8 with -1 = muted."""
     rows = []
     for p in range(0, MAX_POS + 1):
         choices = sorted({-1, 0} | ({p, p + 1, p + 2, p + 3} if p > 0 else {1, 2, 3, 4}))
@@ -66,16 +66,21 @@ def library():
     interior = ((~sounding) & (idx >= first[:, None]) & (idx <= last[:, None])).sum(1)
     fingers = finger_count(f)
     keep = span_ok & (interior <= 2) & (fingers <= 4)
-    f = f[keep]
-    pitches = np.where(f >= 0, TUNING[None, :] + f, -1).astype(np.int16)
-    return f, pitches
+    return f[keep]
 
 
-@lru_cache(maxsize=1)
-def shape_tables():
+@lru_cache(maxsize=4)
+def library(strings=STANDARD):
+    """(`fingerings`, their pitches (S, 6) int16 with -1 = muted). `strings`: what the open ones sound."""
+    f = fingerings()
+    return f, np.where(f >= 0, np.array(strings)[None, :] + f, -1).astype(np.int16)
+
+
+@lru_cache(maxsize=4)
+def shape_tables(strings=STANDARD):
     """Per shape: pitch-class mask, lowest pitch, ergonomic prior and, for each root,
     the quality it spells (-1: none)."""
-    f, pitches = library()
+    f, pitches = library(strings)
     s = f >= 0
     pcmask = np.zeros(len(f), np.int32)
     for k in range(6):
@@ -196,8 +201,7 @@ def _halves():
     """The library as pairs of half shapes: (every half on the low three strings, on the high three,
     and which of each a shape has). There are a few thousand halves, so what adds up over the strings
     is added up for those, and a shape is one lookup in each."""
-    f, _ = library()
-    out = []
+    f, out = fingerings(), []
     for k in (0, 3):
         code = ((f[:, k] + 1).astype(np.int32) * 32 + f[:, k + 1] + 1) * 32 + f[:, k + 2] + 1
         kinds, which = np.unique(code, return_inverse=True)
@@ -207,11 +211,11 @@ def _halves():
 
 
 @lru_cache(maxsize=48)
-def _spelling(root, allowed):
+def _spelling(root, allowed, strings):
     """The shapes that spell a chord on `root` of an allowed quality (bytes of a bool array, or None),
     and what `candidates` needs to know of each."""
-    f, pitches = library()
-    pcmask, lowest, quality, prior = shape_tables()
+    _, pitches = library(strings)
+    _, lowest, quality, prior = shape_tables(strings)
     q = quality[root]
     ok = q >= 0
     if allowed is not None:
@@ -223,25 +227,25 @@ def _spelling(root, allowed):
     twice = np.flatnonzero(again.any(1))
     key = np.zeros(len(sub), np.int64)  # the set of pitches it plays, as bits
     for k in range(6):
-        key |= np.where(srt[:, k] >= 0, 1 << np.maximum(srt[:, k] - TUNING[0], 0), 0)
+        key |= np.where(srt[:, k] >= 0, 1 << np.maximum(srt[:, k] - min(strings), 0), 0)
     return SimpleNamespace(sub=sub, i=i[sub], j=j[sub], prior=prior[sub].astype(float), lowest=lowest[sub],
                            quality=q[sub], twice=twice, again=again[twice], key=key)
 
 
 def candidates(evidence, root, allowed_q=None, top=25, bass_pitch=None, tau=0.35, miss=0.9, q_bonus=None,
-               heard=None, heard_bonus=0.0, fret_ll=None, w_fret=0.0):
+               heard=None, heard_bonus=0.0, fret_ll=None, w_fret=0.0, strings=STANDARD):
     """The best `top` shapes for a segment that spell a chord on `root`: indices and scores.
 
     Each sounding note scores (evidence - tau); every strong pitch heard that the
     shape leaves out costs `miss` times its evidence."""
-    c = _spelling(int(root), None if allowed_q is None else np.asarray(allowed_q, bool).tobytes())
+    c = _spelling(int(root), None if allowed_q is None else np.asarray(allowed_q, bool).tobytes(), strings)
     if len(c.sub) == 0:
         return np.array([], int), np.array([])
     evidence = np.asarray(evidence, float)
     strong = np.where(evidence > 0.35, evidence, 0.0)  # in the guitar's range only
-    strong[:40] = strong[89:] = 0
+    strong[:min(strings)] = strong[89:] = 0
     table = np.zeros((6, 21))  # what each string adds, by fret + 1; 0 = muted
-    at = TUNING[:, None] + np.arange(20)
+    at = np.array(strings)[:, None] + np.arange(20)
     table[:, 1:] = evidence[at] - tau + miss * strong[at]
     if fret_ll is not None and w_fret:
         table += w_fret * fret_ll
@@ -255,9 +259,9 @@ def candidates(evidence, root, allowed_q=None, top=25, bass_pitch=None, tau=0.35
         score -= (0.5 * (away > 0) + 0.06 * np.minimum(away, 12))[c.lowest]
     if q_bonus is not None:
         score += q_bonus[c.quality]
-    if heard and heard_bonus and min(heard) >= TUNING[0]:
+    if heard and heard_bonus and min(heard) >= min(strings):
         # shapes that play exactly the pitches picked out of the note events
-        score[c.key == sum(1 << int(p - TUNING[0]) for p in set(heard))] += heard_bonus
+        score[c.key == sum(1 << int(p - min(strings)) for p in set(heard))] += heard_bonus
     k = min(top, len(score))
     best = np.argpartition(-score, k - 1)[:k]
     best = best[np.argsort(-score[best], kind="stable")]
@@ -300,8 +304,7 @@ def heard_pitches(notes, start, end, max_notes=5, min_share=0.07):
 
 
 def position(shape_idx):
-    f, _ = library()
-    row = f[shape_idx]
+    row = fingerings()[shape_idx]
     fr = row[row > 0]
     return float(fr.mean()) if len(fr) else 0.0
 
@@ -326,16 +329,15 @@ def smooth(cands, move=0.06):
 
 
 def shape_of(idx):
-    f, _ = library()
-    return [None if x < 0 else int(x) for x in f[idx]]
+    return [None if x < 0 else int(x) for x in fingerings()[idx]]
 
 
-def quality_of(idx, root):
-    _, _, qual, _ = shape_tables()
+def quality_of(idx, root, strings=STANDARD):
+    _, _, qual, _ = shape_tables(strings)
     q = int(qual[root, idx])
     return QNAMES[q] if q >= 0 else None
 
 
-def pitches_of(idx):
-    _, pitches = library()
+def pitches_of(idx, strings=STANDARD):
+    _, pitches = library(strings)
     return [int(p) for p in pitches[idx] if p >= 0]

@@ -6,8 +6,8 @@ from collections import defaultdict
 import numpy as np
 
 from . import spelling
+from .tuning import STANDARD
 
-TUNING = (40, 45, 50, 55, 59, 64)
 STRUM_S = 0.045        # notes this close together were struck together
 SWING_AT = 2 / 3       # where in the beat a swung off-beat eighth falls
 BARS_OF_SLASHES = 4    # to a line
@@ -207,11 +207,12 @@ def bars_per_line(slots, bar):
 
 
 def lily_score(slots, n_slots, bpb, key, key_sig, time_sig, subdiv=4, pickup=0, chords=(),
-               chord_at=None, chord_bars=()):
+               chord_at=None, chord_bars=(), strings=STANDARD):
     """The tab score. Slots below 0 are not possible: with a pickup of `pickup`
     beats, bar 0 is the pickup's bar and the music starts inside it.
     `chords`: [(slot, markup)] to print above; `chord_bars`: the bars in which a
-    chord sounds, which get slashes where the guitar itself is silent."""
+    chord sounds, which get slashes where the guitar itself is silent;
+    `strings`: what the open ones sound."""
     if not slots:
         return ""
     bar = bpb * subdiv
@@ -261,7 +262,8 @@ def lily_score(slots, n_slots, bpb, key, key_sig, time_sig, subdiv=4, pickup=0, 
         "    \\new StaffGroup \\with { systemStartDelimiter = #'SystemStartBar } <<\n"
         "      \\new Staff \\with { \\omit StringNumber } {\n"
         f"      \\clef \"treble_8\" \\key {key_sig} {head}\n      {staff}\\bar \"|.\" }}\n"
-        "      \\new TabStaff { \\clef moderntab\n"
+        "      \\new TabStaff \\with { stringTunings = \\stringTuning <"
+        f"{' '.join(spelling.ly_pitch(p, spelling.note_fifths(p % 12, 0)) for p in strings)}> }} {{ \\clef moderntab\n"
         f"      {head}\n      {tab}\\bar \"|.\" }}\n"
         "    >>\n"
         "  >>\n"

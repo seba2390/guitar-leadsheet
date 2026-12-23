@@ -549,7 +549,7 @@ impl AppView {
             ("Key", a.meta.key_label()),
             ("Tempo", tempo),
             ("Meter", a.meta.meter_label()),
-            ("Tuning", "Standard".into()),
+            ("Tuning", a.meta.tuning_label()),
             ("Length", length),
         ];
         let facts = facts

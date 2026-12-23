@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from leadsheet import tab
+from leadsheet import tab, tuning
 
 
 def struck(*pitches):
@@ -28,7 +28,7 @@ class Place(unittest.TestCase):
             fretted = [n["fret"] for n in placed if n["fret"]]
             self.assertLessEqual(max(fretted, default=0) - min(fretted, default=0), tab.REACH)
             self.assertEqual(len({n["string"] for n in placed}), len(placed))
-            self.assertTrue(all(tab.TUNING[n["string"]] + n["fret"] == n["pitch"] for n in placed))
+            self.assertTrue(all(tuning.STANDARD[n["string"]] + n["fret"] == n["pitch"] for n in placed))
 
     def test_a_note_out_of_reach_is_left_out(self):
         notes = struck(41, 48, 53, 82)  # F at the first fret, and a note only the 18th has

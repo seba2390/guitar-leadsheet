@@ -12,8 +12,9 @@ import multiprocessing
 import numpy as np
 
 from leadsheet import voicing
+from leadsheet.tuning import Guitar
 
-from . import catalog
+from . import catalog, tabs
 from .train_fingering import FOLDS, fold
 
 EPOCHS, BATCH, LONGEST = 12, 2048, 8.0
@@ -34,17 +35,20 @@ def look(song):
     if tight < score.TIGHT:
         return None
     others = {k: str(v) for k, v in run.unseen(song.artist).items() if k != "shape_model"}
-    got = run.analyze(song.id, {"clues": "1", **others})
+    main = tabs.main_guitar(tab)
+    if main is None or len(main.tuning) != 6:
+        return None
+    got = run.analyze(song.id, {"clues": "1", **others, **run.known(tab)})
     x, ask = got.get("clues", (None, None))
     if x is None:
         return None
-    segs, best = got["segments"], {}
+    segs, best, by = got["segments"], {}, Guitar(score.opens(main), main.capo).by  # pitches as if standard
     for a, b, shape in score.held(tab):
         a, b = max(float(fit(a)), 0.0), float(fit(b))
         both = [min(b, s["end"]) - max(a, s["start"]) for s in segs]
         i = int(np.argmax(both))
         if both[i] > 0 and b - a > best.get(i, (0,))[0]:
-            best[i] = b - a, [midi - voicing.LOW for _, midi in shape.values() if voicing.LOW <= midi < voicing.HIGH]
+            best[i] = b - a, [midi - by - voicing.LOW for _, midi in shape.values() if voicing.LOW <= midi - by < voicing.HIGH]
     if not best:
         return None
     held, weight = np.zeros(ask.shape, bool), np.zeros(ask.shape)

@@ -17,3 +17,6 @@ app/dist/
 # the benchmark's links and the songs' own files stay local
 benchmark/links.txt
 benchmark/data/
+
+# research
+research/

@@ -17,6 +17,7 @@ import numpy as np
 
 from leadsheet import fingering
 from leadsheet.tab import MAX_FRET
+from leadsheet.tuning import Guitar
 
 from . import catalog, tabs
 
@@ -37,44 +38,46 @@ def unseen(artist, data=catalog.DATA):
 
 
 def parts(song):
-    """(fold, guitars, other players) of a song's tab. A guitar is (its notes, semitones it is tuned from
-    standard), in standard tuning or all strings alike; notes are rows of start, string, pitch, length."""
+    """(fold, guitars, other players) of a song's tab. A guitar is (its notes, semitones it is moved from
+    standard tuning, its open strings without that: `Guitar`), a note a row of start, string, pitch (where
+    the guitar would sound it unmoved) and length."""
     tab, guitars, others = tabs.read(catalog.tab_of(song.id)), [], []
     for t in tab.tracks:
         if not t.notes or not any(t.tuning):
             continue
-        off = set(np.subtract(t.tuning, tabs.STANDARD)) if len(t.tuning) == 6 else ()
-        if t.program in range(24, 32) and len(off) == 1 and len(t.notes) >= 100:
-            rows = {(n.start, n.string, tabs.STANDARD[n.string] + n.fret, n.end - n.start) for n in t.notes if n.fret <= fingering.FRETS}
+        if t.program in range(24, 32) and len(t.tuning) == 6 and len(t.notes) >= 100:
+            guitar = Guitar(tuple(p + t.capo for p in t.tuning), t.capo)
+            rows = {(n.start, n.string, guitar.strings[n.string] + n.fret, n.end - n.start) for n in t.notes if n.fret <= fingering.FRETS}
             if len(rows) >= 100:  # a part above the neck leaves none
-                guitars.append((np.array(sorted(rows)), int(off.pop()) + t.capo))
+                guitars.append((np.array(sorted(rows)), guitar.by, guitar.strings))
         else:
             others.append(np.array(sorted({(n.start, -1, n.midi, n.end - n.start) for n in t.notes})))
     return fold(song.artist), guitars, others
 
 
 def heard(song):
-    """(fold, starts, pitches, lengths, ear costs, strings, scored) of the engine's notes of a recording, the
-    strings from the main guitar of the tab (NOBODY: not its note); None if the tab can't tell."""
+    """(fold, starts, pitches, lengths, ear costs, strings, open strings) of the engine's notes of a recording,
+    the pitches as in `parts`, the strings from the main guitar of the tab (NOBODY: not its note); None if
+    the tab can't tell."""
     import torch
     from . import run, score
     torch.set_num_threads(1)
     tab, fit, tight = run.lined_up(song.id)
     main = tabs.main_guitar(tab)
-    if tight < score.TIGHT or main is None or len(main.tuning) != 6 or len(set(np.subtract(main.tuning, tabs.STANDARD))) > 1:
+    if tight < score.TIGHT or main is None or len(main.tuning) != 6:
         return None
-    found = [n for n in run.analyze(song.id, {"clues": "1", "key": "rules"}).get("heard", ())
-             if tabs.STANDARD[0] <= n["pitch"] <= tabs.STANDARD[-1] + MAX_FRET]
+    guitar = Guitar(score.opens(main), main.capo)
+    found = [n for n in run.analyze(song.id, {"clues": "1", "key": "rules", "hand_model": "none", **run.known(tab)}).get("heard", ())
+             if min(guitar.open) <= n["pitch"] <= max(guitar.open) + MAX_FRET]
     strings = np.full(len(found), NOBODY)
     place = {id(n): i for i, n in enumerate(found)}
     for note, ours in score.match(fit, main.notes, found):
-        if ours["pitch"] >= tabs.STANDARD[note.string]:
+        if ours["pitch"] >= guitar.open[note.string]:
             strings[place[id(ours)]] = note.string
     if (strings >= 0).sum() < 20:
         return None
     start, end, pitch = (np.array([n[k] for n in found]) for k in ("start", "end", "pitch"))
-    return (fold(song.artist), start, pitch, end - start, np.array([n["heard"] for n in found]), strings,
-            tuple(main.tuning) == tabs.STANDARD and not main.capo)
+    return fold(song.artist), start, pitch - guitar.by, end - start, np.array([n["heard"] for n in found]), strings, guitar.strings
 
 
 def sounds(recordings):
@@ -89,11 +92,11 @@ def sounds(recordings):
 
 
 def band(song, rng, bank):
-    """Practice made from a tab: (starts, pitches, lengths, ear costs, strings) of half a minute or so of one
+    """Practice made from a tab: (starts, pitches, lengths, ear costs, strings, open strings) of half a minute or so of one
     guitar as a transcriber might give it, the others in between."""
     _, guitars, others = song
     k = rng.integers(len(guitars))
-    own, tuned = guitars[k]
+    own, tuned, opens = guitars[k]
     t = own[rng.integers(max(len(own) - LENGTH // 2, 1)), 0]
     until, rows = t + rng.uniform(25, 60), []
 
@@ -103,7 +106,7 @@ def band(song, rng, bank):
         rows.append(np.c_[notes[:, :2], notes[:, 2] + up, notes[:, 3], np.full(len(notes), who)])
 
     add(own, GUITARIST, rng.uniform(0, 0.6))
-    for j, (notes, theirs) in enumerate(guitars):
+    for j, (notes, theirs, _) in enumerate(guitars):
         if j != k and rng.random() < 0.6:
             add(notes, GUITAR, rng.uniform(0.1, 0.9), theirs - tuned)
     for notes in others:
@@ -119,14 +122,14 @@ def band(song, rng, bank):
     start, string, pitch, length, who = x.T
     start, length = start + rng.normal(0, 0.01, len(x)), length * rng.uniform(0.4, 1.1, len(x))
     pitch = pitch.astype(int)
-    string = np.where(pitch >= np.array(tabs.STANDARD)[string.astype(int).clip(0)], string, -1).astype(int)
+    string = np.where(pitch >= np.array(opens)[string.astype(int).clip(0)], string, -1).astype(int)
     ear, donor = np.full((len(x), 6), fingering.FAINT), {}
     for i, (p, s) in enumerate(zip(pitch.tolist(), string.tolist())):
         songs = bank.get((p, s if s >= 0 else NOBODY)) or bank.get((p, NOBODY))
         if songs:  # one real song lends all of a pitch's sounds: its mistakes come together
             of = donor.setdefault((p, s), songs[rng.integers(len(songs))])
             ear[i] = of[rng.integers(len(of))]
-    return start, pitch, length, ear, np.where((who > OTHER) & (string >= 0), string, NOBODY)
+    return start, pitch, length, ear, np.where((who > OTHER) & (string >= 0), string, NOBODY), opens
 
 
 def train(songs, recordings, steps=STEPS, seed=0):
@@ -135,23 +138,23 @@ def train(songs, recordings, steps=STEPS, seed=0):
     rng, net, bank = np.random.default_rng(seed), fingering.build(), sounds(recordings)
     best = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-2)
     pace = torch.optim.lr_scheduler.OneCycleLR(best, 4e-3, total_steps=steps)
-    share = np.sqrt([sum(len(n) for n, _ in s[1]) for s in songs])
+    share = np.sqrt([sum(len(g[0]) for g in s[1]) for s in songs])
     for _ in range(steps):
         whole = np.zeros((BATCH, LENGTH, 3), np.int64)
-        real = np.zeros((BATCH, LENGTH, 16), np.float32)
+        real = np.zeros((BATCH, LENGTH, 22), np.float32)
         want = np.full((BATCH, LENGTH), NOBODY)
         for i in range(BATCH):
             if rng.random() < REAL:
-                start, pitch, length, ear, string = recordings[rng.integers(len(recordings))][1:6]
+                start, pitch, length, ear, string, opens = recordings[rng.integers(len(recordings))][1:]
             else:
-                start, pitch, length, ear, string = band(songs[rng.choice(len(songs), p=share / share.sum())], rng, bank)
+                start, pitch, length, ear, string, opens = band(songs[rng.choice(len(songs), p=share / share.sum())], rng, bank)
             order = fingering.in_order(start, pitch)
             ear = fingering.ears(ear, pitch)[order] if rng.random() < 0.9 else None
             a = rng.integers(max(len(order) - LENGTH, 0) + 1)
             keep = np.arange(a, min(a + LENGTH, len(order)))
             keep = keep[rng.random(len(keep)) >= rng.uniform(0, 0.2)]
             at = order[keep]
-            w, r = fingering.inputs(start[at], pitch[at], length[at], None if ear is None else ear[keep])
+            w, r = fingering.inputs(start[at], pitch[at], length[at], None if ear is None else ear[keep], opens)
             whole[i, :len(at)], real[i, :len(at)], want[i, :len(at)] = w, r, string[at]
         loss = torch.nn.functional.cross_entropy(net(torch.from_numpy(whole), torch.from_numpy(real)).reshape(-1, 6),
                                                  torch.from_numpy(want).reshape(-1), ignore_index=NOBODY)
@@ -165,9 +168,9 @@ def train(songs, recordings, steps=STEPS, seed=0):
 
 def right(net, recording):
     """The share of the main guitar's notes that the network puts on the right string."""
-    _, start, pitch, length, ear, string, _ = recording
+    _, start, pitch, length, ear, string, opens = recording
     notes = [{"start": s, "end": s + d, "pitch": int(p)} for s, p, d in zip(start, pitch, length)]
-    return float((fingering.string_costs(notes, net, ear).argmin(1) == string)[string >= 0].mean())
+    return float((fingering.string_costs(notes, net, ear, opens).argmin(1) == string)[string >= 0].mean())
 
 
 def check(job):
@@ -175,7 +178,7 @@ def check(job):
     torch.set_num_threads(1)
     k, songs, recordings = job
     net = train([s for s in songs if s[0] != k], [r for r in recordings if r[0] != k])
-    return [right(net, r) for r in recordings if r[0] == k and r[-1]], net.state_dict()
+    return [right(net, r) for r in recordings if r[0] == k], net.state_dict()
 
 
 def _heard(song):

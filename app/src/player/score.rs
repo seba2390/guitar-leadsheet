@@ -4,9 +4,6 @@
 use super::timeline::Timeline;
 use crate::model::Analysis;
 
-/// The open strings as MIDI notes, low E first.
-const OPEN: [u8; 6] = [40, 45, 50, 55, 59, 64];
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Note {
     /// Seconds in the recording.
@@ -91,7 +88,7 @@ fn strummed(a: &Analysis, t: &Timeline, bars: std::ops::Range<i32>) -> Vec<Note>
             let Some(i) = found.checked_sub(1).filter(|_| at >= 0.) else {
                 continue;
             };
-            let strings: Vec<(u8, u8)> = (a.segments[i].shape.iter().zip(OPEN).enumerate())
+            let strings: Vec<(u8, u8)> = (a.segments[i].shape.iter().zip(a.meta.open).enumerate())
                 .filter_map(|(string, (fret, open))| Some((string as u8, open + (*fret)?)))
                 .collect();
             let changed = last.replace(i) != Some(i);

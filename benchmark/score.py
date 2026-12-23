@@ -48,7 +48,7 @@ def view(res):
         "key": f"{catalog.PITCHES[tonal['tonic']]} {mode}",
         "chords": [(s["start"], s["end"], harte(s["root"], s["quality"], s["bass"])) for s in res["segments"]],
         "shapes": [(s["start"], s["end"], s["shape"]) for s in res["segments"]],
-        "notes": res["tab"],
+        "notes": res["tab"], "open": tuple(meta.get("open", tabs.STANDARD)), "capo": meta.get("capo", 0),
         "seconds": sum(meta["timings"].values()),
     }
 
@@ -101,6 +101,20 @@ def rhythm(song, tab, fit, result, tight):
     return out
 
 
+def opens(guitar):
+    """What a guitar's open strings sound, lowest first; a capo raises them all."""
+    return tuple(p + guitar.capo for p in guitar.tuning)
+
+
+def tuning(tab, result):
+    """The recording can't tell a guitar tuned down with a capo from one that isn't, so what counts is
+    what the open strings sound; the frets of the tab follow from that. The capo is scored apart."""
+    main = tabs.main_guitar(tab)
+    if main is None or not main.notes:
+        return {}
+    return {"tuning": float(opens(main) == tuple(result["open"])), "capo": float(main.capo == result["capo"])}
+
+
 def match(fit, ref, est):
     """Pairs (tab note, found note) of one pitch that start within 0.1 seconds."""
     when, at, pairs, used = fit(np.array([n.start for n in ref])), {}, [], set()
@@ -133,6 +147,8 @@ def notes(tab, fit, result):
     strings = [n.string == e["string"] for n, e in own if e.get("string") is not None]
     if len(strings) >= 20 and tuple(main.tuning) == tabs.STANDARD and not main.capo:
         out["string"] = float(np.mean(strings))
+    if len(strings) >= 20 and len(main.tuning) == 6:
+        out["fret"] = float(np.mean([(n.string, n.fret) == (e["string"], e["fret"]) for n, e in own if e.get("string") is not None]))
     return out
 
 
@@ -174,11 +190,12 @@ def voicings(tab, fit, result):
             continue
         got = {k: fret for k, fret in enumerate(got) if fret is not None}
         same += (y - x) * (got == {k: fret for k, (fret, _) in shape.items()})
-        ours, theirs = {tabs.STANDARD[k] + fret for k, fret in got.items()}, {midi for _, midi in shape.values()}
+        ours, theirs = {result["open"][k] + fret for k, fret in got.items()}, {midi for _, midi in shape.values()}
         agree += (y - x) * len(ours & theirs) / len(ours | theirs)
     if total < 20:
         return {}
-    return {"voicing_notes": agree / total, **({"voicing": same / total} if plain else {})}
+    return {"voicing_notes": agree / total, **({"voicing": same / total} if plain else {}),
+            **({"shape": same / total} if len(main.tuning) == 6 else {})}
 
 
 def key(song, result):
@@ -191,5 +208,5 @@ def key(song, result):
 def score(song, tab, fit, tight, result):
     """One song's numbers; what its files don't say for sure is left out."""
     tight = tight >= TIGHT
-    return {**chords(tab, fit, result), **key(song, result), **rhythm(song, tab, fit, result, tight),
+    return {**chords(tab, fit, result), **key(song, result), **tuning(tab, result), **rhythm(song, tab, fit, result, tight),
             **({**notes(tab, fit, result), **voicings(tab, fit, result)} if tight else {})}

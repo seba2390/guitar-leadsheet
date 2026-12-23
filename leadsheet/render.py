@@ -6,8 +6,7 @@ import subprocess
 from pathlib import Path
 
 from . import harmony, spelling, tabrender
-
-TUNING = (40, 45, 50, 55, 59, 64)  # E2 A2 D3 G3 B3 E4, string 6 -> 1
+from .tuning import STANDARD
 
 
 def terse(shape):
@@ -37,8 +36,8 @@ def _subdiv(meta):
     return 3 if meta.get("beat_unit") == 8 else 4
 
 
-def chord_event(seg, key):
-    notes = [f"{_note(TUNING[s] + f, key, _chord(seg))}\\{6 - s}"
+def chord_event(seg, key, strings=STANDARD):
+    notes = [f"{_note(strings[s] + f, key, _chord(seg))}\\{6 - s}"
              for s, f in enumerate(seg["shape"]) if f is not None]
     return "<" + " ".join(notes) + ">"
 
@@ -128,6 +127,18 @@ def _print_text(text: str) -> str:
 def _fact(name, value) -> str:
     return (f"\\hcenter-in #25 \\override #'(baseline-skip . 2.6) "
             f"\\center-column {{ \\italic \\fontsize #-1.5 \"{name}\" {value} }}")
+
+
+def _tuning_text(meta) -> str:
+    """'Standard (E A D G B E)', 'Drop D (D A D G B E), capo 2'."""
+    letters = meta.get("tuning", "E A D G B E")
+    name = meta.get("tuning_name", "Standard")
+    return (letters if name == letters else f"{name} ({letters})") + (f", capo {meta['capo']}" if meta.get("capo") else "")
+
+
+def _tuning_markup(meta) -> str:
+    parts = re.split(r"(?<=[A-G])([b#])", _tuning_text(meta))
+    return "\\concat { " + " ".join(_accidental(p) if p in ("b", "#") else f'"{p}"' for p in parts if p) + " }"
 
 
 def _key_markup(name: str) -> str:
@@ -270,7 +281,7 @@ def _midi_music(meta, segments, key) -> str:
     pos, body = bar - pickup if pickup else 0, []
     for seg, n in _spans(meta, segments):
         vals = tabrender.values(pos, n * subdiv, bar, subdiv)
-        ev = chord_event(seg, key) if seg else "r"
+        ev = chord_event(seg, key, meta.get("open", STANDARD)) if seg else "r"
         body.append((" ~ " if seg else " ").join(ev + d for _, d in vals))
         pos += n * subdiv
     partial = f"\\partial {8 if subdiv == 3 else 16}*{pickup} " if pickup else ""
@@ -313,7 +324,7 @@ def lily_source(res, with_tab=True) -> str:
     artist_line = f"\\fill-line {{ \\fontsize #1.5 \"{artist}\" }} \\vspace #0.5" if artist else ""
     feel = {"swing": "Swing", "shuffle": "Shuffle"}.get(meta.get("feel"), f"Triplet ({time_sig})" if beat_dur == "4." else "Straight")
     facts = " ".join(_fact(name, value) for name, value in (
-        ("Tuning", '"Standard (E A D G B E)"'), ("Key", _key_markup(meta["key"])), ("Feel", f'"{feel}"'),
+        ("Tuning", _tuning_markup(meta)), ("Key", _key_markup(meta["key"])), ("Feel", f'"{feel}"'),
         ("Tempo", f"\\concat {{ \\fontsize #-2.5 \\note {{ {beat_dur} }} #UP \" = {bpm} BPM\" }}")))
     return f"""\\version "2.24.0"
 \\header {{
@@ -394,7 +405,7 @@ def _score_part(res, key_name, mode) -> str:
         slots, n_slots, meta["beats_per_bar"], _key(meta), f"{key_name} \\{mode}", _time_sig(meta)[0], subdiv,
         meta["pickup_beats"], [(s, _symbol(_in_brackets(chord_markup(c["chord"])) if c.get("uncertain")
                                            else chord_markup(c["chord"]), 1)) for s, c in chords],
-        chord_at, chord_bars)
+        chord_at, chord_bars, meta.get("open", STANDARD))
 
 
 def render_pdf(ly_text: str, out_dir: Path, stem: str = "leadsheet") -> Path:
@@ -434,6 +445,7 @@ def markdown_summary(res) -> str:
     unit = "dotted quarter" if beat_dur == "4." else "quarter note"
     lines = [f"# {meta['title']}", "",
              f"- **Key:** {meta['key']}",
+             f"- **Tuning:** {_tuning_text(meta)}",
              f"- **Tempo:** {meta['bpm']} BPM ({unit})",
              f"- **Meter:** {time_sig}" + (f" ({meta['feel']})" if meta.get("feel") in ("swing", "shuffle") else ""),
              f"- **Chord changes:** {len(segments)}", "",

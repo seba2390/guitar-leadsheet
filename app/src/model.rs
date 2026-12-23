@@ -100,6 +100,18 @@ pub struct Meta {
     /// "straight", "swing", "shuffle" or "compound".
     #[serde(default)]
     pub feel: Option<String>,
+    /// What the open strings sound, capo included, low E first; older songs
+    /// have none and are in standard tuning, like the next three.
+    #[serde(default = "standard")]
+    pub open: [u8; 6],
+    #[serde(default)]
+    pub capo: u8,
+    /// What the strings are tuned to, e.g. "D A D G B E".
+    #[serde(default)]
+    pub tuning: Option<String>,
+    /// What that is called, e.g. "Drop D".
+    #[serde(default)]
+    pub tuning_name: Option<String>,
     /// The recording's length in seconds.
     #[serde(default)]
     pub duration: Option<f64>,
@@ -116,6 +128,11 @@ pub struct TempoAlt {
     pub bpm: f64,
     #[serde(default)]
     pub score: Option<f64>,
+}
+
+/// E2 A2 D3 G3 B3 E4 as MIDI notes.
+fn standard() -> [u8; 6] {
+    [40, 45, 50, 55, 59, 64]
 }
 
 impl Meta {
@@ -152,6 +169,21 @@ impl Meta {
         format!("{} {mode}", crate::chord_name::pretty(tonic))
             .trim_end()
             .to_string()
+    }
+
+    /// "Standard", "Drop C♯", "Standard, capo 2".
+    pub fn tuning_label(&self) -> String {
+        let name = self.tuning_name.as_deref().unwrap_or("Standard");
+        let letters = self.tuning.as_deref() == Some(name);
+        let mut label = if letters || name.starts_with("Drop ") {
+            crate::chord_name::pretty(name)
+        } else {
+            name.to_string()
+        };
+        if self.capo > 0 {
+            label += &format!(", capo {}", self.capo);
+        }
+        label
     }
 
     /// Another way to count the beat that came close (half or double tempo).
@@ -319,6 +351,26 @@ mod tests {
         assert_eq!(label("Ab Ionian (major)"), "A♭ major");
         assert_eq!(label("F# Aeolian (natural minor)"), "F♯ minor");
         assert_eq!(label("G Dorian"), "G Dorian");
+    }
+
+    #[test]
+    fn tunings_read_like_a_guitarist_says_them() {
+        let mut song = meta("", "", "C"); // from an engine that didn't tell
+        assert_eq!(
+            (song.tuning_label(), song.open),
+            ("Standard".into(), standard())
+        );
+        song.capo = 2;
+        assert_eq!(song.tuning_label(), "Standard, capo 2");
+        for (name, letters, label) in [
+            ("Drop C#", "C# G# C# F# A# D#", "Drop C♯"),
+            ("Double drop D", "D A D G B D", "Double drop D"),
+            ("Eb A D G B E", "Eb A D G B E", "E♭ A D G B E"),
+        ] {
+            (song.tuning_name, song.tuning, song.capo) =
+                (Some(name.into()), Some(letters.into()), 0);
+            assert_eq!(song.tuning_label(), label);
+        }
     }
 
     #[test]

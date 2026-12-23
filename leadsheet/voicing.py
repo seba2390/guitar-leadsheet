@@ -14,9 +14,10 @@ from pathlib import Path
 import numpy as np
 
 from . import chords, shapes
+from .tuning import STANDARD
 
 WEIGHTS = Path(__file__).with_name("data") / "voicing.pt"
-LOW, HIGH = 40, 84           # the pitches looked at: E2 to B5
+LOW, HIGH = 36, 84           # the pitches looked at: C2 to B5, as low as a string is ever tuned
 PITCHES = np.arange(LOW, HIGH)
 TWINS = 4                    # how many chords that sound most alike are asked too
 PLACED, HABIT = 1.0, 0.1     # what the strings of the placed notes and an easy grip count against the pitches
@@ -64,9 +65,10 @@ def _moved(x, by):
     return np.pad(x, ((0, 0), (24, 24)))[:, 24 + by:24 + by + x.shape[1]]
 
 
-def clues(segs, notes, guitar, frets=None):
+def clues(segs, notes, guitar, frets=None, strings=STANDARD):
     """(chords x pitches x clues, which pitches are worth asking about). `segs`: the chords, each with a
-    first shape; `guitar`: guitarnet's probabilities; `frets`: chords x 6 x classes, fretnet.shape_probs."""
+    first shape; `guitar`: guitarnet's probabilities; `frets`: chords x 6 x classes, fretnet.shape_probs;
+    `strings`: what the open ones sound."""
     size = (len(segs), len(PITCHES))
     share, starts = _cover(segs, notes)
     heard = np.zeros((3, *size))
@@ -80,7 +82,7 @@ def clues(segs, notes, guitar, frets=None):
     first, on_string = np.zeros(size), np.zeros(size)
     for i, s in enumerate(segs):
         for k, fret in enumerate(s["shape"]):
-            at = shapes.TUNING[k] - LOW
+            at = strings[k] - LOW
             if fret is not None and at + fret < size[1]:
                 first[i, at + fret] = 1.0
             if frets is not None:
@@ -141,11 +143,11 @@ def chances(x, ask, net):
     return out
 
 
-def best_shape(chance, seg, notes, placed=PLACED, habit=HABIT):
-    """The index in shapes.library() of the shape that fits: `chance` of each pitch, `notes` on strings."""
+def best_shape(chance, seg, notes, placed=PLACED, habit=HABIT, strings=STANDARD):
+    """The index in shapes.fingerings() of the shape that fits: `chance` of each pitch, `notes` on strings."""
     pitch, where = np.zeros((6, 21)), np.zeros((6, 21))  # by string and fret + 1; 0 is muted
-    for k, at in enumerate(shapes.TUNING - LOW):
-        p = chance[at:at + 20]
+    for k, low in enumerate(strings):
+        p = chance[low - LOW:low - LOW + 20]
         pitch[k, 1:len(p) + 1] = p
     for n in notes:
         both = min(n["end"], seg["end"]) - max(n["start"], seg["start"])
@@ -154,14 +156,14 @@ def best_shape(chance, seg, notes, placed=PLACED, habit=HABIT):
     low, high, i, j = shapes._halves()
     add = lambda t: (t[0][low[0]] + t[1][low[1]] + t[2][low[2]])[i] + (t[3][high[0]] + t[4][high[1]] + t[5][high[2]])[j]
     hit = add(pitch)
-    strings = (shapes.library()[0] >= 0).sum(1)
-    overlap = hit / (strings + chance.sum() - hit)  # about the share of pitches in common
-    return int((overlap + placed * add(where / max(where.sum(), 1e-6)) + habit * shapes.shape_tables()[3]).argmax())
+    sounding = (shapes.fingerings() >= 0).sum(1)
+    overlap = hit / (sounding + chance.sum() - hit)  # about the share of pitches in common
+    return int((overlap + placed * add(where / max(where.sum(), 1e-6)) + habit * shapes.shape_tables(strings)[3]).argmax())
 
 
-def choose(segs, notes, guitar, frets=None, net=None, placed=PLACED, habit=HABIT):
-    """The shape of each chord, as an index in shapes.library(). `notes`: on their strings."""
+def choose(segs, notes, guitar, frets=None, net=None, placed=PLACED, habit=HABIT, strings=STANDARD):
+    """The shape of each chord, as an index in shapes.fingerings(). `notes`: on their strings."""
     if not segs or not notes:
         return []
-    p = chances(*clues(segs, notes, guitar, frets), net or load())
-    return [best_shape(p[i], s, notes, placed, habit) for i, s in enumerate(segs)]
+    p = chances(*clues(segs, notes, guitar, frets, strings), net or load())
+    return [best_shape(p[i], s, notes, placed, habit, strings) for i, s in enumerate(segs)]

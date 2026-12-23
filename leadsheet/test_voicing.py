@@ -2,13 +2,13 @@ import unittest
 
 import numpy as np
 
-from . import shapes, tab, voicing
+from . import shapes, tab, tuning, voicing
 
 C, G = [None, 3, 2, 0, 1, 0], [3, 2, 0, 0, 0, 3]
 
 
 def strum(shape, start, length=2.0):
-    return [{"start": start, "end": start + length, "pitch": int(shapes.TUNING[k] + f), "string": k, "fret": f}
+    return [{"start": start, "end": start + length, "pitch": int(tuning.STANDARD[k] + f), "string": k, "fret": f}
             for k, f in enumerate(shape) if f is not None]
 
 

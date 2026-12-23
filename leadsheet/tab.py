@@ -8,7 +8,8 @@ with the chord shape that is being held at that moment.
 """
 import numpy as np
 
-TUNING = (40, 45, 50, 55, 59, 64)
+from .tuning import STANDARD
+
 MAX_FRET = 19
 GROUP_S = 0.035
 REACH = 4      # frets between the lowest and the highest finger: tabs of all kinds keep to it
@@ -21,7 +22,7 @@ PARAMS = {"move": 0.22, "height": 0.035, "span": 0.18, "open": 0.05, "shape": 0.
           "min_amp": 0.0, "min_dur": 0.0, "off_shape": 0.0}
 
 
-def clean(notes, shape_at, params):
+def clean(notes, shape_at, params, strings=STANDARD):
     """Drop what is most likely not played: faint notes, blips, and quiet notes
     that are not in the chord being held (overtones, string noise)."""
     if not notes:
@@ -35,7 +36,7 @@ def clean(notes, shape_at, params):
         if params["off_shape"] > 0 and rel < params["off_shape"]:
             shape = shape_at(n["start"])
             if shape is not None:
-                pcs = {(TUNING[i] + f) % 12 for i, f in enumerate(shape) if f is not None}
+                pcs = {(strings[i] + f) % 12 for i, f in enumerate(shape) if f is not None}
                 if pcs and n["pitch"] % 12 not in pcs:
                     continue
         out.append(n)
@@ -53,7 +54,7 @@ def groups(notes, window=GROUP_S):
     return out
 
 
-def _placements(pitches, shape, params, limit, heard=None):
+def _placements(pitches, shape, params, limit, heard=None, strings=STANDARD):
     """Playable string/fret placements for the pitches (high to low), with local
     costs. `heard`: per pitch, what each string costs by ear."""
     res = []
@@ -74,7 +75,7 @@ def _placements(pitches, shape, params, limit, heard=None):
         for s in range(6):
             if s in used:
                 continue
-            f = p - TUNING[s]
+            f = p - strings[s]
             if 0 <= f <= MAX_FRET:
                 c = params["height"] * f - (params["open"] if f == 0 else 0)
                 if shape is not None and shape[s] == f:
@@ -97,15 +98,16 @@ def _centroid(frets, prev):
     return float(np.mean(fretted)) if fretted else prev
 
 
-def place(notes, costs):
-    """The notes with "string" (0 = low E) and "fret". `costs`: notes x 6, what each string costs a note.
+def place(notes, costs, strings=STANDARD):
+    """The notes with "string" (0 = low E) and "fret". `costs`: notes x 6, what each string costs a note;
+    `strings`: what the open ones sound.
     Notes struck together go where one hand reaches them all, one to a string, in the hand position that
     explains them best. Several players' notes come together here, so a note that hand doesn't reach is
     taken for someone else's and left out, and so are notes above the neck."""
-    on_neck = [i for i, n in enumerate(notes) if TUNING[0] <= n["pitch"] <= TUNING[-1] + MAX_FRET]
+    on_neck = [i for i, n in enumerate(notes) if min(strings) <= n["pitch"] <= max(strings) + MAX_FRET]
     if not on_neck:
         return []
-    notes, frets = [notes[i] for i in on_neck], np.array([notes[i]["pitch"] for i in on_neck])[:, None] - TUNING
+    notes, frets = [notes[i] for i in on_neck], np.array([notes[i]["pitch"] for i in on_neck])[:, None] - strings
     costs = np.where((frets >= 0) & (frets <= MAX_FRET), np.asarray(costs, float)[on_neck], np.inf)
     worth = STRAY - (costs - costs.min(1, keepdims=True))  # of having a note on a string, against leaving it out
     out = []
@@ -130,13 +132,13 @@ def _in_one_hand(worth, frets):
     return best
 
 
-def assign(notes, segments=None, beats=None, params=None, heard=None):
+def assign(notes, segments=None, beats=None, params=None, heard=None, strings=STANDARD):
     """Returns the notes with "string" (0 = low E) and "fret" added. Notes no
     guitar can play are dropped. `heard(note)` may give what each of the six
     strings costs for a note by ear (fretnet.string_costs); then no note is
     dropped for being awkward to reach: it goes where it is heard."""
     params = {**PARAMS, **(params or {})}
-    notes = [n for n in notes if TUNING[0] <= n["pitch"] <= TUNING[-1] + MAX_FRET]
+    notes = [n for n in notes if min(strings) <= n["pitch"] <= max(strings) + MAX_FRET]
     if not notes:
         return []
     segs = sorted(segments or [], key=lambda s: s["start"])
@@ -150,7 +152,7 @@ def assign(notes, segments=None, beats=None, params=None, heard=None):
             return segs[k].get("shape")
         return None
 
-    notes = clean(notes, shape_at, params)
+    notes = clean(notes, shape_at, params, strings)
     if not notes:
         return []
     gs = groups(notes)
@@ -161,10 +163,10 @@ def assign(notes, segments=None, beats=None, params=None, heard=None):
             pitches = pitches[:6]
         shape = shape_at(notes[g[0]]["start"])
         costs = {notes[i]["pitch"]: heard(notes[i]) for i in g} if heard else None
-        pl = _placements(pitches, shape, params, params["top"], costs)
+        pl = _placements(pitches, shape, params, params["top"], costs, strings)
         while not pl and len(pitches) > 1:
             pitches = pitches[1:]  # drop the lowest (often a wrong bass) and retry
-            pl = _placements(pitches, shape, params, params["top"], costs)
+            pl = _placements(pitches, shape, params, params["top"], costs, strings)
         cands.append(pl)
     # Viterbi over groups
     prev_c = None
@@ -204,15 +206,15 @@ def assign(notes, segments=None, beats=None, params=None, heard=None):
     out = []
     for g, pl, c in zip(gs, cands, choice):
         frets = pl[c][1] if c is not None else {}
-        by_pitch = {TUNING[s] + f: (s, f) for s, f in frets.items()}
+        by_pitch = {strings[s] + f: (s, f) for s, f in frets.items()}
         for i in g:
             n = notes[i]
             if n["pitch"] in by_pitch:
                 s, f = by_pitch[n["pitch"]]
                 out.append({**n, "string": s, "fret": f})
             elif heard:
-                can = [s for s in range(6) if 0 <= n["pitch"] - TUNING[s] <= MAX_FRET]
+                can = [s for s in range(6) if 0 <= n["pitch"] - strings[s] <= MAX_FRET]
                 s = min(can, key=lambda s: heard(n)[s])
-                out.append({**n, "string": s, "fret": n["pitch"] - TUNING[s]})
+                out.append({**n, "string": s, "fret": n["pitch"] - strings[s]})
     out.sort(key=lambda n: (n["start"], n["string"]))
     return out

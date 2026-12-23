@@ -14,13 +14,14 @@ from pathlib import Path
 
 import numpy as np
 
+from .tuning import STANDARD
+
 SR = 22050
 HOP = 256
 FPS = SR / HOP
 BINS_PER_OCT = 24
 FMIN_MIDI = 36            # C2: a little below the low E, for its harmonics' sake
 N_BINS = 7 * BINS_PER_OCT  # up to C9
-TUNING = (40, 45, 50, 55, 59, 64)
 N_FRETS = 20               # frets 0-19 (class 0 = silent, k = fret k-1)
 N_CLASSES = N_FRETS + 1
 # LEADSHEET_FRETNET points at other weights, for trying a new model
@@ -153,7 +154,7 @@ def notes(frets, onsets, min_frames=3, onset_threshold=0.5, min_prob=0.4):
                 j += 1
             if j - k >= min_frames:
                 amp = float(conf[k:j, s].mean())
-                out.append({"start": k / FPS, "end": j / FPS, "pitch": TUNING[s] + int(c) - 1,
+                out.append({"start": k / FPS, "end": j / FPS, "pitch": STANDARD[s] + int(c) - 1,
                             "string": s, "fret": int(c) - 1, "amp": amp})
             k = j
     out.sort(key=lambda n: (n["start"], n["string"]))
@@ -193,14 +194,14 @@ def shape_from_probs(p, played=0.25):
     return out
 
 
-def string_costs(note, frets, look=8):
+def string_costs(note, frets, strings=STANDARD, look=8):
     """What each string costs for a note, by ear: minus the log-probability of its
     fret there over the note's first `look` frames."""
     a = int(note["start"] * FPS)
     seg = frets[a: max(a + 1, min(int(note["end"] * FPS), a + look))]
     out = np.full(6, 12.0)
     for s in range(6):
-        f = note["pitch"] - TUNING[s]
+        f = note["pitch"] - strings[s]
         if 0 <= f < N_FRETS:
             out[s] = -np.log(float(seg[:, s, f + 1].mean()) + 1e-4) if len(seg) else 0.0
     return out
@@ -211,9 +212,9 @@ def assign_strings(notes, frets):
     string can play are dropped."""
     out = []
     for n in notes:
-        if TUNING[0] <= n["pitch"] < TUNING[-1] + N_FRETS:
+        if STANDARD[0] <= n["pitch"] < STANDARD[-1] + N_FRETS:
             s = int(np.argmin(string_costs(n, frets)))
-            out.append({**n, "string": s, "fret": n["pitch"] - TUNING[s]})
+            out.append({**n, "string": s, "fret": n["pitch"] - STANDARD[s]})
     return out
 
 

@@ -47,6 +47,11 @@ are arrangements that follow no recording.
 Beats and bar lines may be 0.1 seconds off, notes too. The lead sheet has one guitar and the tab every
 player, so a note is right when anyone but the singer plays it, and found is counted against the main guitar.
 
+The tuning is right when all six open strings are, as they sound: a recording can't tell a guitar tuned down
+with a capo from one that isn't. `string` and `voicing` are of the songs in standard tuning without a capo, as
+they always were; `fret` and `shape` are the same of every six-string guitar. `--opt tuning=tab` tells the engine
+the tab's tuning, which shows what not knowing it costs.
+
 ## Columns of songs.csv
 
 | Column | Meaning |

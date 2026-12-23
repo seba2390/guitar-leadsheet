@@ -426,11 +426,13 @@ pub fn run(
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
         crate::diagnostics::info(format!(
-            "transcribing {} (separation {}, detail {}, meter {}, tab {}, device {})",
+            "transcribing {} (separation {}, detail {}, meter {}, tuning {}, capo {}, tab {}, device {})",
             source.label(),
             options.separation,
             options.detail,
             options.meter,
+            options.tuning,
+            options.capo,
             options.tab,
             options.device
         ));
@@ -492,6 +494,8 @@ fn run_blocking(
     cmd.args(["--separation", &options.separation])
         .args(["--detail", &options.detail])
         .args(["--meter", &options.meter])
+        .args(["--tuning", &options.tuning])
+        .args(["--capo", &options.capo])
         .args(["--device", device]);
     cmd.arg(if options.tab { "--tab" } else { "--no-tab" });
     let mut child = cmd

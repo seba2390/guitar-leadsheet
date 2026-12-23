@@ -2,6 +2,7 @@
 
 use std::io::Cursor;
 use std::path::Path;
+use std::sync::Arc;
 
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::errors::Error;
@@ -10,9 +11,12 @@ use symphonia::core::probe::Hint;
 
 use crate::settings::Guitar;
 
-/// The lowest note there is a sound for: the open low E.
+/// The lowest note there is a sound file for: the open low E.
 const LOWEST: usize = 40;
 const NOTES: usize = 49;
+/// Semitones a guitar tuned down or with a capo goes past the files, at either
+/// end: there the last file is played slower or faster.
+const BEYOND: usize = 7;
 
 macro_rules! notes {
     ($dir:literal: $($n:literal)*) => {
@@ -60,7 +64,16 @@ impl Pcm {
 /// One plucked note, in mono.
 pub struct Pluck {
     pub rate: f64,
-    pub samples: Vec<f32>,
+    pub samples: Arc<[f32]>,
+}
+
+impl Pluck {
+    fn moved(&self, semitones: f64) -> Self {
+        Self {
+            rate: self.rate * (semitones / 12.).exp2(),
+            samples: self.samples.clone(),
+        }
+    }
 }
 
 /// A guitar: a sound for every note.
@@ -73,14 +86,18 @@ impl Bank {
             Guitar::NylonB => &NYLON_B,
             Guitar::Steel => &STEEL,
         };
-        (files.iter())
+        let files = (files.iter())
             .map(|file| Ok(pluck(decode(Box::new(Cursor::new(*file)), "mp3")?)))
-            .collect::<anyhow::Result<_>>()
-            .map(Self)
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let (first, last) = (&files[0], &files[NOTES - 1]);
+        let below = (1..=BEYOND).rev().map(|k| first.moved(-(k as f64)));
+        let above = (1..=BEYOND).map(|k| last.moved(k as f64));
+        let (below, above): (Vec<_>, Vec<_>) = (below.collect(), above.collect());
+        Ok(Self(below.into_iter().chain(files).chain(above).collect()))
     }
 
     pub fn note(&self, pitch: u8) -> Option<&Pluck> {
-        self.0.get((pitch as usize).checked_sub(LOWEST)?)
+        self.0.get((pitch as usize).checked_sub(LOWEST - BEYOND)?)
     }
 }
 
@@ -162,7 +179,7 @@ mod tests {
     fn every_guitar_has_every_note_in_tune_and_prompt() {
         for guitar in Guitar::ALL {
             let bank = Bank::load(guitar).unwrap();
-            for pitch in 40..=88_u8 {
+            for pitch in 33..=95_u8 {
                 let p = bank.note(pitch).unwrap();
                 let period = p.rate / (440. * 2_f64.powf((f64::from(pitch) - 69.) / 12.));
                 let right = repeats(p, period);
@@ -174,7 +191,7 @@ mod tests {
                 let attack = p.samples[..(0.06 * p.rate) as usize].iter();
                 assert!(attack.fold(0_f32, |m, s| m.max(s.abs())) > 0.3, "{pitch}");
             }
-            assert!(bank.note(39).is_none() && bank.note(89).is_none());
+            assert!(bank.note(32).is_none() && bank.note(96).is_none());
         }
     }
 }

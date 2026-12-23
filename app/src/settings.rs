@@ -67,6 +67,10 @@ pub struct Transcription {
     pub detail: String,
     /// "auto" or a fixed meter such as "6/8".
     pub meter: String,
+    /// "auto", "standard" or the six strings from the lowest, such as "D A D G B E".
+    pub tuning: String,
+    /// "auto" or the fret the capo is on, "0" for none.
+    pub capo: String,
     /// The sheet shows every note with its tab below, not only a chord chart.
     /// (Saved as `score`: before 0.1.3 the setting was `tab`, off unless chosen.)
     #[serde(rename = "score")]
@@ -81,6 +85,8 @@ impl Default for Transcription {
             separation: "htdemucs".into(),
             detail: "full".into(),
             meter: "auto".into(),
+            tuning: "auto".into(),
+            capo: "auto".into(),
             tab: true,
             device: "auto".into(),
         }

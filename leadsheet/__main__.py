@@ -29,6 +29,9 @@ def main():
                     help="chord symbols: triads only, up to sevenths, or full extensions")
     ap.add_argument("--meter", default="auto",
                     help="auto, or a fixed 2/4, 3/4, 4/4, 6/8, 9/8, 12/8")
+    ap.add_argument("--tuning", default="auto",
+                    help='auto, standard, or the six strings from the lowest, like "D A D G B E"')
+    ap.add_argument("--capo", default="auto", help="auto, or the fret it is on (0: none)")
     ap.add_argument("--tab", action=argparse.BooleanOptionalAction, default=True,
                     help="every note on a staff with its tab below (default), or --no-tab: a chord chart only")
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value (advanced)")
@@ -65,6 +68,7 @@ def main():
 
     print("2/5 tempo, beats, key, chords (madmom)", flush=True)
     options = {"detail": args.detail, "meter": args.meter, "separation": args.separation,
+               "tuning": args.tuning, "capo": args.capo,
                **dict(o.split("=", 1) for o in args.opt)}
     res = engine.analyze_audio(mix, guitar, out, title, options,
                                progress=lambda m: print(m, flush=True))

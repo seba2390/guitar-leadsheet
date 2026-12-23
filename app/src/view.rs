@@ -1449,12 +1449,7 @@ fn group(title: &'static str, rows: Vec<AnyElement>, p: &Palette) -> impl IntoEl
         )
 }
 
-fn setting_row(
-    title: &str,
-    description: &str,
-    control: impl IntoElement,
-    p: &Palette,
-) -> impl IntoElement {
+fn setting_row(title: &str, description: &str, control: impl IntoElement, p: &Palette) -> Div {
     div()
         .flex()
         .items_center()
@@ -1483,6 +1478,14 @@ fn setting_row(
                 ),
         )
         .child(div().flex_none().child(control))
+}
+
+/// A setting with many choices: they stand below its text, to fit a narrow window.
+fn wide_setting_row(title: &str, description: &str, control: impl IntoElement, p: &Palette) -> Div {
+    setting_row(title, description, control, p)
+        .flex_col()
+        .items_start()
+        .gap_2()
 }
 
 fn scroll_page(id: &'static str, content: AnyElement) -> AnyElement {

@@ -9,7 +9,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, StyledExt as _, Window
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{AppView, error_box, group, page_header, setting_row};
+use super::{AppView, error_box, group, page_header, setting_row, wide_setting_row};
 use crate::components::{
     self, BUNDLED, ENGINE, Kind, Part, SEPARATIONS, SYSTEM, Separation, size_label,
 };
@@ -164,6 +164,39 @@ impl AppView {
             p,
             cx,
         );
+        let tuning = self.segmented(
+            "tuning",
+            vec![
+                ("Auto", "auto"),
+                ("Standard", "standard"),
+                ("E♭", "Eb Ab Db Gb Bb Eb"),
+                ("D", "D G C F A D"),
+                ("Drop D", "D A D G B E"),
+                ("Drop C♯", "C# G# C# F# A# D#"),
+            ],
+            &known(&t.tuning),
+            |this, v| this.settings.transcription.tuning = v.into(),
+            p,
+            cx,
+        );
+        let capo = self.segmented(
+            "capo",
+            vec![
+                ("Auto", "auto"),
+                ("None", "0"),
+                ("1", "1"),
+                ("2", "2"),
+                ("3", "3"),
+                ("4", "4"),
+                ("5", "5"),
+                ("6", "6"),
+                ("7", "7"),
+            ],
+            &known(&t.capo),
+            |this, v| this.settings.transcription.capo = v.into(),
+            p,
+            cx,
+        );
         let tab = self.segmented(
             "tab",
             vec![("Notes and tab", true), ("Chords only", false)],
@@ -225,6 +258,21 @@ impl AppView {
                         "Meter",
                         "Auto tells 3/4, 4/4, 5/4, 6/8 and 7/4 apart. Or fix it when you know.",
                         meter,
+                        p,
+                    )
+                    .into_any_element(),
+                    wide_setting_row(
+                        "Tuning",
+                        "Auto listens for it, but many songs don't give it away: set it when \
+                         you know, and the tab and the shapes will be better.",
+                        tuning,
+                        p,
+                    )
+                    .into_any_element(),
+                    wide_setting_row(
+                        "Capo",
+                        "The fret it is on. Frets in the tab are counted from it.",
+                        capo,
                         p,
                     )
                     .into_any_element(),
@@ -932,7 +980,28 @@ impl AppView {
 /// The option `value` names, as the `'static` string the choices hold.
 fn known(value: &str) -> &'static str {
     [
-        "triads", "sevenths", "full", "auto", "3/4", "4/4", "6/8", "cpu", "gpu",
+        "triads",
+        "sevenths",
+        "full",
+        "auto",
+        "3/4",
+        "4/4",
+        "6/8",
+        "cpu",
+        "gpu",
+        "standard",
+        "Eb Ab Db Gb Bb Eb",
+        "D G C F A D",
+        "D A D G B E",
+        "C# G# C# F# A# D#",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
     ]
     .into_iter()
     .find(|v| *v == value)

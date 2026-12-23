@@ -2,6 +2,7 @@
 
     python -m benchmark.run --jobs 8                       # the usual settings
     python -m benchmark.run --set tuning --tag try --opt w_lv=3
+    python -m benchmark.run --set tuning --tag known --opt tuning=tab      # what if the tuning were known?
 
 The networks' outputs are kept in data/runs/<id>, so a second run only decides again (--fresh: listen
 again too). Results: data/results/<tag>.json, one entry per song. Nothing here is committed."""
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import align, catalog, recordings, score, tabs, train_chords, train_fingering, train_key, train_voicing
+from . import align, catalog, recordings, score, tabs, train_chords, train_fingering, train_key, train_tuning, train_voicing
 from .scores import METRICS
 
 RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
@@ -68,7 +69,14 @@ def analyze(sid, options):
 def unseen(artist):
     """The models of the five-fold checks that never saw this artist, as engine options."""
     return {"hand_model": train_fingering.unseen(artist), "key_weights": train_key.unseen(artist),
-            "chord_model": train_chords.unseen(artist), "shape_model": train_voicing.unseen(artist)}
+            "chord_model": train_chords.unseen(artist), "shape_model": train_voicing.unseen(artist),
+            "tuning_model": train_tuning.unseen(artist)}
+
+
+def known(tab):
+    """The tab's own tuning and capo, as an engine option."""
+    main = tabs.main_guitar(tab)
+    return {"tuning": "standard"} if main is None or len(main.tuning) != 6 else {"guitar": (score.opens(main), main.capo)}
 
 
 def one(job):
@@ -79,6 +87,8 @@ def one(job):
         tab, fit, tight = lined_up(song.id)
         if song.split == "tuning":  # the app's own models learned from this song's tab
             options = {**{k: str(m) for k, m in unseen(song.artist).items()}, **options}
+        if options.get("tuning") == "tab":
+            options = {**options, **known(tab)}
         result = score.view(analyze(song.id, dict(options)))
         got = score.score(song, tab, fit, tight, result)
         said = {k: result[k] for k in ("key", "bpm", "meter_label")}
@@ -139,7 +149,8 @@ def main():
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
              and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
     if any(s.split == "tuning" and not all(m.exists() for m in unseen(s.artist).values()) for s in songs):
-        return print("first run python -m benchmark.train_fingering, train_chords, train_key and train_voicing: "
+        return print("first run python -m benchmark.train_fingering, train_chords, train_key, train_tuning "
+                     "and train_voicing: "
                      "a tuning song is scored with models that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()

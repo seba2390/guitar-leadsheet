@@ -15,7 +15,9 @@ METRICS = {"root": "Chord root right (% of time)", "majmin": "Major/minor right 
            "notes_p": "Notes someone plays (%)", "notes_r": "Main guitar's notes found (%)",
            "beat_f": "Beats (F, %)", "downbeat_f": "Bar lines (F, %)", "notes_f": "Notes (F, %)",
            "string": "Notes on the right string (%)", "voicing": "Voicing exactly right (% of time)",
-           "voicing_notes": "Notes of the voicing right (% of time)"}
+           "voicing_notes": "Notes of the voicing right (% of time)",
+           "tuning": "Open strings right, as they sound (%)", "capo": "Capo right (%)",
+           "fret": "Right string and fret, any tuning (%)", "shape": "Voicing exactly right, any tuning (% of time)"}
 
 
 @dataclass(frozen=True)
