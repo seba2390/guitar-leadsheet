@@ -42,6 +42,27 @@ class TuningFinder(unittest.TestCase):
     def test_a_few_notes_say_nothing(self):
         self.assertEqual(tf.find([]).open, STANDARD)
 
+    def test_what_the_player_said_holds(self):
+        """The finder works out the rest: of the tuning and the capo, whichever is left open."""
+        drop, down = (38, *STANDARD[1:]), tuple(p - 1 for p in STANDARD)
+        self.assertEqual(tf.find([], None, None, drop, 2), tf.Guitar(tuple(p + 2 for p in drop), 2))
+        self.assertEqual(tf.find([], None, None, None, 3), tf.Guitar(tuple(p + 3 for p in STANDARD), 3))
+        for tuned in (STANDARD, drop, down):
+            some = tf.possible(tuned)
+            self.assertIn(tf.Guitar(tuple(p + 4 for p in tuned), 4), [g for *_, g in some])
+            self.assertEqual({g.tuned for *_, g in some}, {tuned})
+        some = tf.possible(capo=0)
+        self.assertEqual({g.capo for *_, g in some}, {0})
+        self.assertTrue({drop, down, STANDARD} <= {g.open for *_, g in some})
+        self.assertLessEqual(max(g.open[1] for *_, g in some), STANDARD[1])
+        for k, _, guitar in tf.possible(capo=2):
+            self.assertEqual((guitar.open, guitar.capo), (tf.GUITARS[k][2].open, 2))
+        notes = [{"start": k / 4, "end": k / 4 + 0.2, "pitch": STANDARD[k % 6] + 2, "conf": 0.9} for k in range(80)]
+        self.assertEqual(tf.find(notes, None, None, STANDARD).tuned, STANDARD)
+        self.assertEqual(tf.find(notes, None, None, None, 2).capo, 2)
+        odd = (40, 45, 50, 55, 57, 64)
+        self.assertEqual(tf.find(notes, None, None, odd), tf.Guitar(odd))  # a tuning it doesn't know: no capo then
+
     def test_the_picture_has_what_starts_and_what_sounds(self):
         x = tf.picture(np.array([[10, 10.4, 40, 0.9], [10, 10.2, 45, 0.1]]))
         self.assertEqual(x.shape, (4, tf.PITCHES, 512))

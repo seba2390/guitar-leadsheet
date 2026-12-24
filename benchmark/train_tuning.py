@@ -55,7 +55,7 @@ def look(song):
     if tight < score.TIGHT or main is None or not main.notes or len(main.tuning) != 6:
         return None
     seen, real = [], finder.find
-    finder.find = lambda notes, low=None, _=None: seen.append((notes, low)) or tuning.Guitar()
+    finder.find = lambda notes, low=None, *_: seen.append((notes, low)) or tuning.Guitar()
     try:
         run.analyze(song.id, {"key": "rules", "hand_model": "none", "voicing": "library",
                               "note_model": str(run.unseen(song.artist)["note_model"])})

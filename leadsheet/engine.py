@@ -177,7 +177,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = [s for s in segs if s["root"] is not None]
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
-    held = tuning.asked(options) or tuningfinder.find(faint, low and (*low, slower), options.get("tuning_model"))
+    held = tuningfinder.find(faint, low and (*low, slower), options.get("tuning_model"), *tuning.asked(options))
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}

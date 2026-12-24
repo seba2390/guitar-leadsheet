@@ -7,6 +7,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 - **Speed**: the engine works out a song about three times faster on a Mac with an Apple chip, and more than ten times on a large NVIDIA card, with the same result. madmom's networks for beats, chords and key are now compiled or run on the graphics card (CUDA or Apple's Metal), the guitar network hears the whole song in one go, and Demucs no longer goes back and forth between Metal and the processor.
 - **Tuning and capo**: on Auto, Leadsheet finds the right tuning in 64% of the songs (was 51%), and with it 52% of the notes found are on the right string and fret (was 44%), all for artists it had not seen. A new network knows which notes lie well under the hand in each tuning. It also listens for notes below the lowest string of a guitar in standard tuning, once the bass is taken out: a low D means a string is tuned down. The overtones tell whose a low note is when the bass plays along. It now knows DADGAD, open D, open G and double drop D as well, but still seldom recognizes them: set those yourself.
+- **Setting only the capo or only the tuning** now leaves the other to Leadsheet. Before, a capo alone meant standard tuning, and a tuning alone meant no capo. If you say where the capo is, or that there is none, the tuning is right in 75% of the songs instead of 64%.
+- **More tunings to choose from** in Settings: Drop C, DADGAD, open D and open G.
 - On a Mac, the engine has to be set up once more after this update, for a newer PyTorch. Your songs are kept.
 - **Tablature**: two-digit frets no longer run into the numbers beside them. All of a song's bars have the same width, with room for its fullest one, a pickup bar too.
 

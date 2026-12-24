@@ -235,8 +235,28 @@ def table(notes):
     return np.array([(n["start"], n["end"], n["pitch"], n["conf"]) for n in notes], float).reshape(-1, 4)
 
 
-def find(notes, low=None, path=None):
-    """The Guitar. `notes`: every note heard, with "conf", its chance of being the guitar's; `low`: see `loudness`."""
-    if len(notes) < FEW:
-        return Guitar()
-    return GUITARS[int(chances(table(notes), low, load(path or WEIGHTS)).argmax())][2]
+def possible(tuned=None, capo=None):
+    """[(which of GUITARS sounds like it, how usual it is, the Guitar)] for a player who said how the strings are `tuned`,
+    or where the capo is, or neither. Someone who names a capo has the strings no higher than usual without it."""
+    if tuned is None and capo is None:
+        return [(k, USUAL[k], guitar) for k, (_, _, guitar) in enumerate(GUITARS)]
+    at, out = {(kind, by): k for k, (kind, by, _) in enumerate(GUITARS)}, []
+    for k, (kind, by, guitar) in enumerate(GUITARS):
+        for fret in range(HIGHEST + 1) if capo is None else (capo,):
+            strings = tuple(p - fret for p in guitar.open)
+            if strings == tuned if tuned is not None else LOWEST <= by - fret <= 0:
+                usual = at[kind, fret if tuned is not None else by - fret]
+                out.append((k, USUAL[usual], Guitar(guitar.open, fret)))
+    return out
+
+
+def find(notes, low=None, path=None, tuned=None, capo=None):
+    """The Guitar. `notes`: every note heard, with "conf", its chance of being the guitar's; `low`: see `loudness`;
+    `tuned`, `capo`: the open strings without a capo, and its fret, where they are known."""
+    some = possible(tuned, capo)
+    if tuned is not None and capo is not None or len(notes) < FEW or not some:
+        capo = capo or 0
+        return Guitar(tuple(p + capo for p in tuned or STANDARD), capo)
+    which, usual, guitars = zip(*some)
+    likely = chances(table(notes), low, load(path or WEIGHTS)) / USUAL
+    return guitars[int((likely[list(which)] * usual).argmax())]

@@ -173,6 +173,10 @@ impl AppView {
                 ("D", "D G C F A D"),
                 ("Drop D", "D A D G B E"),
                 ("Drop C♯", "C# G# C# F# A# D#"),
+                ("Drop C", "C G C F A D"),
+                ("DADGAD", "D A D G A D"),
+                ("Open D", "D A D F# A D"),
+                ("Open G", "D G D G B D"),
             ],
             &known(&t.tuning),
             |this, v| this.settings.transcription.tuning = v.into(),
@@ -265,13 +269,14 @@ impl AppView {
                         "Tuning",
                         "Auto listens for it, but many songs don't give it away: set it when \
                          you know, and the tab and the shapes will be better.",
-                        tuning,
+                        tuning.flex_wrap().max_w_full(),
                         p,
                     )
                     .into_any_element(),
                     wide_setting_row(
                         "Capo",
-                        "The fret it is on. Frets in the tab are counted from it.",
+                        "The fret it is on, or None. Frets in the tab are counted from it, and Auto \
+                         finds the tuning more often when you set it.",
                         capo,
                         p,
                     )
@@ -1068,6 +1073,10 @@ fn known(value: &str) -> &'static str {
         "D G C F A D",
         "D A D G B E",
         "C# G# C# F# A# D#",
+        "C G C F A D",
+        "D A D G A D",
+        "D A D F# A D",
+        "D G D G B D",
         "0",
         "1",
         "2",

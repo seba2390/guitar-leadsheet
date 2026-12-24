@@ -30,9 +30,10 @@ class Tuning(unittest.TestCase):
         self.assertEqual(Guitar(tuple(p - 1 for p in DROP_D)).letters, "C# G# C# F# A# D#")
 
     def test_what_is_asked_for(self):
-        self.assertIsNone(tuning.asked({}))
-        self.assertEqual(tuning.asked({"capo": "2"}), Guitar(tuple(p + 2 for p in STANDARD), 2))
-        self.assertEqual(tuning.asked({"tuning": "D A D G B E", "capo": "auto"}), Guitar(DROP_D))
+        self.assertEqual(tuning.asked({}), (None, None))
+        self.assertEqual(tuning.asked({"capo": "2"}), (None, 2))
+        self.assertEqual(tuning.asked({"tuning": "D A D G B E", "capo": "auto"}), (DROP_D, None))
+        self.assertEqual(tuning.asked({"guitar": (tuple(p + 2 for p in DROP_D), 2)}), (DROP_D, 2))
 
     def test_frets_heard_as_in_standard_tuning_become_the_guitars_own(self):
         heard = np.zeros((1, 6, 22))

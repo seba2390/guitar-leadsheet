@@ -94,11 +94,10 @@ def read(text):
 
 
 def asked(options):
-    """The guitar that the options "tuning" and "capo" name, or "guitar" (for the benchmark); None: to be found out."""
+    """(the open strings without the capo, the capo's fret) that the options "tuning" and "capo" name, or "guitar" (for
+    the benchmark); None for what is to be found out."""
     if "guitar" in options:
-        return Guitar(*options["guitar"])
+        strings, capo = options["guitar"]
+        return tuple(p - capo for p in strings), capo
     text, capo = str(options.get("tuning", "auto")), str(options.get("capo", "auto"))
-    if text == capo == "auto":
-        return None
-    capo = 0 if capo == "auto" else int(capo)
-    return Guitar(tuple(p + capo for p in (STANDARD if text == "auto" else read(text))), capo)
+    return None if text == "auto" else read(text), None if capo == "auto" else int(capo)

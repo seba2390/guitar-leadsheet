@@ -96,7 +96,7 @@ def models(song):
 def known(tab):
     """The tab's own tuning and capo, as an engine option."""
     main = tabs.main_guitar(tab)
-    return {"tuning": "standard"} if main is None or len(main.tuning) != 6 else {"guitar": (score.opens(main), main.capo)}
+    return {"tuning": "standard", "capo": "0"} if main is None or len(main.tuning) != 6 else {"guitar": (score.opens(main), main.capo)}
 
 
 def one(job):
