@@ -5,7 +5,7 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Tablature**: two-digit frets no longer run into the numbers beside them. Crowded spots get more room, and four bars that don't fit on a line are shown two and two.
+- **Tablature**: two-digit frets no longer run into the numbers beside them. All of a song's bars have the same width, with room for its fullest one, a pickup bar too.
 
 ## [0.1.6] - 2026-12-24
 

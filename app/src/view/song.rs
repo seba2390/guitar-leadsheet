@@ -41,68 +41,30 @@ const MAP_H: f32 = 30.;
 /// The most chords the overview shows until asked for all.
 const MAIN_CHORDS: usize = 12;
 
-/// How the bars of a song fall into lines. In the tab bar 1 starts the first,
-/// with a short pickup bar ahead of it.
-#[derive(Clone, Debug, PartialEq)]
+/// How the bars of a song fall into lines: as many on each, all of one width, a
+/// pickup like any other.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lines {
     /// The first bar's number.
     pub first: i32,
     pub bars: usize,
     pub per_line: usize,
-    /// Pickup bars the first line holds on top of its own.
-    pub lead: usize,
-    /// The first bar of each line, counted from the song's first.
-    starts: Rc<[usize]>,
 }
 
 impl Lines {
-    /// Lines that begin at bar 1, 5, 9 and so on.
-    pub fn from_bar_one(first: i32, bars: usize, per_line: usize) -> Self {
-        Self::even(first, bars, per_line, usize::from(first < 1 && bars > 1))
-    }
-
-    fn even(first: i32, bars: usize, per_line: usize, lead: usize) -> Self {
-        let rest = (lead + per_line..bars).step_by(per_line);
-        Self {
-            first,
-            bars,
-            per_line,
-            lead,
-            starts: std::iter::once(0).chain(rest).collect(),
-        }
-    }
-
-    /// Halves each line whose bars don't fit, until they do. The lines after it
-    /// begin at the same bars as before.
-    pub fn split(mut self, fits: impl Fn(Range<usize>) -> bool) -> Self {
-        let mut starts = Vec::new();
-        let mut todo: Vec<_> = (0..self.count()).rev().map(|l| self.line(l)).collect();
-        while let Some(line) = todo.pop() {
-            if line.len() < 2 || fits(line.clone()) {
-                starts.push(line.start);
-            } else {
-                let middle = line.start + line.len().div_ceil(2);
-                todo.push(middle..line.end);
-                todo.push(line.start..middle);
-            }
-        }
-        self.starts = starts.into();
-        self
-    }
-
     pub fn count(&self) -> usize {
-        self.starts.len()
+        self.bars.div_ceil(self.per_line).max(1)
     }
 
     /// The bars of a line, counted from the first.
     pub fn line(&self, line: usize) -> Range<usize> {
-        let start = |line: usize| self.starts.get(line).map_or(self.bars, |s| *s);
-        start(line)..start(line + 1)
+        let at = |line: usize| (line * self.per_line).min(self.bars);
+        at(line)..at(line + 1)
     }
 
     pub fn line_of(&self, number: i32) -> usize {
         let i = (number - self.first).max(0) as usize;
-        self.starts.partition_point(|s| *s <= i).max(1) - 1
+        (i / self.per_line).min(self.count() - 1)
     }
 
     fn numbers(&self, lines: Range<usize>) -> Range<i32> {
@@ -146,10 +108,11 @@ impl OpenSong {
     pub fn new(dir: PathBuf, a: Analysis) -> Self {
         let bars = a.bars();
         let chart = chart_lines(&bars);
-        let tab_lines = a
-            .tab_data
-            .as_ref()
-            .map(|t| Lines::from_bar_one(t.first_bar, t.bars.len(), BARS_PER_LINE));
+        let tab_lines = a.tab_data.as_ref().map(|t| Lines {
+            first: t.first_bar,
+            bars: t.bars.len(),
+            per_line: BARS_PER_LINE,
+        });
         let mut span = chart.first..chart.first + chart.bars as i32;
         if let Some(t) = &tab_lines {
             span = span.start.min(t.first)..span.end.max(t.first + t.bars as i32);
@@ -159,7 +122,7 @@ impl OpenSong {
             roots: main_roots(&a),
             chart_list: ListState::new(1 + chart.count(), ListAlignment::Top, overdraw),
             tab_list: ListState::new(
-                tab_lines.as_ref().map_or(0, Lines::count),
+                tab_lines.map_or(0, |t| t.count()),
                 ListAlignment::Top,
                 overdraw,
             ),
@@ -188,7 +151,7 @@ impl OpenSong {
     fn list(&self, view: SongView) -> Option<(&ListState, Lines, usize, f32)> {
         match view {
             SongView::Chords => Some((&self.chart_list, chart_lines(&self.bars), 1, CHART_ROW_H)),
-            SongView::Tab => Some((&self.tab_list, self.tab_lines.clone()?, 0, tab::LINE_H)),
+            SongView::Tab => Some((&self.tab_list, self.tab_lines?, 0, tab::LINE_H)),
         }
     }
 
@@ -277,16 +240,18 @@ impl OpenSong {
 
     /// Fits the tab to the width at hand, staying at the same bar.
     pub fn fit(&mut self, width: f32) {
+        let (Some(t), Some(lines)) = (&self.a.tab_data, self.tab_lines) else {
+            return;
+        };
         if width == self.tab_width {
             return;
         }
         self.tab_width = width;
-        let Some(t) = &self.a.tab_data else {
-            return;
-        };
-        let new = tab::lines(t, width);
-        if self.tab_lines.as_ref() != Some(&new) {
+        let per_line = tab::bars_per_line(t, width);
+        if per_line != lines.per_line {
             let at = self.visible(SongView::Tab).map(|v| v.start);
+            let new = Lines { per_line, ..lines };
+            self.tab_lines = Some(new);
             self.tab_list.reset(new.count());
             if let Some(at) = at {
                 self.tab_list.scroll_to(ListOffset {
@@ -294,15 +259,17 @@ impl OpenSong {
                     offset_in_item: px(0.),
                 });
             }
-            self.tab_lines = Some(new);
         }
     }
 }
 
-/// The chart's lines: bars of one width, a pickup like any other.
+/// The chart's lines.
 fn chart_lines(bars: &[Bar]) -> Lines {
-    let first = bars.first().map_or(1, |b| b.number);
-    Lines::even(first, bars.len(), BARS_PER_LINE, 0)
+    Lines {
+        first: bars.first().map_or(1, |b| b.number),
+        bars: bars.len(),
+        per_line: BARS_PER_LINE,
+    }
 }
 
 fn viewport_height(list: &ListState) -> Pixels {
@@ -1102,7 +1069,7 @@ impl AppView {
         let Some(song) = &self.open else {
             return div().into_any_element();
         };
-        let (Some(t), Some(lines)) = (&song.a.tab_data, &song.tab_lines) else {
+        let (Some(t), Some(lines)) = (&song.a.tab_data, song.tab_lines) else {
             return div().into_any_element();
         };
         let slots = tab::slots(t, lines, ix, width);
@@ -1426,44 +1393,20 @@ mod tests {
     use super::Lines;
 
     #[test]
-    fn a_pickup_stands_before_bar_one() {
-        let lines = Lines::from_bar_one(0, 100, 4);
-        assert_eq!(lines.count(), 25);
-        assert_eq!(lines.line(0), 0..5);
-        assert_eq!(lines.line(1), 5..9);
-        assert_eq!(lines.line(24), 97..100);
-        assert_eq!(
-            [0, 1, 4, 5, 99, 500].map(|n| lines.line_of(n)),
-            [0, 0, 0, 1, 24, 24]
-        );
-        assert_eq!(lines.numbers(0..2), 0..9);
-        let single = Lines::from_bar_one(0, 1, 4);
-        assert_eq!((single.count(), single.line(0)), (1, 0..1));
-    }
-
-    #[test]
-    fn without_a_pickup_lines_are_even() {
-        let lines = Lines::from_bar_one(1, 9, 4);
+    fn lines_hold_as_many_bars_each() {
+        let lines = Lines {
+            first: 0,
+            bars: 9,
+            per_line: 4,
+        };
         assert_eq!(lines.count(), 3);
-        assert_eq!(lines.line(0), 0..4);
-        assert_eq!(lines.line(2), 8..9);
-        assert_eq!([1, 4, 5, 9].map(|n| lines.line_of(n)), [0, 0, 1, 2]);
-    }
-
-    #[test]
-    fn the_chart_counts_a_pickup_like_any_bar() {
-        let lines = Lines::even(0, 100, 4, 0);
-        assert_eq!((lines.count(), lines.line(0)), (25, 0..4));
-        assert_eq!([0, 3, 4].map(|n| lines.line_of(n)), [0, 0, 1]);
-    }
-
-    #[test]
-    fn a_line_that_does_not_fit_is_halved() {
-        // bar 6 needs a line of its own, bars 9 to 12 fit in twos
-        let lines = Lines::from_bar_one(1, 14, 4)
-            .split(|l| l.len() == 1 || !l.contains(&5) && (l.len() < 3 || !l.contains(&8)));
-        let all: Vec<_> = (0..lines.count()).map(|l| lines.line(l)).collect();
-        assert_eq!(all, [0..4, 4..5, 5..6, 6..8, 8..10, 10..12, 12..14]);
-        assert_eq!([1, 6, 7, 13, 99].map(|n| lines.line_of(n)), [0, 2, 3, 6, 6]);
+        assert_eq!([0, 1, 2].map(|l| lines.line(l)), [0..4, 4..8, 8..9]);
+        assert_eq!(
+            [-1, 0, 3, 4, 8, 500].map(|n| lines.line_of(n)),
+            [0, 0, 0, 1, 2, 2]
+        );
+        assert_eq!(lines.numbers(0..2), 0..8);
+        let empty = Lines { bars: 0, ..lines };
+        assert_eq!((empty.count(), empty.line(0)), (1, 0..0));
     }
 }
