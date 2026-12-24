@@ -51,25 +51,27 @@ def chord_params(options, separated=False):
 
 
 def listen(mix, guitar, out, options, fresh=False):
-    """Every network's output for a recording, each from its cache if it is there. Those that never use the
-    graphics card run beside the others."""
+    """Every network's output for a recording, each from its cache if it is there. They get their sound ready side
+    by side and take turns on the graphics card."""
     dev = options.get("nn_device")
     second = features.second_listener(mix, out, fresh, dev) if options.get("second", "on") != "off" else None
-    with ThreadPoolExecutor(1) as beside:
-        act = beside.submit(features.downbeat_activations, mix, out, fresh)
-        chroma = beside.submit(features.deep_chroma, guitar, out, fresh)
-        net = SimpleNamespace(
-            act=features.beat_this(mix, out, fresh, dev),
-            crf=features.chord_potentials(mix, out, fresh, dev),
-            lv=features.chord_network(mix, out, fresh),
-            keyp=features.key_probabilities(mix, out, fresh, dev),
-            second=second,
-            guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second),
-            band=features.whole_band(guitar, out, fresh, dev) if options.get("notes", "chosen") != "merged" else None,
-            fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
-            if options.get("fretnet", "on") != "off" else None)
-        net.act = features.merge_beats(act.result(), net.act, float(options.get("w_beat_this", 0.5)))
-        net.chroma = chroma.result()
+    with ThreadPoolExecutor() as pool:
+        heard = SimpleNamespace(
+            act=pool.submit(features.downbeat_activations, mix, out, fresh),
+            beats=pool.submit(features.beat_this, mix, out, fresh, dev),
+            crf=pool.submit(features.chord_potentials, mix, out, fresh, dev),
+            lv=pool.submit(features.chord_network, mix, out, fresh),
+            chroma=pool.submit(features.deep_chroma, guitar, out, fresh),
+            keyp=pool.submit(features.key_probabilities, mix, out, fresh, dev),
+            guitar=pool.submit(features.guitar_notes, guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second))
+        if options.get("notes", "chosen") != "merged":
+            heard.band = pool.submit(features.whole_band, guitar, out, fresh, dev)
+        if options.get("fretnet", "on") != "off":
+            heard.fnet = pool.submit(features.fretnet, guitar, out, fresh, options.get("fn_device"))
+    net = SimpleNamespace(band=None, fnet=None, second=second)
+    for k, v in vars(heard).items():
+        setattr(net, k, v.result())
+    net.act = features.merge_beats(net.act, net.beats, float(options.get("w_beat_this", 0.5)))
     return net
 
 

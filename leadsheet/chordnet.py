@@ -51,12 +51,13 @@ def predict(audio_path):
     import librosa
     import torch
 
+    from .guitarnet import one_at_a_time
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
     c = librosa.hybrid_cqt(y, sr=SR, hop_length=HOP, bins_per_octave=36, n_bins=288,
                            fmin=librosa.note_to_hz("F#0"), tuning=None)
     c = np.abs(c).T.astype(np.float32)
     outs = []
-    with torch.no_grad():
+    with one_at_a_time, torch.no_grad():
         for net in _models():
             x = torch.from_numpy(c)
             outs.append(net.inference(x.cuda() if net.use_gpu else x))

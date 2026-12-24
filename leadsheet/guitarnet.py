@@ -7,6 +7,7 @@ Resolution Guitar Transcription via Domain Adaptation", 2024, and "GAPS",
 network is written out here so that nothing but PyTorch is needed to run it.
 """
 import os
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -123,6 +124,9 @@ def _model(device):
     return net.to(device).eval()
 
 
+one_at_a_time = threading.RLock()  # networks take turns on the graphics card, while others get their sound ready
+
+
 def best_device():
     import torch
     if torch.cuda.is_available():
@@ -133,12 +137,13 @@ def best_device():
 def anywhere(work, device=None):
     """work(device) on the graphics card (CUDA or Metal), or on the processor where there is none or it refuses."""
     device = device or best_device()
-    try:
-        return work(device)
-    except (RuntimeError, NotImplementedError):
-        if device == "cpu":
-            raise
-        return work("cpu")
+    with one_at_a_time:
+        try:
+            return work(device)
+        except (RuntimeError, NotImplementedError):
+            if device == "cpu":
+                raise
+            return work("cpu")
 
 
 def at_once(device):
@@ -163,9 +168,9 @@ def predict(audio_path, device=None, batch=None):
     names = ("onset", "offset", "frame", "velocity")
     total = hop // HOP * (n - 1) + WINDOW // HOP + 1
     out = {k: np.zeros((total, 88), np.float32) for k in names}
-    net = _model(device)
     step, margin = hop // HOP, MARGIN // HOP
-    with torch.no_grad():
+    with one_at_a_time, torch.no_grad():
+        net = _model(device)
         for b in range(0, n, batch):
             res = net(torch.from_numpy(x[b: b + batch]).to(device))
             for k, v in zip(names, res):

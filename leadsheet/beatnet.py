@@ -37,9 +37,9 @@ def predict(audio_path, device=None):
     import soundfile as sf
     import torch
 
-    from .guitarnet import best_device
+    from .guitarnet import best_device, one_at_a_time
     y, sr = sf.read(str(audio_path), dtype="float32")
-    with torch.no_grad():
+    with one_at_a_time, torch.no_grad():
         beat, down = _model(device or best_device())(y, sr)
     beat, down = (torch.sigmoid(v).float().cpu().numpy() for v in (beat, down))
     t = np.arange(2 * len(beat)) / 2  # 50 -> 100 fps

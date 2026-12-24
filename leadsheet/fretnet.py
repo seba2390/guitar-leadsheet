@@ -120,12 +120,13 @@ def predict(audio_path, device=None, chunk=2000):
     probabilities (frames x 6), and the frame times."""
     import torch
 
+    from .guitarnet import one_at_a_time
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
     x = cqt(audio_path)
-    net = _model(device)
     outs_f, outs_o = [], []
-    with torch.no_grad():
+    with one_at_a_time, torch.no_grad():
+        net = _model(device)
         for a in range(0, len(x), chunk):
             xb = torch.from_numpy(x[a:a + chunk]).unsqueeze(0).to(device)
             f, o = net(xb)
