@@ -104,7 +104,7 @@ Measured on whole songs, against a full tab of each lined up with its recording.
 | Tuning right | 47% | 56% |
 | Capo right | 80% | 80% |
 
-These songs were used to choose between methods, so they flatter 0.1.4 a little, though every song was scored with models that never saw its artist. The held-out songs are being scored.
+These songs were used to choose between methods, so they flatter 0.1.4 a little, though every song was scored with models that never saw its artist. The held-out songs have not been scored with 0.1.4.
 
 Most songs have a whole band, and telling the guitar's notes from the other players' is the hardest part. The tuning is the other one: drop tunings and capos are seldom heard, and with the wrong tuning few frets can be right, so set it yourself when you know it. Songs in odd or changing time do worse in everything, and slow songs are sometimes read at double speed.
 
