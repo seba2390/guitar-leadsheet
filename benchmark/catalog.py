@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SONGS = HERE / "songs.csv"
 LEARNED = HERE / "learned.json"  # which songs each of the app's models learned from, since there is a train split
-DATA = HERE / "data"  # the .gp or .gpx, .json and audio of each song; local, never committed
+DATA = HERE / "data"  # the tab, .json and audio of each song; local, never committed
 
 GENRES = {"rock": "Classic rock", "alt": "Alternative & indie", "metal": "Metal", "punk": "Punk & emo",
           "pop": "Pop", "folk": "Folk & singer-songwriter", "country": "Country", "blues": "Blues",
@@ -19,7 +19,8 @@ METERS = {"4/4": "4/4", "2/4": "4/4", "2/2": "4/4", "3/4": "3/4", "6/8": "6/8", 
           "5/4": "odd", "7/4": "odd", "7/8": "odd", "mixed": "odd"}
 TUNINGS = ("standard", "half-step down", "whole-step down", "lower", "drop", "open/other", "7 or 8 strings")
 SPLITS = ("train", "validation", "test")
-PARTS = ("even", "extra")
+TABS = (".gp", ".gpx", ".gp5", ".gp4", ".gp3")  # Guitar Pro 7 and 8, 6, and older
+PARTS = ("even", "extra", "tuned")
 UNSCORED = ("", "key", "chords", "key chords")
 TRAITS = ("estimate", "file")
 PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -47,7 +48,8 @@ class Song:
     split: str        # "train": models learn from it. "validation": to choose between versions. "test": for a release
     traits: str       # "estimate": meter to capo are from memory. "file": read from the song's .gp
     unscored: str = ""  # what its files don't say for sure: "key", "chords", "key chords" or ""
-    part: str = "even"  # "even": picked to spread every trait. "extra": more songs, mostly to learn from
+    part: str = "even"  # "even": picked to spread every trait. "extra": more songs, mostly to learn from.
+                      # "tuned": picked because their tuning is rare
 
     @property
     def meter_class(self):
@@ -80,7 +82,7 @@ FIELDS = [f.name for f in fields(Song)]
 
 def tab_of(sid, data=DATA):
     """The song's Guitar Pro file, or None."""
-    return next((f for f in (data / f"{sid}.gp", data / f"{sid}.gpx") if f.exists()), None)
+    return next((f for f in (data / f"{sid}{e}" for e in TABS) if f.exists()), None)
 
 
 def load(path=SONGS):

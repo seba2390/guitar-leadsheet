@@ -2,11 +2,11 @@
 
 Written by `python -m benchmark overview`; don't edit it by hand.
 
-**2020 songs** by 731 artists.
+**2061 songs** by 750 artists.
 
 - **1179 spread evenly** over genres, time signatures, keys, tempos, tunings and decades: 474 train, 119 validation, 586 test. The tables count these; their last column or row counts the rest.
 - **841 extra**, mostly 4/4 in standard tuning: 525 train, 131 validation, 185 test. Scored apart from the even ones.
-- The traits of 262 are read from the song's own files; the other 1758 are estimates.
+- The traits of 305 are read from the song's own files; the other 1756 are estimates.
 
 ## Genre and time signature
 
@@ -31,14 +31,14 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 | Mode | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| major | 714 | 61% | 67 | 350 | 697 |
-| minor | 465 | 39% | 52 | 236 | 144 |
+| major | 715 | 61% | 67 | 350 | 697 |
+| minor | 464 | 39% | 52 | 236 | 144 |
 
 ## Tonic
 
 | Tonic | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| C | 138 | 12% | 12 | 77 | 143 |
+| C | 137 | 12% | 12 | 77 | 143 |
 | C# | 60 | 5% | 6 | 27 | 15 |
 | D | 148 | 13% | 14 | 69 | 155 |
 | D# | 82 | 7% | 4 | 45 | 28 |
@@ -46,7 +46,7 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | F | 83 | 7% | 7 | 43 | 46 |
 | F# | 67 | 6% | 9 | 30 | 7 |
 | G | 123 | 10% | 13 | 59 | 115 |
-| G# | 37 | 3% | 4 | 16 | 4 |
+| G# | 38 | 3% | 4 | 16 | 4 |
 | A | 150 | 13% | 24 | 73 | 144 |
 | A# | 61 | 5% | 3 | 29 | 13 |
 | B | 90 | 8% | 9 | 45 | 24 |
@@ -57,9 +57,9 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | --- | --- | --- | --- | --- | --- |
 | under 70 | 220 | 19% | 24 | 102 | 70 |
 | 70-89 | 234 | 20% | 23 | 137 | 193 |
-| 90-109 | 241 | 20% | 27 | 118 | 233 |
+| 90-109 | 240 | 20% | 27 | 118 | 233 |
 | 110-139 | 273 | 23% | 26 | 129 | 244 |
-| 140 and up | 211 | 18% | 19 | 100 | 101 |
+| 140 and up | 212 | 18% | 19 | 100 | 101 |
 
 ## Tuning
 

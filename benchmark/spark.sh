@@ -14,7 +14,7 @@ on() {
 }
 ssh "$host" "mkdir -p $to/$data"
 rsync -az --delete --exclude __pycache__ --exclude /$data leadsheet benchmark "$host:$to/"
-rsync -az --include '*.gp' --include '*.gpx' --include '*.json' --include youtube.csv --exclude '*' $data/ "$host:$to/$data/"
+rsync -az --include '*.gp' --include '*.gpx' --include '*.gp[345]' --include '*.json' --include youtube.csv --exclude '*' $data/ "$host:$to/$data/"
 on python -W ignore -m benchmark fetch 2>/dev/null || true
 there=$(ssh "$host" "cd $to/$data && ls")
 for f in $data/*.m4a $data/*.webm $data/*.opus; do

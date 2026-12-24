@@ -1,4 +1,4 @@
-"""Take in the .gp (or .gpx) and .json of songs: copy them to data/ and replace the estimates in songs.csv.
+"""Take in the Guitar Pro file and .json of songs: copy them to data/ and replace the estimates in songs.csv.
 A song whose tab has no guitar part leaves the list, and its link links.txt."""
 import json
 import re
@@ -35,6 +35,8 @@ def true_key(tab, meta):
     a tab whose key was never set says C major, and the relative major is often left standing."""
     a, b = tabs.key(tab), _said_key(meta)
     tonic = lambda k: catalog.PITCHES.index(catalog.pitch(k))
+    if b is None and a == "C major":  # most likely never set
+        return max((f"{p} {m}" for p in catalog.PITCHES for m in ("major", "minor")), key=lambda k: tabs.key_fit(tab, k)), False
     if b is None or (tonic(a), a.split()[1]) == (tonic(b), b.split()[1]):
         return a, b is not None
     if a == "C major" or (a.endswith("major") and b.endswith("minor") and (tonic(b) + 3) % 12 == tonic(a)):
@@ -67,14 +69,14 @@ def take(songs, folder, data=catalog.DATA):
     """(the songs with what their files say, one line per file). Files keep their place in `folder`.
     A song without a guitar part is left out: there is nothing in its tab to compare a guitar lead sheet with."""
     songs, lines = {s.id: s for s in songs}, []
-    for gp in sorted(f for f in Path(folder).expanduser().iterdir() if f.suffix in (".gp", ".gpx")):
+    for gp in sorted(f for f in Path(folder).expanduser().iterdir() if f.suffix in catalog.TABS):
         info = _json_of(gp)
         if info is None:
             lines.append(f"{gp.name}: skipped, no .json next to it")
             continue
         try:
             meta = json.loads(info.read_text(encoding="utf-8"))
-            sid = song_id(meta.get("source_url"))
+            sid = meta.get("id") or song_id(meta.get("source_url"))
             if sid not in songs:
                 lines.append(f"{gp.name}: skipped, not in songs.csv")
                 continue
@@ -95,7 +97,7 @@ def take(songs, folder, data=catalog.DATA):
             continue
         old, new = songs[sid], replace(songs[sid], traits="file", **found)
         data.mkdir(exist_ok=True)
-        for f in (".gp", ".gpx"):
+        for f in catalog.TABS:
             (data / f"{sid}{f}").unlink(missing_ok=True)
         shutil.copyfile(gp, data / f"{sid}{gp.suffix}")
         shutil.copyfile(info, data / f"{sid}.json")

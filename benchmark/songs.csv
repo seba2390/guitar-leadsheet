@@ -473,7 +473,7 @@ black-sabbath-sweet-leaf,Black Sabbath,Sweet Leaf,metal,1971,4/4,A major,74,lowe
 black-sabbath-war-pigs,Black Sabbath,War Pigs,metal,1970,12/8,E major,90,standard,no,test,estimate,,extra
 blind-guardian-lord-of-the-rings,Blind Guardian,Lord of the Rings,metal,1990,6/8,E minor,60,standard,no,validation,estimate,,even
 blind-guardian-the-bards-song-in-the-forest,Blind Guardian,The Bards Song in the Forest,metal,1992,6/8,D minor,63,standard,no,test,estimate,,even
-bullet-for-my-valentine-hand-of-blood,Bullet for My Valentine,Hand of Blood,metal,2005,4/4,C minor,150,drop,no,train,estimate,,even
+bullet-for-my-valentine-hand-of-blood,Bullet for My Valentine,Hand of Blood,metal,2005,4/4,C minor,220,drop,no,train,file,key chords,even
 bullet-for-my-valentine-tears-dont-fall,Bullet for My Valentine,Tears Don't Fall,metal,2005,4/4,C major,130,drop,no,test,estimate,,even
 bullet-for-my-valentine-waking-the-demon,Bullet for My Valentine,Waking the Demon,metal,2008,4/4,C minor,160,drop,no,test,estimate,,even
 candlemass-solitude,Candlemass,Solitude,metal,1986,4/4,D minor,56,standard,no,train,estimate,,extra
@@ -522,7 +522,7 @@ judas-priest-beyond-the-realms-of-death,Judas Priest,Beyond the Realms of Death,
 judas-priest-breaking-the-law,Judas Priest,Breaking the Law,metal,1980,4/4,A minor,162,standard,no,test,estimate,,extra
 judas-priest-painkiller,Judas Priest,Painkiller,metal,1990,4/4,F# minor,206,standard,no,train,estimate,,extra
 killswitch-engage-my-curse,Killswitch Engage,My Curse,metal,2006,4/4,C minor,125,drop,no,test,estimate,,even
-killswitch-engage-rose-of-sharyn,Killswitch Engage,Rose of Sharyn,metal,2004,4/4,C minor,100,drop,no,train,estimate,,even
+killswitch-engage-rose-of-sharyn,Killswitch Engage,Rose of Sharyn,metal,2004,4/4,G# major,182,drop,no,train,file,key chords,even
 killswitch-engage-the-end-of-heartache,Killswitch Engage,The End of Heartache,metal,2004,4/4,C major,110,drop,no,test,estimate,,even
 korn-blind,Korn,Blind,metal,1994,4/4,D major,92,7 or 8 strings,no,train,file,chords,even
 lamb-of-god-laid-to-rest,Lamb of God,Laid to Rest,metal,2004,4/4,D major,107,drop,no,train,estimate,,even
@@ -2019,3 +2019,44 @@ soda-stereo-tratame-suavemente,Soda Stereo,Tratame Suavemente,latin,1984,4/4,E m
 soda-stereo-un-misil-en-mi-placard,Soda Stereo,Un Misil En Mi Placard,latin,1990,4/4,B minor,100,standard,no,test,estimate,,even
 stan-getz-the-girl-from-ipanema,Stan Getz,The Girl from Ipanema,latin,1964,4/4,G major,130,standard,no,train,estimate,,extra
 the-beatles-besame-mucho,The Beatles,Besame Mucho,latin,,4/4,C minor,130,standard,no,train,estimate,,extra
+martin-tallstrom-forever-young,Martin Tallstrom,Forever Young (Alphaville),folk,2008,4/4,A# major,130,open/other,yes,train,file,key chords,tuned
+architects-animals,Architects,Animals,metal,2020,4/4,A major,95,drop,no,train,file,key chords,tuned
+architects-meteor,Architects,Meteor,metal,2021,4/4,E major,136,drop,no,train,file,key chords,tuned
+architects-whiplash,Architects,Whiplash,metal,2024,4/4,A minor,180,drop,no,train,file,key chords,tuned
+as-i-lay-dying-blinded,As I Lay Dying,Blinded,metal,2024,4/4,C minor,200,drop,no,validation,file,key chords,tuned
+as-i-lay-dying-the-sound-of-truth,As I Lay Dying,The Sound of Truth,metal,2007,4/4,A# major,165,drop,no,validation,file,key chords,tuned
+as-i-lay-dying-torn-between,As I Lay Dying,Torn Between,metal,2019,4/4,C minor,230,drop,no,validation,file,key chords,tuned
+august-burns-red-provision,August Burns Red,Provision,metal,2013,4/4,B minor,220,drop,no,train,file,key chords,tuned
+before-the-dawn-deadsong,Before the Dawn,Deadsong,metal,2011,4/4,C minor,79,drop,no,train,file,key chords,tuned
+martin-tallstrom-the-rose,Martin Tallstrom,The Rose (Bette Midler),folk,2008,4/4,B major,70,open/other,yes,train,file,key chords,tuned
+bring-me-the-horizon-teardrops,Bring Me The Horizon,Teardrops,metal,2020,4/4,F major,192,drop,no,train,file,key chords,tuned
+bullet-for-my-valentine-all-these-things-i-hate,Bullet for My Valentine,All These Things I Hate,metal,2005,6/8,A major,63,drop,no,train,file,key chords,tuned
+bullet-for-my-valentine-room-409,Bullet for My Valentine,Room 409,metal,2005,4/4,C minor,92,drop,no,train,file,key chords,tuned
+carljohan-danling-how-great-thou-art,Carljohan Danling,How Great Thou Art,folk,2026,4/4,D major,50,open/other,yes,validation,file,key chords,tuned
+converge-homewrecker,Converge,Homewrecker,metal,2001,4/4,C minor,191,drop,no,train,file,key chords,tuned
+martin-tallstrom-foggy-mountain-breakdown,Martin Tallstrom,Foggy Mountain Breakdown (Flatt & Scruggs),folk,2009,4/4,G major,160,open/other,no,train,file,key chords,tuned
+martin-tallstrom-silent-night,Martin Tallstrom,Silent Night (Franz Xaver Gruber),folk,2009,3/4,D# major,70,open/other,yes,train,file,key chords,tuned
+luca-stricagnoli-feel-good-inc,Luca Stricagnoli,Feel Good Inc.,folk,2017,4/4,B minor,150,open/other,no,train,file,key chords,tuned
+killrbuckeye-arrival,KillrBuckeye,Arrival,metal,,4/4,A# major,180,drop,no,train,file,key chords,tuned
+killrbuckeye-disillusion,KillrBuckeye,Disillusion,metal,2020,4/4,Ab major,200,drop,no,train,file,key chords,tuned
+killrbuckeye-the-rising,KillrBuckeye,The Rising,metal,,mixed,F major,200,drop,no,train,file,key chords,tuned
+lyrehound-royal-on-your-terms,Lyrehound,Royal on Your Terms,metal,2020,4/4,D major,192,drop,no,train,file,key chords,tuned
+martin-tallstrom-heartbeat,Martin Tallstrom,Heartbeat,folk,2015,4/4,D major,80,drop,no,train,file,key chords,tuned
+martin-tallstrom-mark-lee-had-a-great-idea,Martin Tallstrom,Mark Lee Had a Great Idea,folk,2014,4/4,D major,150,open/other,no,train,file,key chords,tuned
+metalhonic-rhythm-of-the-war,Metalhonic,Rhythm Of The War,metal,2020,4/4,D minor,107,drop,no,train,file,key chords,tuned
+martin-tallstrom-fool-about-you,Martin Tallstrom,Fool About You (Nazareth),folk,2014,4/4,G major,110,open/other,no,train,file,key chords,tuned
+parkway-drive-five-months,Parkway Drive,Five Months,metal,2007,4/4,D major,170,drop,no,validation,file,key chords,tuned
+parkway-drive-frostbite,Parkway Drive,Frostbite,metal,2007,4/4,B major,156,drop,no,validation,file,key chords,tuned
+parkway-drive-idols-and-anchors,Parkway Drive,Idols and Anchors,metal,2007,4/4,B minor,158,drop,no,validation,file,key chords,tuned
+psycroptic-echoes-to-come,Psycroptic,Echoes to Come,metal,2015,4/4,G minor,220,drop,no,train,file,key chords,tuned
+rob-scallon-rain,Rob Scallon,Rain,folk,2011,4/4,F major,120,open/other,no,validation,file,key chords,tuned
+martin-tallstrom-the-sound-of-silence,Martin Tallstrom,The Sound of Silence (Simon & Garfunkel),folk,2018,4/4,G major,90,open/other,no,train,file,key chords,tuned
+state-champs-just-sound,State Champs,Just Sound,punk,2021,4/4,E major,190,drop,no,train,file,key chords,tuned
+van-larkins-eye-of-the-tiger,Van Larkins,Eye of the Tiger,folk,2018,4/4,C minor,107,open/other,no,train,file,key chords,tuned
+the-ethereal-the-hourglass,The Ethereal,The Hourglass,metal,2019,4/4,A# minor,125,drop,no,train,file,key chords,tuned
+the-helix-nebula-crystal-plains,The Helix Nebula,Crystal Plains,metal,2014,mixed,D minor,110,drop,no,train,file,key chords,tuned
+martin-tallstrom-he-aint-heavy-hes-my-brother,Martin Tallstrom,"He Ain't Heavy, He's My Brother (The Hollies)",folk,2014,4/4,G major,80,open/other,no,train,file,key chords,tuned
+martin-tallstrom-auld-lang-syne,Martin Tallstrom,Auld Lang Syne (Traditional),folk,2013,4/4,D major,100,drop,no,train,file,key chords,tuned
+trivium-ascendancy,Trivium,Ascendancy,metal,2005,4/4,D major,212,drop,no,train,file,key chords,tuned
+trivium-dying-in-your-arms,Trivium,Dying in Your Arms,metal,2005,4/4,C major,157,drop,no,train,file,key chords,tuned
+trivium-like-light-to-the-flies,Trivium,Like Light to the Flies,metal,2005,4/4,A# major,107,drop,no,train,file,key chords,tuned

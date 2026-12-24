@@ -1,5 +1,5 @@
-"""Read a Guitar Pro file (.gp of version 7 and 8, .gpx of version 6) into what the engine is measured on: bars, chords and notes, in
-the order they are played and in seconds of the tab's own tempo."""
+"""Read a Guitar Pro file (.gp of version 7 and 8, .gpx of version 6, older ones with `oldtabs`) into what the engine
+is measured on: bars, chords and notes, in the order they are played and in seconds of the tab's own tempo."""
 import bisect
 import math
 import re
@@ -96,13 +96,38 @@ def _gpx(data):
     raise ValueError("no score in the .gpx")
 
 
+def _unpacked(data):
+    """A compressed .gpx, without its first four bytes: its size, then bits. After a 1 comes how far back and how much to
+    repeat of what is already there, after a 0 a few bytes as they are."""
+    size, bits, at = struct.unpack("<I", data[:4])[0], int.from_bytes(data[4:], "big"), 8 * len(data[4:])
+    if size > MAX_SIZE:
+        raise ValueError("too large to be a tab")
+    text, at = bin(bits)[2:].zfill(at), 0
+    out = bytearray()
+    while len(out) < size and at < len(text):
+        again, at = text[at] == "1", at + 1
+        if again:
+            n = int(text[at:at + 4], 2)
+            back, many = (int(text[k:k + n][::-1], 2) for k in (at + 4, at + 4 + n))
+            at += 4 + 2 * n
+            if not 0 < back <= len(out):
+                raise ValueError("a broken .gpx")
+            start = len(out) - back
+            out += out[start:start + min(back, many)]
+        else:
+            many, at = int(text[at:at + 2][::-1], 2), at + 2
+            out += bytes(int(text[k:k + 8], 2) for k in range(at, at + 8 * many, 8))
+            at += 8 * many
+    return bytes(out)
+
+
 def _score(path):
     with open(path, "rb") as f:
         head = f.read(4)
         if head == b"BCFS":
             return ET.fromstring(_gpx(head + f.read(MAX_SIZE)))
-    if head == b"BCFZ":
-        raise ValueError(f"{path}: a compressed .gpx isn't read yet")
+        if head == b"BCFZ":
+            return ET.fromstring(_gpx(_unpacked(f.read(MAX_SIZE))))
     with zipfile.ZipFile(path) as z:
         info = z.getinfo("Content/score.gpif")
         if info.file_size > MAX_SIZE:
@@ -279,6 +304,9 @@ def _shift(chords, tracks):
 
 
 def read(path):
+    if str(path).endswith((".gp3", ".gp4", ".gp5")):
+        from . import oldtabs
+        return oldtabs.read(path)
     root = _score(path)
     masters = root.findall("MasterBars/MasterBar")
     by_id = {tag: {x.get("id"): x for x in root.findall(f"{tag}s/{tag}")}

@@ -30,7 +30,8 @@ python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_a
 
 `import` copies each file to `data/` and replaces the song's estimates with what the tab says. It
 finds the song by `source_url` in the `.json`, so file names don't matter; `X.gp` goes with
-`X.gp.meta.json`, `X.gp.json` or `X.json`. The originals stay where they are. It prints what
+`X.gp.meta.json`, `X.gp.json` or `X.json`. A song from elsewhere is already on the list and has its `id` in the `.json`.
+Tabs of Guitar Pro 3 to 5 (`.gp3`, `.gp4`, `.gp5`) work too, with `pip install PyGuitarPro`. The originals stay where they are. It prints what
 changed, marks with `!` where the two files disagree, and skips what it can't read.
 
 **A song needs a guitar part.** `import` looks for a guitar with six strings or more that plays in at least 5% of the
@@ -103,7 +104,7 @@ only made anew with `--net`; what our songs teach is how much it, the lowest not
 | `split` | `train`, `validation` or `test`, see above. |
 | `traits` | `estimate`: meter to capo were filled in from memory or from Wikipedia. `file`: read from the song's `.gp`. |
 | `unscored` | `key`, `chords` or both: the song's own files don't settle it, so it isn't scored. |
-| `part` | `even`: one of the 1,200 picked to spread every trait. `extra`: the rest, mostly 4/4 in standard tuning, there mainly to learn from. |
+| `part` | `even`: one of the 1,200 picked to spread every trait. `extra`: the rest, mostly 4/4 in standard tuning, there mainly to learn from. `tuned`: picked because their tuning is rare, so they say nothing about how common a tuning is. |
 
 **Estimates only serve to balance the list.** Nothing may be scored against a song whose traits
 are still `estimate`; its own files replace them first.

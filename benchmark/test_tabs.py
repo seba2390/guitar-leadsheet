@@ -145,6 +145,29 @@ class Tabs(unittest.TestCase):
                               (36, 41, 46, 51, 55, 60): "lower"}.items():
             self.assertEqual(tabs.tuning(pitches), name)
 
+    def test_older_files(self):
+        try:
+            import guitarpro as gpro
+        except ImportError:
+            self.skipTest("needs PyGuitarPro")
+        song = gpro.Song(tempo=60)
+        track = song.tracks[0]
+        track.offset, track.strings[-1].value = 2, 38
+        voice = track.measures[0].voices[0]
+        for string, fret in ((6, 0), (1, 3)):
+            beat = gpro.Beat(voice, start=960 * (1 + len(voice.beats)), status=gpro.BeatStatus.normal)
+            beat.notes.append(gpro.Note(beat, value=fret, string=string, type=gpro.NoteType.normal))
+            voice.beats.append(beat)
+        gpro.write(song, str(self.dir / "x.gp5"))
+        tab = tabs.read(self.dir / "x.gp5")
+        self.assertEqual((tab.tracks[0].tuning, tab.tracks[0].capo), ((38, 45, 50, 55, 59, 64), 2))
+        self.assertEqual([(n.start, n.string, n.fret, n.midi) for n in tab.tracks[0].notes], [(0, 0, 0, 40), (1, 5, 3, 69)])
+
+    def test_a_compressed_gpx(self):
+        bits = "0" + "10" + f"{ord('a'):08b}" + "1" + "0010" + "10" + "10"  # "a" as it is, then one from one back
+        data = int(bits.ljust(-(-len(bits) // 8) * 8, "0"), 2).to_bytes(-(-len(bits) // 8), "big")
+        self.assertEqual(tabs._unpacked((2).to_bytes(4, "little") + data), b"aa")
+
     def test_import(self):
         songs = [next(s for s in catalog.load() if s.split == "train")]
         artist, title = songs[0].id.split("-", 1)
