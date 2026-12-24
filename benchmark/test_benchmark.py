@@ -67,6 +67,40 @@ class Benchmark(unittest.TestCase):
                 self.assertEqual(set(run.models(some["validation"])), left)
                 self.assertEqual(run.models(some["test"]), {})
 
+    def test_songs_can_be_played_in_open_tunings(self):
+        """To practise on: the same rhythm, with the chords as they lie in the other tuning."""
+        import numpy as np
+        from leadsheet import tuningfinder
+        from leadsheet.tuning import STANDARD
+        from . import train_tuning
+        kinds = list(tuningfinder.KINDS)
+        dadgad, open_g = (train_tuning.shapes(kinds.index(k)) for k in ("DADGAD", "open G"))
+        self.assertIn([38, 45, 50, 55, 57, 62], dadgad[2, 2][0].tolist())        # D5: all strings open
+        self.assertTrue(any(s[1:] == [43, 50, 55, 59, 62] for s in open_g[7, 0][0].tolist()))  # G, the same
+        chords = ([48, 52, 55, 60, 64], [43, 47, 50, 55, 59, 67])
+        notes = np.array([(k + 0.0, 5 - n, p, 0.9) for k in range(40) for n, p in enumerate(reversed(chords[k // 4 % 2]))], np.float32)
+        player = train_tuning.Player()
+        for kind, steps in enumerate(train_tuning.STEPS):
+            played, _ = player(np.random.default_rng(kind), notes, kind)
+            self.assertEqual(set(played[:, 0]), set(notes[:, 0]))
+            self.assertGreaterEqual(played[:, 2].min(), STANDARD[0] + steps[0])
+
+    def test_what_counts_is_learned_from_songs(self):
+        """Songs in which only the lowest notes give the tuning away: they count more than at first."""
+        import numpy as np
+        from leadsheet import tuningfinder
+        from . import train_tuning
+        rng, songs = np.random.default_rng(0), []
+        for k in range(60):
+            opens = train_tuning.OPENS[(5, 18, 4)[k % 3]]  # E, D and Eb at the bottom
+            count = np.zeros(tuningfinder.HIGH)
+            count[opens[0]] = 60
+            songs.append({"opens": opens, "says": np.zeros(len(train_tuning.OPENS)), "song": rng.normal(size=6),
+                          "strings": tuningfinder.strings_heard(count, 1000)})
+        mix = train_tuning.learn_mix(songs)
+        right = [train_tuning.OPENS[int(tuningfinder.weigh(s["says"], s["strings"], s["song"], mix).argmax())] == s["opens"] for s in songs]
+        self.assertGreater(np.mean(right), 0.95)
+
     def test_overview_is_up_to_date(self):
         self.assertEqual(overview.FILE.read_text(encoding="utf-8"), overview.text(self.songs, self.scores))
         for k in catalog.SPLITS:

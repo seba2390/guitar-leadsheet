@@ -8,16 +8,18 @@ The networks run once and are cached in `out_dir` (feat_*.npz), so re-running
 with other options is quick.
 """
 import json
+import platform
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
+import audioread
 import numpy as np
 
-from . import (chordnamer, chords, features, fingering, fretnet, guitarnet, harmony, keyfinder, meter, notechooser, pitch, shapes, spelling,
-               tab, tuning, tuningfinder, voicing)
+from . import (chordnamer, chords, features, fingering, fretnet, guitarnet, harmony, keyfinder, meter, notechooser, pitch, separate, shapes,
+               spelling, tab, tuning, tuningfinder, voicing)
 
 PC = harmony.PC_SHARP
 
@@ -50,10 +52,18 @@ def chord_params(options, separated=False):
     return p
 
 
+def _ask_before_the_threads():
+    """What libraries ask only once, by starting a program: which decoders there are (ffmpeg) and what processor this is
+    (uname). On a Mac, a program started while other threads are doing sums can wait for them forever, and they for it."""
+    audioread.available_backends()
+    platform.processor()
+
+
 def listen(mix, guitar, out, options, fresh=False):
     """Every network's output for a recording, each from its cache if it is there. They get their sound ready side
     by side and take turns on the graphics card."""
     dev = options.get("nn_device")
+    _ask_before_the_threads()
     second = features.second_listener(mix, out, fresh, dev) if options.get("second", "on") != "off" else None
     with ThreadPoolExecutor() as pool:
         heard = SimpleNamespace(
@@ -86,6 +96,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     progress("3/5 transcribing guitar notes")
     separated = Path(guitar).resolve() != Path(mix).resolve()
     cents = options.get("cents")
+    low = separate.low_end(guitar) if separated else None
     mix, guitar, out, slower, cents = pitch.in_tune(mix, guitar, out, None if cents is None else int(cents))
     net = listen(mix, guitar, out, options, fresh)
     act, crf, chroma, lv, keyp = net.act, net.crf, net.chroma, net.lv, net.keyp
@@ -166,7 +177,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = [s for s in segs if s["root"] is not None]
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
-    held = tuning.asked(options) or tuningfinder.find(faint, segs, options.get("tuning_model"))
+    held = tuning.asked(options) or tuningfinder.find(faint, low and (*low, slower), options.get("tuning_model"))
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}

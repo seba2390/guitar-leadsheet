@@ -2,11 +2,14 @@
 
     python -m benchmark.train_tuning            five-fold check, by artist: how often is the tuning right?
     python -m benchmark.train_tuning --save     learn from all of them and write leadsheet/data/tuning.npz
+    python -m benchmark.train_tuning --net      first learn anew, from SynthTab, how guitars in each tuning look
 
-Every guitar is moved up or down at random, so that no pitch is more common in itself. Our own songs, moved in
-the same way, then show it what real recordings sound like. Run it after benchmark.synthtab, and after
-benchmark.run has heard the songs and benchmark.train_notes has made its five models; validation and test songs
-are never opened. It takes a few minutes with a graphics card.
+The network learns from SynthTab alone. There are no open tunings in there, so half of the guitars are written anew
+as a player in DADGAD, open D, open G or double drop D would play the same chords (`Player`). Every guitar is moved
+up or down at random, so that no pitch is more common in itself. What our own songs teach is how much the network,
+the lowest notes and the sort of song count: too little to overfit on. Run it after benchmark.run has heard the songs
+and benchmark.train_notes has made its five models; validation and test songs are never opened. `--net` needs
+benchmark.synthtab and a graphics card, and takes about ten minutes.
 """
 import argparse
 import multiprocessing
@@ -19,12 +22,19 @@ from leadsheet.tuning import STANDARD
 from . import catalog, score, synthtab, tabs
 from .train_fingering import FOLDS, fold
 
-HIDDEN, DROP, BATCH = 512, 0.3, 1024
-STEPS, PACE = 8000, 2e-3               # on SynthTab
-OURS, OUR_STEPS, OUR_PACE = 0.5, 1000, 2e-4  # the share of our songs in what follows
-VIEWS, PIECES = 4, 12                  # how often each guitar of SynthTab is heard, and how many parts of our songs
-DROP_D = (38, *STANDARD[1:])
 OPENS = [g.open for _, _, g in finder.GUITARS]
+STEPS = np.array(list(finder.KINDS.values()))
+# --- practice
+VIEWS, MOMENTS = 4, 800                # how often each guitar of SynthTab is heard, and for how many moments
+SHOWN = (.4, .16, .12, .12, .12, .08)  # how often the network is shown each of finder.KINDS
+ANEW = (.2, .1, .2, .2, .2, .1)        # ... and how often a guitar is written anew for it
+HOME = (None, None, 2, 2, 7, 2)        # the key each open tuning is made for
+TRIADS = ((0, 4, 7), (0, 3, 7), (0, 7))
+# --- the network
+WIDTH, DROP, DECAY = 224, 0.2, 0.1
+BATCH, ROUNDS, PACE = 256, 4000, 2e-3
+# --- what counts how much: how it starts, and how strongly it is held there
+SAYS, HELD = 0.7, {"says": 4, "strings": 2, "group": 1, "song": 20}
 
 
 def unseen(artist, data=catalog.DATA):
@@ -32,142 +42,35 @@ def unseen(artist, data=catalog.DATA):
     return data / f"tuning-fold{fold(artist)}.npz"
 
 
+# ---- our own songs
+
 def look(song):
-    """What the engine hears in a song: {"fold", "opens": what the tab's strings sound, and with and without
-    MuScriptor "heard": [(notes, own?, anyone's?, chords)]}; None if its tab has no guitar with six strings."""
+    """What the engine hears in a song: {"fold", "opens": what the tab's strings sound, "heard": rows of start, end,
+    pitch, chance, "own", "anyone": which of them the main guitar, and any track, plays, "lowest": finder.lowest};
+    None if its tab has no guitar with six strings."""
     from . import run
     tab, fit, tight = run.lined_up(song.id)
     main = tabs.main_guitar(tab)
     if tight < score.TIGHT or main is None or not main.notes or len(main.tuning) != 6:
         return None
-    everyone = [n for t in tab.tracks if any(t.tuning) for n in t.notes]
-    out = {"fold": fold(song.artist), "opens": score.opens(main), "heard": []}
-    for second in ("off", "on"):
-        seen, real = [], finder.find
-        finder.find = lambda notes, segments, _=None: seen.append((notes, segments)) or tuning.Guitar()
-        try:
-            run.analyze(song.id, {"key": "rules", "second": second, "hand_model": "none", "voicing": "library",
-                                  "note_model": str(run.unseen(song.artist)["note_model"])})
-        finally:
-            finder.find = real
-        notes, segments = seen[0]
-        index, marks = {id(n): i for i, n in enumerate(notes)}, []
-        for of in (main.notes, everyone):
-            hit = np.zeros(len(notes), bool)
-            hit[[index[id(n)] for _, n in score.match(run.heard_when(song.id, fit), of, notes)]] = True
-            marks.append(hit)
-        rows = np.array([(n["start"], n["end"], n["pitch"], n["conf"]) for n in notes])
-        out["heard"].append((rows, *marks, finder.kinds(segments)))
-    return out
-
-
-def held_chords(guitar, start, end):
-    """finder.kinds of a guitar's own notes, two seconds at a time: the triad that fits each part best."""
-    rows = guitar[(guitar[:, 0] >= start) & (guitar[:, 0] < end)]
-    part = ((rows[:, 0] - start) / 2).astype(int)
-    heard = np.zeros((part.max(initial=0) + 1, 12))
-    np.add.at(heard, (part, rows[:, 2].astype(int) % 12), np.minimum(rows[:, 3], 2))
-    heard /= np.maximum(heard.max(1, keepdims=True), 1e-6)
-    steps = np.array([[(p - r) % 12 for p in range(12)] for r in range(12)])
-    fits = np.stack([heard @ (np.isin(steps, triad) * 1.8 - 0.8).T for triad in ((0, 4, 7), (0, 3, 7), (0, 7))], 2)
-    fits[:, :, 2] += 0.3
-    best = fits.reshape(len(heard), -1).argmax(1)
-    out = np.bincount(best[heard.any(1)], minlength=36).reshape(12, 3).astype(np.float32)
-    return out / max(out.sum(), 1)
-
-
-def practice(job):
-    """[(finder.pitches, finder.kinds, drop tuning?)] of a song of SynthTab, each guitar heard VIEWS times."""
-    seed, song, heard = job
-    rng, out = np.random.default_rng(seed), []
-    for k, (notes, _, strings) in enumerate(song[1]):
-        if strings not in (STANDARD, DROP_D):
-            continue
-        for _ in range(VIEWS):
-            start = notes[0, 0] + rng.random() * 0.7 * max(notes[-1, 0] - notes[0, 0] - 60, 0)
-            end = start + rng.uniform(60, 300)
-            rows = heard(rng, song, k, start, end)
-            if (rows[:, 4] >= 0).sum() >= finder.FEW:
-                out.append((finder.pitches(rows), held_chords(notes, start, end), strings == DROP_D))
-    return out
-
-
-def practised(songs, heard, jobs):
-    with multiprocessing.Pool(jobs) as pool:
-        found = sum(pool.imap(practice, ((i, s, heard) for i, s in enumerate(songs)), chunksize=50), [])
-    return tuple(np.stack([f[k] for f in found]) for k in range(3))
-
-
-def of_ours(songs):
-    """The same of our recordings, whole and in parts, as if in standard or drop D tuning."""
-    out = []
-    for s in songs:
-        if s["opens"] not in OPENS:
-            continue
-        kind, by, _ = finder.GUITARS[OPENS.index(s["opens"])]
-        rng = np.random.default_rng(len(out))
-        for rows, _, _, chords in s["heard"]:
-            rows, long = rows - (0, 0, by, 0), rows[:, 1].max()
-            for i in range(1 + PIECES):
-                start = rng.uniform(0, 0.6) * long if i else 0
-                part = rows[(rows[:, 0] >= start) & (rows[:, 0] < start + (rng.uniform(0.3, 0.7) if i else 1) * long)]
-                if len(part) >= finder.FEW:
-                    out.append((finder.pitches(part), np.roll(chords, -by, 0), kind == "drop"))
-    return tuple(np.stack([f[k] for f in out]) for k in range(3))
-
-
-def build():
-    from torch import nn
-    layer = lambda a, b: (nn.Linear(a, b), nn.GELU(), nn.Dropout(DROP))
-    return nn.Sequential(*layer(2 * len(finder.SURE) * finder.PITCHES + 36, HIDDEN), *layer(HIDDEN, HIDDEN), nn.Linear(HIDDEN, len(OPENS)))
-
-
-def moved(torch, heard, chords, drop):
-    """A batch with every guitar moved at random and its chords partly misheard, and the places of their tunings."""
-    n, device = len(heard), heard.device
-    by = torch.randint(finder.LOWEST, finder.HIGHEST + 1, (n,), device=device)
-    some = lambda *shape: torch.rand(n, *shape, device=device)
-    wrong = sum(w * chords.roll(k, 1) for k, w in ((7, 0.4), (5, 0.3), (9, 0.15), (3, 0.15)))
-    share = 0.35 * some(1, 1)
-    chords = (chords * (1 - share) + share * wrong * 2 * some(12, 3)) * (some(12, 3) > 0.05)
-    mixed = 0.3 * some(1)
-    chords = torch.stack([chords[..., 0] * (1 - mixed) + mixed * chords[..., 1],
-                          chords[..., 1] * (1 - mixed) + mixed * chords[..., 0], chords[..., 2]], -1) * (some(1, 1) > 0.1)
-    chords = chords / chords.sum((1, 2), keepdim=True).clamp_min(1e-6)
-    chords = chords.gather(1, ((torch.arange(12, device=device) - by[:, None]) % 12)[..., None].expand(-1, -1, 3))
-    at = torch.arange(finder.PITCHES, device=device) - by[:, None]
-    inside = (at >= 0) & (at < finder.PITCHES)
-    heard = heard * torch.exp(0.25 * torch.randn(n, 1, finder.PITCHES, device=device))
-    heard = heard.gather(2, at.clamp(0, finder.PITCHES - 1)[:, None].expand(-1, heard.shape[1], -1)) * inside[:, None]
-    return torch.cat([heard.flatten(1), chords.flatten(1)], 1).sqrt(), by - finder.LOWEST + drop * (finder.HIGHEST - finder.LOWEST + 1)
-
-
-def train(sets, shares, steps, pace, net=None, seed=0):
-    """`sets`: practice from several places, `shares`: how much of each batch comes from each."""
-    import torch
-    torch.manual_seed(seed)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    sets = [[torch.tensor(x, device=device) for x in (a, b, c.astype(np.int64))] for a, b, c in sets]
-    new = build().to(device)
-    if net is not None:
-        new.load_state_dict(net.state_dict())
-    best = torch.optim.AdamW(new.parameters(), pace, weight_decay=0.03)
-    speed = torch.optim.lr_scheduler.OneCycleLR(best, pace, total_steps=steps)
-    for _ in range(steps):
-        picks = [torch.randint(len(s[0]), (round(BATCH * share),), device=device) for s, share in zip(sets, shares)]
-        x, want = moved(torch, *(torch.cat([s[k][at] for s, at in zip(sets, picks)]) for k in range(3)))
-        loss = torch.nn.functional.cross_entropy(new(x), want)
-        best.zero_grad()
-        loss.backward()
-        best.step()
-        speed.step()
-    return new.eval()
-
-
-def arrays(net):
-    layers = [m for m in net.cpu() if hasattr(m, "weight")]
-    return {f"{n}{k}": getattr(m, w).detach().numpy().astype(np.float16)
-            for k, m in enumerate(layers) for n, w in (("w", "weight"), ("b", "bias"))}
+    seen, real = [], finder.find
+    finder.find = lambda notes, low=None, _=None: seen.append((notes, low)) or tuning.Guitar()
+    try:
+        run.analyze(song.id, {"key": "rules", "hand_model": "none", "voicing": "library",
+                              "note_model": str(run.unseen(song.artist)["note_model"])})
+    finally:
+        finder.find = real
+    (notes, low), marks = seen[0], []
+    if len(notes) < finder.FEW:
+        return None
+    index = {id(n): i for i, n in enumerate(notes)}
+    for of in (main.notes, [n for t in tab.tracks if any(t.tuning) for n in t.notes]):
+        hit = np.zeros(len(notes), bool)
+        hit[[index[id(n)] for _, n in score.match(run.heard_when(song.id, fit), of, notes)]] = True
+        marks.append(hit)
+    rows = finder.table(notes)
+    return {"fold": fold(song.artist), "opens": score.opens(main), "heard": rows, "own": marks[0], "anyone": marks[1],
+            "lowest": finder.lowest(rows, low)}
 
 
 def _look(song):
@@ -177,36 +80,339 @@ def _look(song):
         print(f"!! {song.id}: {e!r}"[:200], flush=True)
 
 
+# ---- SynthTab's guitars, some of them in tunings it doesn't have
+
+def shapes(kind, keep=6):
+    """For each root and major, minor and fifth: ({the pitches of a shape, -1 where a string is silent}, how likely each
+    is) of the shapes that lie best in a tuning, or None. Down the neck, and further up with open strings left to ring."""
+    opens, down = np.add(STANDARD, STEPS[kind]), np.arange(-1, 5)
+    every = lambda frets: np.stack(np.meshgrid(*[frets] * 6, indexing="ij"), -1).reshape(-1, 6)
+    grips = [g[(g >= 0).sum(1) >= 4] for g in [every(down)]]
+    for n in range(5, 13):
+        g = every(np.array([-1, 0, n, n + 1, n + 2]))
+        grips.append(g[((g >= 0).sum(1) >= 4) & ((g >= n).sum(1) >= 2)])
+    g = np.concatenate(grips)
+    held = np.where(g > 0, g, 99)
+    fingers, barred = (g > 0).sum(1), (g == held.min(1)[:, None]).sum(1)
+    g = g[np.where(barred >= 2, fingers - barred + 1, fingers) <= 4]
+    inside = (g < 0) & (np.cumsum(g >= 0, 1) > 0) & (np.cumsum((g >= 0)[:, ::-1], 1)[:, ::-1] > 0)
+    g = g[inside.sum(1) <= 1]
+    pitches = np.where(g >= 0, opens + g, -1)
+    bass = pitches[np.arange(len(g)), (g >= 0).argmax(1)]
+    height = np.where(g > 0, g, 0).sum(1) / np.maximum((g > 0).sum(1), 1)
+    out = {}
+    for root in range(12):
+        step = np.where(pitches >= 0, (pitches - root) % 12, -1)
+        for q, triad in enumerate(TRIADS):
+            k = np.flatnonzero(np.isin(step, (-1, *triad, *((2, 5) if kind == 2 else ()))).all(1))
+            third = (step[k] == triad[1]).any(1) if q < 2 else 1
+            added = ((step[k] >= 0) & ~np.isin(step[k], triad)).sum(1)
+            good = ((g[k] == 0).sum(1) + 0.6 * (g[k] >= 0).sum(1) + 2.0 * (bass[k] % 12 == root) - 0.32 * height[k]
+                    + 0.8 * third - 0.7 * added + 0.6 * (step[k] == 0).any(1))
+            best = np.argsort(-good)[:keep]
+            odds = np.exp(good[best] - good[best[:1]])
+            out[root, q] = (pitches[k[best]], odds / odds.sum()) if len(k) else None
+    return out
+
+
+def chords_of(notes):
+    """(which two seconds each note is in, the root and TRIADS that fit each two seconds best)."""
+    part, step = ((notes[:, 0] - notes[0, 0]) / 2).astype(int), np.arange(12)
+    heard = np.zeros((part.max() + 1, 12))
+    np.add.at(heard, (part, notes[:, 2].astype(int) % 12), np.minimum(notes[:, 3], 2) + 0.1)
+    heard /= np.maximum(heard.max(1, keepdims=True), 1e-6)
+    fits = np.stack([heard @ (np.isin((step - step[:, None]) % 12, t) * 1.8 - 0.8).T for t in TRIADS], 2)
+    fits[:, :, 2] += 0.3
+    return (part, *divmod(fits.reshape(len(heard), -1).argmax(1), 3))
+
+
+class Player:
+    """Plays a song in another tuning: the same rhythm on the same strings, with the chords as they lie there."""
+
+    def __init__(self):
+        self.shapes = [shapes(k) for k in range(len(STEPS))]
+
+    def __call__(self, rng, notes, kind):
+        """(the notes, by how many semitones the song moved to suit the tuning)."""
+        part, root, triad = chords_of(notes)
+        count = np.bincount(root[part], minlength=12)
+        key = int(np.argmax(count + 0.5 * np.roll(count, -7) + 0.4 * np.roll(count, -5)))
+        if HOME[kind] is None:
+            by = int(rng.integers(-5, 7))
+        else:
+            by = (HOME[kind] + (0 if rng.random() < 0.7 else int(rng.choice([5, 7, 2, 10, 9]))) - key + 5) % 12 - 5
+        _, at, together = np.unique(np.round(notes[:, 0], 2), return_inverse=True, return_counts=True)
+        lowest, melody, hand, out = STANDARD[0] + STEPS[kind][0], rng.random() * 0.5, {}, notes.copy()
+        for i, k in enumerate(part):
+            chord, string, pitch = (int(root[k] + by) % 12, int(triad[k])), int(notes[i, 1]), notes[i, 2] + by
+            if chord not in hand or rng.random() < 0.002:
+                known = self.shapes[kind][chord]
+                hand[chord] = None if known is None else known[0][rng.choice(len(known[1]), p=known[1])]
+            shape = hand[chord]
+            if shape is not None and (together[at[i]] > 1 or rng.random() > melody):
+                if shape[string] < 0:
+                    sounding = np.flatnonzero(shape >= 0)
+                    string = int(sounding[np.argmin(abs(sounding - string))])
+                pitch = shape[string]
+            out[i, 1:3] = string, max(pitch, lowest)
+        return out[np.unique(out[:, :2], axis=0, return_index=True)[1]], by
+
+
+def as_heard(rng, song, k, start, end, sure):
+    """Rows of start, end, pitch, chance: guitar `k` of `song` between two times, as the engine hears a guitar in a band.
+    For every note of its own there are about one and a half of the others' and three that nobody played.
+    `sure`: for each of our recordings, the chances its own, the others' and the wrong notes got."""
+    guitars, basses = song[1], song[2]
+    notes, by, _ = guitars[k]
+    during = lambda rows: rows[(rows[:, 0] >= start) & (rows[:, 0] < end)][:, :4]
+    some = lambda rows, missing: rows[rng.random(len(rows)) >= missing]
+    missing = np.clip(rng.uniform(0.01, 0.2) + rng.normal(0, 0.08, 128), 0, 0.9)
+    own = during(notes)
+    own = some(own, missing[own[:, 2].astype(int).clip(0, 127)])
+    if len(own) < 30:
+        return None
+    rest, n = [], len(own)
+    for j, (theirs, moved, _) in enumerate(guitars):
+        if j != k and rng.random() < 0.8:
+            rest.append(some(during(theirs), rng.uniform(0.05, 0.6)) + (0, 0, moved - by, 0))
+    rest += [some(during(theirs), rng.uniform(0.05, 0.6)) + (0, 0, -by, 0) for theirs in basses[:2]]
+    for _ in range(rng.integers(0, 4)):  # singers, keys, strings: tones of what is played, in a register of their own
+        m = int(n * rng.uniform(0.05, 0.7))
+        of, middle = own[rng.integers(n, size=m)], rng.uniform(50, 76)
+        step = (of[:, 2] + (rng.random(m) < 0.35) * rng.choice([2, -2, 5, -3, 1], m)) % 12
+        rest.append(np.c_[of[:, 0] + rng.uniform(-0.3, 0.6, m), np.full(m, -1),
+                          step + 12 * np.round((middle + rng.normal(0, 4, m) - step) / 12), of[:, 3] * rng.uniform(0.3, 2, m)])
+    others = np.concatenate([np.zeros((0, 4)), *rest])
+    real, m = np.concatenate([own, others]), int(n * np.exp(rng.uniform(0, np.log(10))))
+    wrong, kind = real[rng.integers(len(real), size=m)].copy(), rng.random(m)
+    again, overtone, odd = kind < 0.35, (kind >= 0.35) & (kind < 0.75), kind >= 0.75
+    wrong[again, 0] += rng.random(again.sum()) * wrong[again, 3] + 0.08
+    wrong[overtone, 0] += rng.normal(0, 0.04, overtone.sum())
+    wrong[overtone, 2] += rng.choice([12, 12, 12, 19, 24, 28, -12, -12, 31, 7, -5], overtone.sum())
+    wrong[odd, 0] += rng.normal(0, 0.5, odd.sum())
+    wrong[odd, 2] += rng.choice([-2, 2, 1, -1, 3, -3, 5, -7, 7, 4, 0], odd.sum())
+    wrong[:, 3] *= rng.uniform(0.1, 1, m)
+    out = []
+    for rows, chance in zip((own, others, wrong), sure[rng.integers(len(sure))]):
+        chance = np.sort(rng.choice(chance, len(rows)))  # long notes are surer
+        rank = np.argsort(np.argsort(rows[:, 3] + rng.normal(0, 1.5, len(rows)) * (rows[:, 3].std() if len(rows) else 0)))
+        out.append(np.c_[rows[:, 0] + rng.normal(0, 0.015, len(rows)), rows[:, 0] + rows[:, 3] * rng.uniform(0.4, 1.1, len(rows)),
+                         rows[:, 2], chance[rank]])
+    return np.concatenate(out)
+
+
+def practice(job):
+    """[(which of finder.KINDS, rows of start, end, pitch, chance)] of a song of SynthTab, as if none was moved."""
+    seed, song, sure, player = job
+    rng, out = np.random.default_rng(seed), []
+    for k, (notes, _, strings) in enumerate(song[1]):
+        for view in range(VIEWS):
+            start = notes[0, 0] + rng.random() * 0.7 * max(notes[-1, 0] - notes[0, 0] - 60, 0)
+            end, kind, heard = start + 1.3 * MOMENTS * finder.STEP, int(strings[0] == STANDARD[0] - 2), song
+            own = notes[(notes[:, 0] >= start) & (notes[:, 0] < end)]
+            if len(own) < 30:
+                continue
+            if view % 2:
+                kind = int(rng.choice(len(ANEW), p=ANEW))
+                own, moved = player(rng, own, kind)
+                guitars = [(own if j == k else n + np.array([0, 0, moved, 0], np.float32), b, s) for j, (n, b, s) in enumerate(song[1])]
+                basses = [np.c_[b[:, :2], b[:, 2] + moved + 12 * (b[:, 2] + moved < 26), b[:, 3:]] for b in song[2]]
+                heard = (song[0], guitars, basses)
+            rows = as_heard(rng, heard, k, start, end, sure)
+            if rows is not None:
+                out.append((kind, (rows - (start, start, 0, 0)).astype(np.float32)))
+    return out
+
+
+# ---- the network
+
+def build():
+    """finder.looks, to learn with. Takes a batch of finder.picture."""
+    import torch
+    from torch import nn
+    F, places, reach, together = nn.functional, finder.PLACES, finder.REACH, finder.TOGETHER
+
+    class Block(nn.Module):
+        def __init__(self, far):
+            super().__init__()
+            self.far, self.d = far, nn.Dropout(DROP)
+            self.n, self.t, self.m = nn.LayerNorm(WIDTH), nn.Linear(3 * WIDTH, WIDTH), nn.LayerNorm(WIDTH)
+            self.a, self.b = nn.Linear(WIDTH, 3 * WIDTH), nn.Linear(3 * WIDTH, WIDTH)
+
+        def forward(self, x):
+            y, k = self.n(x), self.far
+            x = x + self.d(F.gelu(self.t(torch.cat((F.pad(y, (0, 0, k, 0))[:, :-k], y, F.pad(y, (0, 0, 0, k))[:, k:]), -1))))
+            return x + self.d(self.b(F.gelu(self.a(self.m(x)))))
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.i, self.i2 = nn.Linear(4 * reach * together, WIDTH), nn.Linear(4 * reach, WIDTH)
+            self.net, self.att = nn.Sequential(*[Block(k) for k in (1, 2, 4, 8)]), nn.Linear(WIDTH, 1)
+            self.o = nn.Sequential(nn.LayerNorm(3 * WIDTH), nn.Dropout(0.2), nn.Linear(3 * WIDTH, WIDTH), nn.GELU(),
+                                   nn.Dropout(0.2), nn.Linear(WIDTH, len(STEPS)))
+
+        def forward(self, x):
+            many, n, low = len(x), x.shape[3] // together, STANDARD[0] + finder.LOWEST - finder.UNDER - finder.BOTTOM
+            x = x[:, :, low:low + places + reach - 1]
+            often = x.mean(3).sqrt().unfold(2, reach, 1)
+            x = x.view(many, 4, -1, n, together).unfold(2, reach, 1)
+            whole = self.i2(often.permute(0, 2, 1, 3).reshape(many * places, 1, -1))
+            z = self.net(self.i(x.permute(0, 2, 3, 1, 4, 5).reshape(many * places, n, -1)) + whole)
+            quiet = (x.sum((1, 4, 5)) == 0).reshape(many * places, -1)
+            weigh = torch.softmax(self.att(z)[..., 0].float().masked_fill(quiet, -1e4), -1)[..., None]
+            out = self.o(torch.cat((z.mean(1), (z * weigh).sum(1), whole[:, 0]), -1)).float()
+            return out.view(many, places, -1).transpose(1, 2).flatten(1)
+
+    return Net()
+
+
+def pictures(torch, notes, which, by):
+    """finder.picture of a batch, on the graphics card. `which`: the picture of each note; `by`: how far each is moved."""
+    many, tall, n, device = len(by), finder.PITCHES, MOMENTS, notes.device
+    a, b = (notes[:, 0] / finder.STEP).long(), (notes[:, 1] / finder.STEP).ceil().long()
+    p = notes[:, 2].long() - finder.BOTTOM + by[which]
+    k = (a >= 0) & (notes[:, 0] >= 0) & (a < n) & (p >= 0) & (p < tall)
+    a, b, at, sure = a[k], b[k].clamp(max=n), which[k] * tall + p[k], notes[k, 3]
+    b = torch.maximum(b, a + 1)
+    starts = torch.zeros(many * tall * n, device=device).scatter_reduce_(0, at * n + a, sure, "amax").view(many, tall, n)
+    sounds = torch.zeros(many * tall * (n + 1), device=device)
+    sounds.index_add_(0, at * (n + 1) + a, sure)
+    sounds.index_add_(0, at * (n + 1) + b, -sure)
+    sounds = sounds.view(many, tall, n + 1).cumsum(2)[..., :n].clamp(0, 1)
+    return torch.stack((starts, (starts > finder.SURE).float(), sounds, (sounds > finder.SURE).float()), 1)
+
+
+def batch(torch, notes, at, kinds, pick):
+    """A batch with every guitar moved, played faster or slower and cut short at random, and the places in finder.GUITARS."""
+    many, device = len(pick), notes.device
+    some = lambda *shape: torch.rand(many, *shape, device=device)
+    long = at[pick + 1] - at[pick]
+    which = torch.repeat_interleave(torch.arange(many, device=device), long)
+    rows = notes[at[pick][which] + torch.arange(len(which), device=device) - (long.cumsum(0) - long)[which]].clone()
+    never = some(128) < 0.12 * some(1)
+    whole = MOMENTS * finder.STEP
+    start = some() * whole / 2
+    end = start + whole * (0.25 + 0.75 * some())
+    keep = (torch.rand(len(rows), device=device) < (0.35 + 0.65 * some())[which]) & ~never[which, rows[:, 2].long().clamp(0, 127)]
+    keep &= (rows[:, 0] >= start[which]) & (rows[:, 0] < end[which])
+    rows, which = rows[keep], which[keep]
+    rows[:, 3] = (rows[:, 3] * (0.7 + 0.6 * some())[which] + 0.08 * torch.randn(len(rows), device=device)).clamp(0.01, 1)
+    rows[:, :2] = (rows[:, :2] - 12 * some()[which, None]) * (0.8 + 0.45 * some())[which, None]
+    by = torch.randint(finder.LOWEST, finder.HIGHEST + 1, (many,), device=device)
+    # a capo moves the guitar and not the bass: what would then lie an octave above a bass's lowest notes is played there
+    rows[:, 2] -= 12 * ((rows[:, 2] >= STANDARD[0] - by.clamp_min(0)[which]) & (rows[:, 2] < STANDARD[0]) & (some() < 0.7)[which])
+    return pictures(torch, rows, which, by), by - finder.LOWEST + finder.PLACES * kinds[pick]
+
+
+def learn_looks(songs, jobs, seed=0):
+    """The network's arrays. `songs`: what `look` gives of ours, for how sure the engine is of what."""
+    import torch
+    sure = [[s["heard"][k, 3] for k in (s["own"], s["anyone"] & ~s["own"], ~s["anyone"])] for s in songs]
+    sure, player = [s for s in sure if min(map(len, s)) >= 20], Player()
+    with multiprocessing.Pool(jobs) as pool:
+        made = sum(pool.imap(practice, ((i, s, sure, player) for i, s in enumerate(synthtab.songs())), chunksize=20), [])
+    print(f"{len(made)} guitars to practise on", flush=True)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    torch.manual_seed(seed)
+    kinds = torch.tensor([k for k, _ in made], device=device)
+    notes, at = torch.tensor(np.concatenate([r for _, r in made]), device=device), torch.tensor(np.cumsum([0] + [len(r) for _, r in made]), device=device)
+    odds = (torch.tensor(SHOWN, device=device) / torch.bincount(kinds, minlength=len(SHOWN)))[kinds]
+    net = build().to(device)
+    fast, best = torch.compile(net), torch.optim.AdamW(net.parameters(), PACE, weight_decay=DECAY)
+    speed = torch.optim.lr_scheduler.OneCycleLR(best, PACE, total_steps=ROUNDS, pct_start=0.1)
+    for k in range(ROUNDS):
+        x, want = batch(torch, notes, at, kinds, torch.multinomial(odds, BATCH, True))
+        with torch.autocast(device, torch.bfloat16):
+            says = fast(x)
+        loss = torch.nn.functional.cross_entropy(says, want, label_smoothing=0.02)
+        best.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(net.parameters(), 1)
+        best.step()
+        speed.step()
+        if k % 500 == 499:
+            print(f"round {k + 1}: {loss.item():.2f}", flush=True)
+    return arrays(net)
+
+
+def arrays(net):
+    return {**{k: v.detach().cpu().numpy().astype(np.float16) for k, v in net.state_dict().items()}, "shown": np.float32(SHOWN)}
+
+
+# ---- what counts how much
+
+def learn_mix(songs):
+    """finder.weigh's numbers, from songs with "says", "strings", "song" and "opens"."""
+    from scipy.optimize import minimize
+    songs = [s for s in songs if s["opens"] in OPENS]
+    says, strings, song = (np.array([s[k] for s in songs]) for k in ("says", "strings", "song"))
+    right, me = np.array([OPENS.index(s["opens"]) for s in songs]), np.arange(len(songs))
+    fixed = {"middle": np.median(song, 0), "spread": song.std(0) + 1e-6}
+    size = {"says": (), "strings": (strings.shape[1],), "group": (finder.GROUPS.shape[1],), "song": (song.shape[1], finder.GROUPS.shape[1])}
+    ends = np.cumsum([0] + [int(np.prod(v)) for v in size.values()])
+    split = lambda w: {**fixed, **{k: w[a:b].reshape(v) for (k, v), a, b in zip(size.items(), ends, ends[1:])}}
+    start = np.r_[SAYS, np.zeros(ends[-1] - 1)]
+    held = np.concatenate([np.full(int(np.prod(v)), float(HELD[k])) for k, v in size.items()])
+    style = ((song - fixed["middle"]) / fixed["spread"]).clip(-3, 3)
+
+    def wrong(w):
+        mix = split(w)
+        s = np.array([finder.weigh(a, b, c, mix) for a, b, c in zip(says, strings, song)])
+        s -= np.logaddexp.reduce(s, 1)[:, None]
+        off = np.exp(s)
+        off[me, right] -= 1
+        group = off @ finder.GROUPS
+        slope = np.r_[(off * says).sum(), np.einsum("nk,nbk->b", off, strings), group.sum(0), (style.T @ group).ravel()]
+        return -s[me, right].sum() + 0.5 * (held * (w - start) ** 2).sum(), slope + held * (w - start)
+
+    return {k: np.float32(v) for k, v in split(minimize(wrong, start, jac=True, method="L-BFGS-B").x).items()}
+
+
+def tell(songs, got):
+    """How often the tuning was right, all in all and by kind."""
+    kinds = {}
+    for s, g in zip(songs, got):
+        steps = np.subtract(s["opens"], STANDARD)
+        alike = len(set(steps[1:])) == 1
+        kind = "drop" if alike and steps[0] == steps[1] - 2 else "open" if len(set(steps)) > 1 else "standard" if steps[0] == 0 else "capo" if steps[0] > 0 else "lower"
+        kinds.setdefault(kind, []).append(g == s["opens"])
+    every = [x for v in kinds.values() for x in v]
+    return f"{100 * np.mean(every):.1f}% (" + ", ".join(f"{k} {sum(v)} of {len(v)}" for k, v in sorted(kinds.items())) + ")"
+
+
 def main():
     from . import run
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--net", action="store_true")
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
     known = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         songs = [s for s in pool.map(_look, known, chunksize=1) if s]
-    many = synthtab.songs()
-    learn = lambda ours: train([made, of_ours(ours)], [1 - OURS, OURS], OUR_STEPS, OUR_PACE, first)
-    made = practised(many, synthtab.Heard([(rows[:, 3], own, anyone) for s in songs for rows, own, anyone, _ in s["heard"]]), args.jobs)
-    first = train([made], [1], STEPS, PACE)
-    print(f"{len(songs)} songs, {len(made[0])} guitars of SynthTab's", flush=True)
+    if args.net:
+        net = learn_looks(songs, args.jobs, args.seed)
+    else:
+        with np.load(finder.WEIGHTS) as z:
+            net = {k: z[k] for k in z.files}
+    ready = {k: np.asarray(v, np.float32) for k, v in net.items()}
+    for s in songs:
+        s.update(says=finder.looks(s["heard"], ready), strings=finder.strings_heard(*s["lowest"]), song=finder.sort_of_song(s["heard"]))
     if args.save:
-        np.savez_compressed(finder.WEIGHTS, **arrays(learn(songs)))
+        np.savez_compressed(finder.WEIGHTS, **{**net, **learn_mix(songs)})
         catalog.keep_learned("tuning_model", known)
         return print("wrote", finder.WEIGHTS)
-    right, strings = {}, {}
+    got = [None] * len(songs)
     for k in range(FOLDS):
-        model = arrays(learn([s for s in songs if s["fold"] != k]))
-        np.savez_compressed(catalog.DATA / f"tuning-fold{k}.npz", **model)  # for scoring the engine without having seen the artist
-        for s in (s for s in songs if s["fold"] == k):
-            for on, (rows, _, _, chords) in enumerate(s["heard"]):
-                got = OPENS[int(finder.chances(finder.pitches(rows), chords, model).argmax())]
-                right.setdefault(on, []).append(got == s["opens"])
-                strings.setdefault(on, []).append(np.mean(np.array(got) == s["opens"]))
-    for on, name in enumerate(("without", "with")):
-        print(f"artists not learned from, {name} MuScriptor: tuning right {100 * np.mean(right[on]):.1f}%, strings {100 * np.mean(strings[on]):.1f}%")
+        mix = learn_mix([s for s in songs if s["fold"] != k])
+        np.savez_compressed(catalog.DATA / f"tuning-fold{k}.npz", **(net if args.net else {}), **mix)  # to score the engine with
+        for i, s in enumerate(songs):
+            if s["fold"] == k:
+                got[i] = OPENS[int(finder.weigh(s["says"], s["strings"], s["song"], mix).argmax())]
+    print(f"{len(songs)} songs, artists not learned from: tuning right {tell(songs, got)}")
     print(f"always standard: {100 * np.mean([s['opens'] == STANDARD for s in songs]):.1f}%")
 
 

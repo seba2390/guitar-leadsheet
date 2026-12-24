@@ -84,7 +84,8 @@ of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m benchmark.synthtab
 the songs on our list). Each learns from what the ones before it make of the songs, so the order is: `train_notes`,
 `train_chords`, `train_key`, `train_tuning`, `train_fingering`, `train_shapes`, `train_voicing`. Without `--save` they
 make five models, each without a fifth of the artists, and those score the train songs: nothing is scored with a
-model that saw the artist. `train_shapes` has only SynthTab to learn from and so needs one model.
+model that saw the artist. `train_shapes` has only SynthTab to learn from and so needs one model. So does the network of `train_tuning`, which is
+only made anew with `--net`; what our songs teach is how much it, the lowest notes and the sort of song count.
 `--save` learns from all train songs, writes the app's model and puts the songs in `learned.json`: commit both together.
 
 ## Columns of songs.csv
