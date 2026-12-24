@@ -2,83 +2,83 @@
 
 Written by `python -m benchmark overview`; don't edit it by hand.
 
-**2040 songs** by 737 artists.
+**2041 songs** by 738 artists.
 
 - **1200 spread evenly** over genres, time signatures, keys, tempos, tunings and decades: 600 for tuning, 600 held out. The tables count these; their last column or row counts the rest.
-- **840 extra**, mostly 4/4 in standard tuning: 655 for tuning, 185 held out. Scored apart from the even ones.
-- The traits of 169 are read from the song's own files; the other 1871 are estimates.
+- **841 extra**, mostly 4/4 in standard tuning: 656 for tuning, 185 held out. Scored apart from the even ones.
+- The traits of 195 are read from the song's own files; the other 1846 are estimates.
 
 ## Genre and time signature
 
 | Genre | 4/4 | 3/4 | 6/8, 9/8, 12/8 | odd or changing | All |
 | --- | --- | --- | --- | --- | --- |
-| Classic rock | 42 | 8 | 15 | 35 | 100 |
+| Classic rock | 43 | 8 | 15 | 34 | 100 |
 | Alternative & indie | 46 | 8 | 12 | 34 | 100 |
-| Metal | 57 | 0 | 8 | 35 | 100 |
+| Metal | 57 | 1 | 7 | 35 | 100 |
 | Punk & emo | 87 | 2 | 9 | 2 | 100 |
-| Pop | 24 | 9 | 61 | 6 | 100 |
-| Folk & singer-songwriter | 60 | 19 | 18 | 3 | 100 |
-| Country | 67 | 18 | 14 | 1 | 100 |
+| Pop | 25 | 9 | 61 | 5 | 100 |
+| Folk & singer-songwriter | 60 | 18 | 19 | 3 | 100 |
+| Country | 67 | 17 | 15 | 1 | 100 |
 | Blues | 63 | 1 | 34 | 2 | 100 |
 | Soul, funk & disco | 60 | 0 | 39 | 1 | 100 |
-| Jazz & standards | 80 | 11 | 5 | 4 | 100 |
+| Jazz & standards | 83 | 10 | 4 | 3 | 100 |
 | Reggae & ska | 100 | 0 | 0 | 0 | 100 |
-| Latin | 63 | 18 | 18 | 1 | 100 |
-| **All** | 749 | 94 | 233 | 124 | 1200 |
-| Extra | 770 | 1 | 52 | 17 | 840 |
+| Latin | 63 | 16 | 20 | 1 | 100 |
+| **All** | 754 | 90 | 235 | 121 | 1200 |
+| Extra | 770 | 2 | 52 | 17 | 841 |
 
 ## Mode
 
 | Mode | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| major | 735 | 61% | 363 | 696 |
+| major | 735 | 61% | 363 | 697 |
 | minor | 465 | 39% | 237 | 144 |
 
 ## Tonic
 
 | Tonic | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| C | 143 | 12% | 80 | 142 |
-| C# | 62 | 5% | 30 | 15 |
-| D | 149 | 12% | 71 | 155 |
-| D# | 79 | 7% | 42 | 28 |
-| E | 143 | 12% | 75 | 147 |
-| F | 87 | 7% | 48 | 46 |
-| F# | 64 | 5% | 25 | 7 |
-| G | 124 | 10% | 57 | 115 |
+| C | 143 | 12% | 80 | 143 |
+| C# | 63 | 5% | 29 | 15 |
+| D | 152 | 13% | 71 | 155 |
+| D# | 78 | 6% | 42 | 28 |
+| E | 142 | 12% | 75 | 147 |
+| F | 86 | 7% | 48 | 46 |
+| F# | 65 | 5% | 27 | 7 |
+| G | 124 | 10% | 56 | 115 |
 | G# | 40 | 3% | 19 | 4 |
-| A | 153 | 13% | 73 | 144 |
-| A# | 66 | 6% | 32 | 13 |
-| B | 90 | 8% | 48 | 24 |
+| A | 150 | 12% | 73 | 144 |
+| A# | 66 | 6% | 31 | 13 |
+| B | 91 | 8% | 49 | 24 |
 
 ## Tempo (BPM)
 
 | Tempo (BPM) | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| under 70 | 223 | 19% | 104 | 70 |
-| 70-89 | 243 | 20% | 141 | 193 |
-| 90-109 | 249 | 21% | 122 | 232 |
-| 110-139 | 277 | 23% | 133 | 244 |
-| 140 and up | 208 | 17% | 100 | 101 |
+| under 70 | 225 | 19% | 105 | 70 |
+| 70-89 | 241 | 20% | 140 | 193 |
+| 90-109 | 245 | 20% | 121 | 233 |
+| 110-139 | 278 | 23% | 132 | 244 |
+| 140 and up | 211 | 18% | 102 | 101 |
 
 ## Tuning
 
 | Tuning | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| standard | 922 | 77% | 458 | 810 |
+| standard | 925 | 77% | 459 | 811 |
 | half-step down | 78 | 6% | 38 | 7 |
-| whole-step down | 14 | 1% | 7 | 0 |
+| whole-step down | 15 | 1% | 8 | 0 |
 | lower | 8 | 1% | 4 | 0 |
-| drop | 94 | 8% | 51 | 20 |
-| open/other | 80 | 7% | 41 | 3 |
+| drop | 93 | 8% | 50 | 20 |
+| open/other | 77 | 6% | 40 | 3 |
 | 7 or 8 strings | 4 | 0% | 1 | 0 |
 
 ## Capo
 
 | Capo | Songs | Share | Held out | Extra |
 | --- | --- | --- | --- | --- |
-| no | 1140 | 95% | 574 | 825 |
-| yes | 60 | 5% | 26 | 15 |
+| no | 1138 | 95% | 573 | 826 |
+| yes | 62 | 5% | 27 | 15 |
 
 ## Released
 
@@ -92,7 +92,7 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | 2000s | 205 | 17% | 108 | 151 |
 | 2010s | 179 | 15% | 85 | 107 |
 | 2020s | 97 | 8% | 55 | 31 |
-| not known | 4 | 0% | 1 | 13 |
+| not known | 4 | 0% | 1 | 14 |
 
 # Scores by version
 
