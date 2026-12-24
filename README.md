@@ -87,24 +87,24 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 Measured on whole songs, against a full tab of each lined up with its recording. The songs are split into train, validation and test; the test songs never guide the engine. The songs, the rules and the scores of every version are in [benchmark/](benchmark/README.md); more songs are being added.
 
-| The same 91 train and validation songs | 0.1.3 | 0.1.4 |
-|---|---|---|
-| Chord root right (share of time) | 83% | 84% |
-| Major/minor right | 81% | 84% |
-| Sevenths right | 64% | 71% |
-| Key right | 74% | 79% |
-| Time signature right | 78% | 93% |
-| Tempo right (within 4%) | 77% | 88% |
-| Beats (F, within 0.1 s) | 80% | 84% |
-| Bar lines (F, within 0.1 s) | 72% | 76% |
-| Guitar notes (F, within 0.1 s) | 40% | 63% |
-| Notes on the right string (standard tuning) | 54% | 64% |
-| Notes on the right string and fret (any tuning) | 32% | 49% |
-| Chord shape exactly right (standard tuning) | 8% | 23% |
-| Tuning right | 47% | 56% |
-| Capo right | 80% | 80% |
+| | 128 test songs: 0.1.6 | 0.1.7 | 127 train and validation songs: 0.1.6 | 0.1.7 |
+|---|---|---|---|---|
+| Chord root right (share of time) | 85% | 85% | 84% | 84% |
+| Major/minor right | 81% | 81% | 83% | 83% |
+| Sevenths right | 74% | 74% | 71% | 71% |
+| Key right | 80% | 80% | 80% | 80% |
+| Time signature right | 87% | 87% | 91% | 91% |
+| Tempo right (within 4%) | 77% | 77% | 82% | 82% |
+| Beats (F, within 0.1 s) | 84% | 84% | 84% | 84% |
+| Bar lines (F, within 0.1 s) | 77% | 77% | 77% | 77% |
+| Guitar notes (F, within 0.1 s) | 65% | 66% | 64% | 66% |
+| Notes on the right string (standard tuning) | 68% | 68% | 65% | 66% |
+| Notes on the right string and fret (any tuning) | 51% | 56% | 44% | 52% |
+| Chord shape exactly right (any tuning) | 9% | 14% | 12% | 14% |
+| Tuning right | 65% | 69% | 51% | 65% |
+| Capo right | 85% | 87% | 79% | 85% |
 
-These songs were used to choose between methods, so they flatter 0.1.4 a little, though every song was scored with models that never saw its artist. The test songs have not been scored with 0.1.4.
+The test songs were scored once for this release. The others were used to choose between methods, so they flatter 0.1.7 a little. No song was scored with a model that had learned from it.
 
 Most songs have a whole band, and telling the guitar's notes from the other players' is the hardest part. The tuning is the other one: more than half the capos and drop tunings, and nearly all open tunings, are still missed, and with the wrong tuning few frets can be right, so set it yourself when you know it. Songs in odd or changing time do worse in everything, and slow songs are sometimes read at double speed.
 
