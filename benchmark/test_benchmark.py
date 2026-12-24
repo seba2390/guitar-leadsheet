@@ -101,6 +101,18 @@ class Benchmark(unittest.TestCase):
         right = [train_tuning.OPENS[int(tuningfinder.weigh(s["says"], s["strings"], s["song"], mix).argmax())] == s["opens"] for s in songs]
         self.assertGreater(np.mean(right), 0.95)
 
+    def test_songs_picked_for_their_tuning_dont_make_it_common(self):
+        import numpy as np
+        from leadsheet import tuningfinder
+        from . import train_tuning
+        rng = np.random.default_rng(0)
+        def song(kind, part):
+            return {"opens": train_tuning.OPENS[kind], "part": part, "says": np.zeros(len(train_tuning.OPENS)),
+                    "song": rng.normal(size=6), "strings": np.zeros((4, len(train_tuning.OPENS)))}
+        drop = lambda part: train_tuning.learn_mix([song(5, "even") for _ in range(30)] + [song(18, part) for _ in range(60)])["group"][3]
+        self.assertGreater(drop("even"), 0.5)
+        self.assertLess(drop("tuned"), 0.1)
+
     def test_overview_is_up_to_date(self):
         self.assertEqual(overview.FILE.read_text(encoding="utf-8"), overview.text(self.songs, self.scores))
         for k in catalog.SPLITS:

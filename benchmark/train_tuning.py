@@ -6,13 +6,14 @@
 
 The network learns from SynthTab alone. There are no open tunings in there, so half of the guitars are written anew
 as a player in DADGAD, open D, open G or double drop D would play the same chords (`Player`). Every guitar is moved
-up or down at random, so that no pitch is more common in itself. What our own songs teach is how much the network,
-the lowest notes and the sort of song count: too little to overfit on. Run it after benchmark.run has heard the songs
-and benchmark.train_notes has made its five models; validation and test songs are never opened. `--net` needs
+up or down at random, so that no pitch is more common in itself. Our own songs teach whose the low notes are, and how
+much the network, the lowest notes and the sort of song count: too little to overfit on. Run it after benchmark.run has
+heard the songs and benchmark.train_notes has made its five models; validation and test songs are never opened. `--net` needs
 benchmark.synthtab and a graphics card, and takes about ten minutes.
 """
 import argparse
 import multiprocessing
+from multiprocessing.pool import ThreadPool
 
 import numpy as np
 
@@ -45,8 +46,8 @@ def unseen(artist, data=catalog.DATA):
 # ---- our own songs
 
 def look(song):
-    """What the engine hears in a song: {"fold", "opens": what the tab's strings sound, "heard": rows of start, end,
-    pitch, chance, "own", "anyone": which of them the main guitar, and any track, plays, "lowest": finder.lowest};
+    """What the engine hears in a song: {"fold", "part", "opens": what the tab's strings sound, "heard": rows of start, end,
+    pitch, chance, "own", "anyone": which of them the main guitar, and any track, plays, "loud": finder.loudness};
     None if its tab has no guitar with six strings."""
     from . import run
     tab, fit, tight = run.lined_up(song.id)
@@ -69,8 +70,8 @@ def look(song):
         hit[[index[id(n)] for _, n in score.match(run.heard_when(song.id, fit), of, notes)]] = True
         marks.append(hit)
     rows = finder.table(notes)
-    return {"fold": fold(song.artist), "opens": score.opens(main), "heard": rows, "own": marks[0], "anyone": marks[1],
-            "lowest": finder.lowest(rows, low)}
+    return {"fold": fold(song.artist), "part": song.part, "opens": score.opens(main), "heard": rows, "own": marks[0],
+            "anyone": marks[1], "loud": finder.loudness(rows, low).astype(np.float32)}
 
 
 def _look(song):
@@ -342,8 +343,28 @@ def arrays(net):
 
 # ---- what counts how much
 
+def learn_whose(songs):
+    """finder.whose's numbers: how the loudness of a low note's partials tells whether the main guitar plays it."""
+    from scipy.optimize import minimize
+    x = np.concatenate([s["signs"] for s in songs])
+    own = np.concatenate([s["own"][finder.among(s["heard"])] for s in songs]).astype(float)
+    count = np.concatenate([np.full(len(s["signs"]), 1 / np.sqrt(len(s["signs"]) + 20)) for s in songs])
+    count /= count.sum()
+    net = {"whose.middle": x.mean(0), "whose.spread": x.std(0) + 1e-6}
+    x = finder.told(x, net)
+
+    def wrong(w):
+        says, free = x @ w, np.r_[0, w[1:]]
+        off = 1 / (1 + np.exp(-says)) - own
+        return count @ (np.logaddexp(0, says) - own * says) + 1e-3 * free @ free, x.T @ (count * off) + 2e-3 * free
+
+    net["whose"] = minimize(wrong, np.zeros(x.shape[1]), jac=True, method="L-BFGS-B").x
+    return {k: np.float32(v) for k, v in net.items()}
+
+
 def learn_mix(songs):
-    """finder.weigh's numbers, from songs with "says", "strings", "song" and "opens"."""
+    """finder.weigh's numbers, from songs with "says", "strings", "song", "opens" and "part". Songs that are "tuned" were
+    picked for a rare tuning: they say which rare tuning looks like what, but not how often one is rare."""
     from scipy.optimize import minimize
     songs = [s for s in songs if s["opens"] in OPENS]
     says, strings, song = (np.array([s[k] for s in songs]) for k in ("says", "strings", "song"))
@@ -354,11 +375,14 @@ def learn_mix(songs):
     split = lambda w: {**fixed, **{k: w[a:b].reshape(v) for (k, v), a, b in zip(size.items(), ends, ends[1:])}}
     start = np.r_[SAYS, np.zeros(ends[-1] - 1)]
     held = np.concatenate([np.full(int(np.prod(v)), float(HELD[k])) for k, v in size.items()])
+    usual = np.log(finder.USUAL)
+    ruled_out = np.array([s.get("part") == "tuned" for s in songs])[:, None] & (finder.GROUPS[:, 3:].sum(1) == 0)
     style = ((song - fixed["middle"]) / fixed["spread"]).clip(-3, 3)
 
     def wrong(w):
         mix = split(w)
-        s = np.array([finder.weigh(a, b, c, mix) for a, b, c in zip(says, strings, song)])
+        s = np.where(ruled_out, -1e9, mix["says"] * says + usual + np.einsum("b,nbk->nk", mix["strings"], strings)
+                     + (mix["group"] + style @ mix["song"]) @ finder.GROUPS.T)  # finder.weigh, of all songs at once
         s -= np.logaddexp.reduce(s, 1)[:, None]
         off = np.exp(s)
         off[me, right] -= 1
@@ -400,15 +424,21 @@ def main():
             net = {k: z[k] for k in z.files}
     ready = {k: np.asarray(v, np.float32) for k, v in net.items()}
     for s in songs:
-        s.update(says=finder.looks(s["heard"], ready), strings=finder.strings_heard(*s["lowest"]), song=finder.sort_of_song(s["heard"]))
+        s.update(signs=finder.signs(s["heard"], s["loud"]), strings=finder.strings_heard(*finder.lowest(s["heard"], s["loud"])),
+                 song=finder.sort_of_song(s["heard"]))
+    whose = [learn_whose([s for s in songs if s["fold"] != k]) for k in range(FOLDS)]
+    with ThreadPool(args.jobs) as pool:  # every song as one hears it who never saw its artist
+        says = pool.map(lambda s: finder.looks(finder.whose(s["heard"], s["loud"], whose[s["fold"]]), ready), songs)
+    for s, x in zip(songs, says):
+        s["says"] = x
     if args.save:
-        np.savez_compressed(finder.WEIGHTS, **{**net, **learn_mix(songs)})
+        np.savez_compressed(finder.WEIGHTS, **{**net, **learn_whose(songs), **learn_mix(songs)})
         catalog.keep_learned("tuning_model", known)
         return print("wrote", finder.WEIGHTS)
     got = [None] * len(songs)
     for k in range(FOLDS):
         mix = learn_mix([s for s in songs if s["fold"] != k])
-        np.savez_compressed(catalog.DATA / f"tuning-fold{k}.npz", **(net if args.net else {}), **mix)  # to score the engine with
+        np.savez_compressed(catalog.DATA / f"tuning-fold{k}.npz", **(net if args.net else {}), **whose[k], **mix)  # to score the engine with
         for i, s in enumerate(songs):
             if s["fold"] == k:
                 got[i] = OPENS[int(finder.weigh(s["says"], s["strings"], s["song"], mix).argmax())]

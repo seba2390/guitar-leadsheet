@@ -50,17 +50,27 @@ class TuningFinder(unittest.TestCase):
 
     def test_a_low_note_belongs_to_who_plays_it(self):
         rows, quiet = np.array([[1.0, 2.0, 38, 0.9]]), 0.05
-        guitar = tf.shares(rows, (tone(38), quiet * tone(38), 1.0))[0]
-        bass = tf.shares(rows, (quiet * tone(38), tone(38), 1.0))[0]
-        self.assertGreater(guitar, 0.9)
-        self.assertLess(bass, 0.1)
-        self.assertEqual(tf.lowest(rows, (quiet * tone(38), tone(38), 1.0))[0][38], 0)
-        self.assertEqual(tf.lowest(rows, (tone(38), quiet * tone(38), 1.0))[0][38], 1000)
+        guitar = tf.loudness(rows, (tone(38), quiet * tone(38), 1.0))
+        bass = tf.loudness(rows, (quiet * tone(38), tone(38), 1.0))
+        self.assertGreater(tf.shares(guitar)[0], 0.9)
+        self.assertLess(tf.shares(bass)[0], 0.1)
+        self.assertEqual(tf.lowest(rows, bass)[0][38], 0)
+        self.assertEqual(tf.lowest(rows, guitar)[0][38], 1000)
+
+    def test_the_loudness_says_whose_a_deep_note_is(self):
+        rows = np.array([[1.0, 2.0, 38, 0.5], [1.0, 2.0, 50, 0.5]])
+        net, chance = tf.load(), {}
+        for name, sound in (("guitar", (tone(38), 0.05 * tone(38), 1.0)), ("bass", (0.05 * tone(38), tone(38), 1.0))):
+            after = tf.whose(rows, tf.loudness(rows, sound), net)
+            chance[name] = after[0, 3]
+            self.assertEqual(after[1, 3], 0.5)  # high enough to be left alone
+        self.assertGreater(chance["guitar"], chance["bass"] + 0.1)
+        self.assertEqual(rows[0, 3], 0.5)
 
     def test_a_bass_an_octave_below_is_not_the_guitar(self):
         """Its overtones are left where the guitar is, but it sounds far more of the first of them itself."""
         rows = np.array([[1.0, 2.0, 38, 0.9]])
-        self.assertLess(tf.shares(rows, (0.1 * tone(26), tone(26), 1.0))[0], 0.3)
+        self.assertLess(tf.shares(tf.loudness(rows, (0.1 * tone(26), tone(26), 1.0)))[0], 0.3)
 
     def test_low_notes_speak_for_the_guitar_that_has_them(self):
         count = np.zeros(tf.HIGH)

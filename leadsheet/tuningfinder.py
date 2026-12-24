@@ -8,7 +8,7 @@ Three things give them away, and what is usual counts too, as a song seldom sett
   capo. It learned from thousands of tabs of the SynthTab collection, with the noise a listener adds;
 * the lowest notes: nothing sounds below the lowest string, and that string is often heard open. A bass plays
   there too, and its overtones end up in what is left of the recording without it. So a low note counts for the
-  guitar only if it is strong enough there, next to the bass;
+  guitar only if it is strong enough there, next to the bass, and its overtones say how likely it is the guitar's;
 * the sort of song: capos go with light, high playing, low tunings with heavy, low playing.
 
 How much each counts was learned from the train songs (benchmark/train_tuning.py).
@@ -47,6 +47,8 @@ SURE = 0.28                                # notes at least this likely the guit
 OWN = ((0.3, 0.1), (0.5, 0.3))
 COUNTED = 0.2                              # how sure the notes are that they are counted against
 LOW, HIGH = 31, 53
+BETWEEN, OVERTONES = (28, 60), 7           # the pitches whose loudness is measured, and how many partials of each
+DEEP = 48                                  # below this, the loudness says something of whose a note is
 WINDOW = 1024                              # moments of sound at RATE that they are looked up in
 
 
@@ -104,29 +106,71 @@ def looks(rows, net):
 
 # ---- the lowest notes
 
-def shares(rows, low):
-    """For notes between LOW and HIGH: how much of the first two partials the guitar's side has, 0-1. `low`: (sound
-    without voice, drums and bass, the bass, how much faster the notes' clock is and their pitch lower)."""
-    rest, bass, faster = low
+def loudness(rows, low):
+    """How loud the partials of the notes in BETWEEN are: (guitar's side, bass) x notes x OVERTONES. `low`: (sound without
+    voice, drums and bass, the bass, how much faster the notes' clock is and their pitch lower)."""
+    rows = rows[among(rows)]
+    *sounds, faster = low
     n, at = np.arange(WINDOW), ((rows[:, 0] / faster + 0.03) * RATE).astype(int)
-    out = np.zeros(len(rows))
+    out = np.zeros((2, len(rows), OVERTONES))
     for p in np.unique(rows[:, 2]):
         k = np.flatnonzero(rows[:, 2] == p)
-        when, partials = at[k].clip(0, max(len(rest) - WINDOW - 1, 0))[:, None] + n, []
-        for x in (rest, bass):
-            sound, best = x[when] * np.hanning(WINDOW), 0
+        when = at[k].clip(0, max(len(sounds[0]) - WINDOW - 1, 0))[:, None] + n
+        for x, loud in zip(sounds, out):
+            sound = x[when] * np.hanning(WINDOW)
             for off in (-0.3, 0, 0.3):  # semitones
-                tone = 440 * faster * 2 ** ((p - 69 + off) / 12) * np.arange(1, 3)[:, None]
-                best = np.maximum(best, abs(sound @ np.exp(-2j * np.pi * tone * n / RATE).T))
-            partials.append(best)
-        out[k] = (partials[0] / (partials[0] + partials[1] + 1e-9)).min(1)
+                tone = 440 * faster * 2 ** ((p - 69 + off) / 12) * np.arange(1, OVERTONES + 1)
+                heard = abs(sound @ np.exp(-2j * np.pi * tone[:, None] * n / RATE).T) * (tone < 0.48 * RATE)
+                loud[k] = np.maximum(loud[k], heard)
     return out
 
 
-def lowest(rows, low=None):
-    """How often the guitar plays each pitch below HIGH, per thousand notes. Without `low` every note is taken for its own."""
-    many, rows = max((rows[:, 3] > COUNTED).sum(), 1), rows[(rows[:, 2] >= LOW) & (rows[:, 2] < HIGH)]
-    share = shares(rows, low) if low is not None and len(low[0]) > WINDOW + 1 else np.ones(len(rows))
+def among(rows):
+    return (rows[:, 2] >= BETWEEN[0]) & (rows[:, 2] < BETWEEN[1])
+
+
+def shares(loud):
+    """How much of each note's first two partials the guitar's side has, 0-1."""
+    return (loud[0] / (loud.sum(0) + 1e-9))[:, :2].min(1)
+
+
+def signs(rows, loud):
+    """What says whose each of the notes in BETWEEN is: how much of its partials the guitar's side has, how loud they are
+    there next to the song's other notes, how sure, long and high the note is."""
+    rows = rows[among(rows)]
+    guitar, bass = np.maximum(loud, 1e-6)
+    band = lambda x, a, b: np.sqrt((x[:, a:b] ** 2).mean(1))
+    usual = np.median(guitar[:, :4].max(1)) if len(rows) else 1.0
+    share = [band(guitar, a, b) / (band(guitar, a, b) + band(bass, a, b)) for a, b in ((0, 1), (1, 2), (2, 4), (4, 7))]
+    chance = rows[:, 3].clip(1e-3, 0.999)
+    out = np.stack([*(np.log((x + 0.01) / (1.01 - x)) for x in share),
+                    *(np.log(band(guitar, a, b) / usual) for a, b in ((0, 2), (2, 4), (4, 7))),
+                    np.log(np.sqrt((guitar[:, [4, 6]] ** 2).mean(1)) / usual),
+                    np.log(chance / (1 - chance)), np.minimum(rows[:, 1] - rows[:, 0], 1), (rows[:, 2] - 45) / 5], 1)
+    return out.clip(-6, 6)
+
+
+def told(signs, net):
+    """`signs`, evened out, and their squares, as `whose` counts them."""
+    x = (signs - net["whose.middle"]) / net["whose.spread"]
+    return np.c_[np.ones(len(x)), x, x * x - 1]
+
+
+def whose(rows, loud, net):
+    """`rows` with the chance that each deep note is the guitar's halfway between what it was and what the loudness says."""
+    k, rows = np.flatnonzero(among(rows)), rows.copy()
+    says, was = told(signs(rows, loud), net) @ net["whose"], rows[k, 3].clip(1e-3, 0.999)
+    deep = rows[k, 2] < DEEP
+    rows[k[deep], 3] = (1 / (1 + np.exp(-(np.log(was / (1 - was)) + says) / 2)))[deep]
+    return rows
+
+
+def lowest(rows, loud=None):
+    """How often the guitar plays each pitch below HIGH, per thousand notes. Without `loud` every note is taken for its own."""
+    many, rows = max((rows[:, 3] > COUNTED).sum(), 1), rows[among(rows)]
+    share = np.ones(len(rows)) if loud is None else shares(loud)
+    k = (rows[:, 2] >= LOW) & (rows[:, 2] < HIGH)
+    rows, share = rows[k], share[k]
     count = lambda k: np.bincount(rows[k, 2].astype(int), minlength=HIGH)
     return 1000 * np.mean([count((share > least) & (rows[:, 3] > sure)) for least, sure in OWN], 0) / many, many
 
@@ -181,7 +225,9 @@ def load(path=WEIGHTS):
 
 def chances(rows, low, net):
     """How likely each of GUITARS is."""
-    s = weigh(looks(rows, net), strings_heard(*lowest(rows, low)), sort_of_song(rows), net)
+    loud = loudness(rows, low) if low is not None and len(low[0]) > WINDOW + 1 else None
+    heard = rows if loud is None else whose(rows, loud, net)
+    s = weigh(looks(heard, net), strings_heard(*lowest(rows, loud)), sort_of_song(rows), net)
     return np.exp(s - np.logaddexp.reduce(s))
 
 
@@ -190,7 +236,7 @@ def table(notes):
 
 
 def find(notes, low=None, path=None):
-    """The Guitar. `notes`: every note heard, with "conf", its chance of being the guitar's; `low`: see `shares`."""
+    """The Guitar. `notes`: every note heard, with "conf", its chance of being the guitar's; `low`: see `loudness`."""
     if len(notes) < FEW:
         return Guitar()
     return GUITARS[int(chances(table(notes), low, load(path or WEIGHTS)).argmax())][2]
