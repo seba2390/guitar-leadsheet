@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-24
+
 - **Macs with Apple chips**: a song no longer fails with "could not create a primitive". PyTorch 2.16, which newly set up engines have, broke the network that chooses the strings.
 - **Remember my sign-in** (Settings > Links, off unless you turn it on): keeps a copy of your YouTube and Instagram sign-in in a file only your account can open, so macOS doesn't ask for your password again until the sign-in expires. Forget deletes it.
 - Without it, your browser's sign-in is now read at most once a song. Before, one link could bring up the password box twice.
@@ -86,7 +88,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...v0.1.3
