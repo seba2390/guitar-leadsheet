@@ -4,6 +4,7 @@ triad and the seventh separately, which madmom's major/minor network can't. MIT;
 its weights come with the package."""
 import hashlib
 import io
+from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 
@@ -56,9 +57,10 @@ def predict(audio_path):
     c = librosa.hybrid_cqt(y, sr=SR, hop_length=HOP, bins_per_octave=36, n_bins=288,
                            fmin=librosa.note_to_hz("F#0"), tuning=None)
     c = np.abs(c).T.astype(np.float32)
-    outs = []
-    with one_at_a_time, torch.no_grad():
-        for net in _models():
+    outs, nets = [], _models()
+    # its networks know CUDA only: on a Mac they stay on the processor, beside those on the graphics card
+    with one_at_a_time if nets[0].use_gpu else nullcontext(), torch.no_grad():
+        for net in nets:
             x = torch.from_numpy(c)
             outs.append(net.inference(x.cuda() if net.use_gpu else x))
     return {"triad": np.mean([o[0] for o in outs], 0), "seventh": np.mean([o[2] for o in outs], 0)}
