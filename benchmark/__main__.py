@@ -18,6 +18,7 @@ def main(cmd="check", *folder):
         if wrong:
             sys.exit("\n".join(["songs.csv not changed:", *wrong]))
         catalog.save(songs)
+        print(f"{intake.keep_links(songs)} links taken out of links.txt")
     if cmd in ("overview", "import"):
         overview.FILE.write_text(overview.text(songs, history), encoding="utf-8")
         print("wrote", overview.FILE)

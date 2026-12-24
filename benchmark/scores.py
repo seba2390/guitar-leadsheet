@@ -7,7 +7,9 @@ from pathlib import Path
 SCORES = Path(__file__).resolve().with_name("scores.csv")
 
 SETS = {"batch1-tuning": "Tuning songs of the first batch, 2026-12-23",
-        "batch1-heldout": "Held-out songs of the first batch, 2026-12-23"}
+        "batch1-heldout": "Held-out songs of the first batch, 2026-12-23",
+        "batch2-tuning": "Tuning songs of the first two batches, 2026-12-24",
+        "batch2-heldout": "Held-out songs of the first two batches, 2026-12-24"}
 METRICS = {"root": "Chord root right (% of time)", "majmin": "Major/minor right (% of time)",
            "sevenths": "Sevenths right (% of time)",
            "key": "Key right (%)", "meter": "Time signature right (%)", "tempo": "Tempo right (%)",

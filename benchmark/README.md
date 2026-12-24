@@ -30,6 +30,12 @@ finds the song by `source_url` in the `.json`, so file names don't matter; `X.gp
 `X.gp.meta.json`, `X.gp.json` or `X.json`. The originals stay where they are. It prints what
 changed, marks with `!` where the two files disagree, and skips what it can't read.
 
+**A song needs a guitar part.** `import` looks for a guitar with six strings or more that plays in at least 5% of the
+bars. Without one there is nothing to compare a guitar lead sheet with: tabs of such songs come with a track
+"@$Chords$@" that nobody plays, and up to 0.1.3 they were scored against that. Such a song is taken off `songs.csv` and
+`links.txt`, and what `data/` has of it goes to `data/no-guitar/`. Of the first 259 songs with a tab 17 left that way.
+The other songs on the list have no tab here yet, so nobody has checked them.
+
 `tabs.py` reads a tab: bars, chords and notes in playing order (repeats, endings and codas followed),
 in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
 
@@ -85,6 +91,7 @@ are still `estimate`; its own files replace them first.
 
 - **Held-out songs are never tuned on.** They are scored for a release, not while trying things out.
   Every time they are scored counts, and is mentioned with the result.
+- **Every song has a guitar part**, which `import` checks. No exceptions by hand.
 - **A song keeps its split.** New even songs are divided equally within each genre and time signature; new extra ones
   are for tuning.
 - **Sets aren't compared with each other.** When songs are added or removed, score the previous

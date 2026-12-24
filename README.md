@@ -87,20 +87,26 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 Measured on whole songs, against a full tab of each lined up with its recording. The held-out songs never guide the engine. The songs, the rules and the scores of every version are in [benchmark/](benchmark/README.md); more songs are being added.
 
-| 0.1.3 | 76 tuning songs | 70 held-out songs |
+| The same 91 tuning songs | 0.1.3 | 0.1.4 |
 |---|---|---|
 | Chord root right (share of time) | 83% | 84% |
-| Major/minor right | 80% | 82% |
-| Sevenths right | 64% | 68% |
-| Key right | 72% | 77% |
-| Time signature right | 76% | 82% |
-| Tempo right (within 4%) | 78% | 74% |
-| Beats (F, within 0.1 s) | 80% | 79% |
-| Bar lines (F, within 0.1 s) | 70% | 76% |
-| Guitar notes (F, within 0.1 s) | 40% | 37% |
-| Notes on the right string | 54% | 49% |
+| Major/minor right | 81% | 84% |
+| Sevenths right | 64% | 71% |
+| Key right | 74% | 79% |
+| Time signature right | 78% | 93% |
+| Tempo right (within 4%) | 77% | 88% |
+| Beats (F, within 0.1 s) | 80% | 84% |
+| Bar lines (F, within 0.1 s) | 72% | 76% |
+| Guitar notes (F, within 0.1 s) | 40% | 63% |
+| Notes on the right string (standard tuning) | 54% | 64% |
+| Notes on the right string and fret (any tuning) | 32% | 49% |
+| Chord shape exactly right (standard tuning) | 8% | 23% |
+| Tuning right | 47% | 56% |
+| Capo right | 80% | 80% |
 
-Most songs have a whole band. Notes are the hardest part there: distorted guitars above all, and other instruments that are taken for the guitar. Songs in 6/8 and 12/8 are often read as 3/4 in 0.1.3, and 5/4 and 7/4 are not looked for; both are changed in the version to come.
+These songs were used to choose between methods, so they flatter 0.1.4 a little, though every song was scored with models that never saw its artist. The held-out songs are being scored.
+
+Most songs have a whole band, and telling the guitar's notes from the other players' is the hardest part. The tuning is the other one: drop tunings and capos are seldom heard, and with the wrong tuning few frets can be right, so set it yourself when you know it. Songs in odd or changing time do worse in everything, and slow songs are sometimes read at double speed.
 
 Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker; for a guitar recorded alone a small fitted chooser weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
 

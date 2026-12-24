@@ -9,7 +9,7 @@ from pathlib import Path
 from . import catalog, intake, recordings, tabs
 
 
-def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64", minor=False, sharps=0):
+def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64", minor=False, sharps=0, track="Guitar"):
     """Write a small .gp. A bar: (time, extra xml, chord id or None, [(rhythm id, midi, string, fret, tie)])."""
     masters, bar_xml, voices, beats, notes = [], [], [], [], []
     for i, (time, extra, chord, played) in enumerate(bars):
@@ -36,7 +36,7 @@ def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64
                                ("Em7", "E", '<Degree interval="Seventh" alteration="Minor" omitted="false"/>' + fifth),
                                ("C/G", "G", '<Degree interval="Third" alteration="Major" omitted="false"/>' + fifth)]))
     xml = (f"<GPIF><Score><Title>T</Title><Artist>A</Artist><Album/></Score><MasterTrack><Automations>{marks}"
-           f"</Automations></MasterTrack><Tracks><Track id='0'><Name>Guitar</Name><Property name='CapoFret'><Fret>{capo}"
+           f"</Automations></MasterTrack><Tracks><Track id='0'><Name>{track}</Name><Property name='CapoFret'><Fret>{capo}"
            f"</Fret></Property><Property name='Tuning'><Pitches>{tuning}</Pitches></Property><Items>{items}</Items>"
            f"</Track></Tracks><MasterBars>{''.join(masters)}</MasterBars><Bars>{''.join(bar_xml)}</Bars>"
            f"<Voices>{''.join(voices)}</Voices><Beats>{''.join(beats)}</Beats><Notes>{''.join(notes)}</Notes><Rhythms>"
@@ -159,6 +159,29 @@ class Tabs(unittest.TestCase):
         self.assertEqual((new.meter, new.key, new.bpm, new.traits, new.year), ("3/4", "G major", 60, "file", songs[0].year))
         self.assertEqual(sorted(f.name for f in data.iterdir()), [f"{new.id}.gp", f"{new.id}.json"])
         self.assertEqual(sum("skipped" in x for x in lines), 2)
+
+    def test_a_song_without_a_guitar_is_left_out(self):
+        note, rest = ("4/4", "", 0, [G]), ("4/4", "", 0, [])
+        share = lambda bars, **more: tabs.guitar_share(tabs.read(gp(self.dir / "t.gp", bars, **more)))
+        self.assertEqual(share([note, note, rest, rest]), 0.5)
+        self.assertEqual(share([note] * 4, track="@$Chords$@"), 0.0)       # what a tab without guitar comes with
+        self.assertEqual(share([note] * 4, tuning="33 38 43 50 55"), 0.0)  # five strings
+        (self.dir / "t.gp").unlink()
+        some = [s for s in catalog.load() if s.split == "tuning"][:4]
+        urls = ["https://tabs.ultimate-guitar.com/tab/{}/{}-official-1".format(*s.id.split("-", 1)) for s in some]
+        for s, url, (bars, track) in zip(some, urls, [([note] * 4, "Guitar"), ([note] * 4, "@$Chords$@"), ([note] + [rest] * 39, "Guitar")]):
+            gp(self.dir / f"{s.id}.gp", bars, track=track)
+            (self.dir / f"{s.id}.json").write_text(json.dumps({"source_url": url}))
+        data, links = self.dir / "data", self.dir / "links.txt"
+        data.mkdir()
+        (data / f"{some[1].id}.gp").write_text("from an earlier import")
+        kept, lines = intake.take(some, self.dir, data)
+        self.assertEqual([s.id for s in kept], [some[0].id, some[3].id])
+        self.assertEqual(sum("REMOVED" in x for x in lines), 2)
+        self.assertEqual(sorted(f.name for f in data.iterdir()), sorted([f"{some[0].id}.gp", f"{some[0].id}.json", "no-guitar"]))
+        links.write_text("\n".join(urls) + "\n")
+        self.assertEqual((intake.keep_links(kept, links), links.read_text().split()), (2, [urls[0], urls[3]]))
+        self.assertEqual(intake.keep_links(kept, links), 0)
 
     def test_recordings(self):
         song = next(s for s in catalog.load() if s.id == "eagles-hotel-california")

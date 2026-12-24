@@ -148,7 +148,7 @@ def main():
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value")
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--record", metavar="VERSION", help="don't run: keep the results of --tag as this version's scores")
-    ap.add_argument("--batch", default="batch1")
+    ap.add_argument("--batch", default="batch2")
     a = ap.parse_args()
     if a.record:
         return record(a.tag, a.record, a.batch)

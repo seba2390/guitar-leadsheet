@@ -1,0 +1,49 @@
+# For agents working on this repository
+
+Leadsheet turns a recording into a guitar lead sheet. `leadsheet/` is the engine (Python), `app/` the desktop
+app (Rust, GPUI), `benchmark/` the songs it is measured on and the training of its models. The README explains
+how the engine works, [benchmark/README.md](benchmark/README.md) the benchmark; read that one before you touch a score.
+
+## Never commit
+
+The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benchmark/links.txt`, `benchmark/data/`,
+and the names of people's machines stay out of it. Never fetch tabs from Ultimate Guitar: the maintainer supplies the files.
+
+## Adding songs to the benchmark
+
+1. `python -m benchmark import DIR` takes in a folder of `X.gp` or `X.gpx`, each with its `X.gp.meta.json`.
+   **Every song must have a real guitar part**, and the import checks it: a guitar with six strings or more that plays
+   in at least 5% of the bars (`tabs.guitar_share`, `tabs.LITTLE`). Ultimate Guitar adds a track `@$Chords$@` to tabs
+   without a guitar; nobody plays it, so it doesn't count. A song that fails is taken off `songs.csv` and
+   `links.txt`, and its files go to `benchmark/data/no-guitar/`. Don't put it back, and don't work around the check.
+2. `python -m benchmark audio` finds the recording. Only a song whose recording is `confirmed` may be scored. If
+   YouTube asks whether you are a person, stop and try another day.
+3. Read what the import prints: `!` marks doubts, `REMOVED` the songs that left the list.
+4. Run the tests below, and score the previous version again on the new list before comparing versions.
+
+A song on the list whose traits are still `estimate` has no tab here yet, so its guitar part is not checked either.
+
+## Scores and training
+
+- Held-out songs are scored for a release only. Never tune on them, and never look at them one by one to decide what
+  to improve: study the tuning songs for that. Say every time they were scored.
+- A tuning song is scored with models that never saw its artist (the five-fold models of `benchmark/train_*.py`).
+- Compare versions on the same songs, with `python -m benchmark.compare OLD NEW`. A score may fall by about a point
+  only if others gain several; name each such trade.
+- Retrain in the order given in benchmark/README.md: each model learns from what the ones before it make of the songs.
+- A song must still take only a few minutes on a laptop.
+
+## Tests
+
+```bash
+for t in leadsheet/test_*.py benchmark/test_*.py; do python -m unittest "$(echo "${t%.py}" | tr / .)"; done
+python -m benchmark check
+cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+```
+
+`benchmark/OVERVIEW.md` is generated (`python -m benchmark overview`); never edit it by hand.
+
+## Releasing
+
+Work on `main`. Describe the changes under `## [Unreleased]` in CHANGELOG.md, then run `app/script/release.sh X.Y.Z`
+(first with `--dry-run`); GitHub builds and publishes the rest. Only release when the maintainer asks for it.

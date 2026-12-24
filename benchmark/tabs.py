@@ -1,5 +1,6 @@
 """Read a Guitar Pro file (.gp of version 7 and 8, .gpx of version 6) into what the engine is measured on: bars, chords and notes, in
 the order they are played and in seconds of the tab's own tempo."""
+import bisect
 import math
 import re
 import statistics
@@ -457,8 +458,12 @@ def tuning(pitches):
     return "drop" if len(set(d[1:])) == 1 and d[0] == d[1] - 2 and d[1] <= 0 else "open/other"
 
 
+LITTLE = 0.05  # a guitar heard in fewer of the bars than this is no guitar part
+
+
 def main_guitar(tab):
-    """The guitar that plays in the most bars. Tabs write other instruments on six strings too."""
+    """The guitar that plays in the most bars, or None. Tabs write other instruments on six strings too, and
+    where a song has no guitar they come with a track "@$Chords$@" of plain strumming that nobody plays."""
     def bars(t):
         return len({round(n.start, 1) // 2 for n in t.notes})
     sung = r"vocal|vox|voice|sing|choir|@\$"
@@ -467,10 +472,13 @@ def main_guitar(tab):
         if re.search(sung, t.name, re.I) or not t.notes:
             return False
         return t.program in range(24, 32) if t.program is not None else not re.search(other, t.name, re.I)
-    tracks = [t for t in tab.tracks if len(t.tuning) >= 6 and all(t.tuning)]
-    guitars = [t for t in tracks if guitar(t)]
-    named = [t for t in tracks if "Chords" in t.name]
-    return max(guitars, key=bars) if guitars else (named or tracks or [None])[0]
+    return max((t for t in tab.tracks if len(t.tuning) >= 6 and all(t.tuning) and guitar(t)), key=bars, default=None)
+
+
+def guitar_share(tab):
+    """In how many of the bars its main guitar plays, 0 to 1."""
+    g, starts = main_guitar(tab), [b.start for b in tab.bars]
+    return len({bisect.bisect_right(starts, n.start + 0.01) for n in g.notes}) / len(starts) if g else 0.0
 
 
 def traits(tab):

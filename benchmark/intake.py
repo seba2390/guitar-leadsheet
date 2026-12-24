@@ -1,4 +1,5 @@
-"""Take in the .gp (or .gpx) and .json of songs: copy them to data/ and replace the estimates in songs.csv."""
+"""Take in the .gp (or .gpx) and .json of songs: copy them to data/ and replace the estimates in songs.csv.
+A song whose tab has no guitar part leaves the list, and its link links.txt."""
 import json
 import re
 import shutil
@@ -6,6 +7,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import catalog, tabs
+
+LINKS = Path(__file__).resolve().with_name("links.txt")
 
 
 def _json_of(gp):
@@ -40,8 +43,29 @@ def true_key(tab, meta):
     return (a if fit_a > fit_b else b), abs(fit_a - fit_b) > 0.15
 
 
+def put_aside(sid, data=catalog.DATA):
+    """Move what data/ has of a song that left the list to data/no-guitar/."""
+    aside = data / "no-guitar"
+    for f in [f for f in data.glob(f"{sid}.*") if f.is_file()]:
+        aside.mkdir(exist_ok=True)
+        f.replace(aside / f.name)
+
+
+def keep_links(songs, file=LINKS):
+    """Take the links of songs that aren't on the list out of links.txt. Returns how many those were."""
+    if not file.exists():
+        return 0
+    listed = {s.id for s in songs}
+    lines = file.read_text(encoding="utf-8").splitlines()
+    kept = [x for x in lines if song_id(x) is None or song_id(x) in listed]
+    if len(kept) < len(lines):
+        file.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    return len(lines) - len(kept)
+
+
 def take(songs, folder, data=catalog.DATA):
-    """(the songs with what their files say, one line per file). Files keep their place in `folder`."""
+    """(the songs with what their files say, one line per file). Files keep their place in `folder`.
+    A song without a guitar part is left out: there is nothing in its tab to compare a guitar lead sheet with."""
     songs, lines = {s.id: s for s in songs}, []
     for gp in sorted(f for f in Path(folder).expanduser().iterdir() if f.suffix in (".gp", ".gpx")):
         info = _json_of(gp)
@@ -55,6 +79,13 @@ def take(songs, folder, data=catalog.DATA):
                 lines.append(f"{gp.name}: skipped, not in songs.csv")
                 continue
             tab = tabs.read(gp)
+            share = tabs.guitar_share(tab)
+            if share < tabs.LITTLE:
+                put_aside(sid, data)
+                del songs[sid]
+                lines.append(f"{sid}: REMOVED from the list, " + (f"a guitar plays in only {100 * share:.0f}% of the bars"
+                                                                  if share else "no guitar with six strings in the tab"))
+                continue
             found = tabs.traits(tab)
             found["key"], key_sure = true_key(tab, meta)
             chords_sure = tabs.sure_chords(tab) is not None
