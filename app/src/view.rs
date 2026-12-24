@@ -367,7 +367,7 @@ impl AppView {
                          environment in Leadsheet's own folder, and everything runs on this \
                          computer. You can remove it again in Settings.",
                         if pipeline::engine_outdated() {
-                            "This version has new, more accurate models: set them up once more. \
+                            "This version needs a newer engine: set it up once more. \
                              Your songs are kept. "
                         } else {
                             ""

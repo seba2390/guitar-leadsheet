@@ -271,7 +271,7 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
         Command::new(&py)
             .args([
                 "-c",
-                "import demucs, madmom, beat_this, lv_chordia, soundfile; print('ok')",
+                "import demucs, madmom, beat_this, lv_chordia, soundfile, yt_dlp_ejs, deno; print('ok')",
             ])
             .current_dir(&code),
         tx,

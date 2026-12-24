@@ -45,7 +45,7 @@ pub enum Kind {
 const MB: u64 = 1_000_000;
 
 /// What setup puts into the engine's folder.
-pub const ENGINE: [Part; 10] = [
+pub const ENGINE: [Part; 11] = [
     Part {
         kind: Kind::Separation,
         name: "Demucs 4.1",
@@ -126,7 +126,15 @@ pub const ENGINE: [Part; 10] = [
         note: "Reads YouTube and Instagram links",
         link: "https://github.com/yt-dlp/yt-dlp",
         license: "Unlicense",
-        size: Some(25 * MB),
+        size: Some(40 * MB),
+    },
+    Part {
+        kind: Kind::Library,
+        name: "Deno",
+        note: "Runs the scripts YouTube asks for before it gives a recording's sound",
+        link: "https://deno.com",
+        license: "MIT",
+        size: Some(80 * MB),
     },
 ];
 

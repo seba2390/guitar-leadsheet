@@ -12,4 +12,4 @@ safetensors         # Dettato's weights
 scipy
 certifi
 soundfile
-yt-dlp            # YouTube / Instagram links
+yt-dlp[default,deno]    # YouTube / Instagram links; YouTube's formats need its challenge solver and Deno to run it

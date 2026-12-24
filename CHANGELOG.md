@@ -5,6 +5,9 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **YouTube links**: a link no longer fails with "Requested format is not available" when YouTube asks for a sign-in. The engine now comes with what yt-dlp needs to read YouTube's formats (its challenge solver, and Deno to run it).
+- The engine has to be set up once more after this update. Your songs are kept.
+
 ## [0.1.4] - 2026-12-24
 
 A redesigned song page that shows the whole song at a glance, and plays it.
