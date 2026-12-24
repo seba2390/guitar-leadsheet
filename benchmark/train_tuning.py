@@ -1,12 +1,12 @@
-"""Train the app's tuning finder (leadsheet/tuningfinder.py): on SynthTab's guitars, then on the tuning songs.
+"""Train the app's tuning finder (leadsheet/tuningfinder.py): on SynthTab's guitars, then on the train songs.
 
     python -m benchmark.train_tuning            five-fold check, by artist: how often is the tuning right?
     python -m benchmark.train_tuning --save     learn from all of them and write leadsheet/data/tuning.npz
 
 Every guitar is moved up or down at random, so that no pitch is more common in itself. Our own songs, moved in
 the same way, then show it what real recordings sound like. Run it after benchmark.synthtab, and after
-benchmark.run has heard the songs and benchmark.train_notes has made its five models; held-out songs are never
-opened. It takes a few minutes with a graphics card.
+benchmark.run has heard the songs and benchmark.train_notes has made its five models; validation and test songs
+are never opened. It takes a few minutes with a graphics card.
 """
 import argparse
 import multiprocessing
@@ -183,7 +183,7 @@ def main():
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
-    known = [s for s in catalog.load() if s.split == "tuning" and s.traits == "file" and (run.RUNS / s.id / "timing.npz").exists()]
+    known = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         songs = [s for s in pool.map(_look, known, chunksize=1) if s]
@@ -194,6 +194,7 @@ def main():
     print(f"{len(songs)} songs, {len(made[0])} guitars of SynthTab's", flush=True)
     if args.save:
         np.savez_compressed(finder.WEIGHTS, **arrays(learn(songs)))
+        catalog.keep_learned("tuning_model", known)
         return print("wrote", finder.WEIGHTS)
     right, strings = {}, {}
     for k in range(FOLDS):

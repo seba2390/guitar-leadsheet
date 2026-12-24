@@ -4,7 +4,7 @@
     python -m benchmark.train_voicing --save     train on all of the songs and write leadsheet/data/voicing.pt
 
 Run it after benchmark.run has heard the songs and benchmark.train_fingering has made its five models;
-held-out songs are never opened.
+validation and test songs are never opened.
 """
 import argparse
 import multiprocessing
@@ -91,7 +91,7 @@ def main():
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
     args = ap.parse_args()
-    songs = [s for s in catalog.load() if s.split == "tuning" and s.traits == "file" and (run.RUNS / s.id / "timing.npz").exists()]
+    songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         found = [f for f in pool.map(_look, songs, chunksize=1) if f]
@@ -99,6 +99,7 @@ def main():
     write = lambda file, net: torch.save({k: v.half() if v.is_floating_point() else v for k, v in net.state_dict().items()}, file)
     if args.save:
         write(voicing.WEIGHTS, train(found))
+        catalog.keep_learned("shape_model", songs)
         return print("wrote", voicing.WEIGHTS)
     losses = []
     for k in range(FOLDS):

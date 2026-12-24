@@ -85,9 +85,9 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 ## Accuracy
 
-Measured on whole songs, against a full tab of each lined up with its recording. The held-out songs never guide the engine. The songs, the rules and the scores of every version are in [benchmark/](benchmark/README.md); more songs are being added.
+Measured on whole songs, against a full tab of each lined up with its recording. The songs are split into train, validation and test; the test songs never guide the engine. The songs, the rules and the scores of every version are in [benchmark/](benchmark/README.md); more songs are being added.
 
-| The same 91 tuning songs | 0.1.3 | 0.1.4 |
+| The same 91 train and validation songs | 0.1.3 | 0.1.4 |
 |---|---|---|
 | Chord root right (share of time) | 83% | 84% |
 | Major/minor right | 81% | 84% |
@@ -104,7 +104,7 @@ Measured on whole songs, against a full tab of each lined up with its recording.
 | Tuning right | 47% | 56% |
 | Capo right | 80% | 80% |
 
-These songs were used to choose between methods, so they flatter 0.1.4 a little, though every song was scored with models that never saw its artist. The held-out songs have not been scored with 0.1.4.
+These songs were used to choose between methods, so they flatter 0.1.4 a little, though every song was scored with models that never saw its artist. The test songs have not been scored with 0.1.4.
 
 Most songs have a whole band, and telling the guitar's notes from the other players' is the hardest part. The tuning is the other one: drop tunings and capos are seldom heard, and with the wrong tuning few frets can be right, so set it yourself when you know it. Songs in odd or changing time do worse in everything, and slow songs are sometimes read at double speed.
 

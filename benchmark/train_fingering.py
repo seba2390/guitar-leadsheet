@@ -1,4 +1,4 @@
-"""Train the app's fingering model (leadsheet/fingering.py) on SynthTab's tabs, then on the tabs and recordings of the tuning songs.
+"""Train the app's fingering model (leadsheet/fingering.py) on SynthTab's tabs, then on the tabs and recordings of the train songs.
 
     python -m benchmark.train_fingering            five-fold check, by artist: how often is the string right?
     python -m benchmark.train_fingering --save     train on all of them and write leadsheet/data/fingering.pt
@@ -9,7 +9,7 @@ is the engine's own notes of the recordings, with and without MuScriptor's help,
 them; the rest is the tabs' guitars with the tab's other players mixed in, notes left out and false ones added,
 each with the sound of a real note of that pitch on that string.
 Run it after benchmark.synthtab, and after benchmark.run has heard the songs and benchmark.train_notes has made its five
-models; held-out songs are never opened. It takes ten minutes with a graphics card.
+models; validation and test songs are never opened. It takes ten minutes with a graphics card.
 """
 import argparse
 import hashlib
@@ -213,7 +213,7 @@ def main():
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
     args = ap.parse_args()
-    known = [s for s in catalog.load() if s.split == "tuning" and catalog.tab_of(s.id)]
+    known = [s for s in catalog.train_songs() if catalog.tab_of(s.id)]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         songs = [p for p in pool.map(parts, known) if p[1]]
@@ -223,6 +223,7 @@ def main():
     first = train(synthtab.songs(), **FIRST).state_dict()
     if args.save:
         torch.save({k: v.half() for k, v in train(songs, recordings, first, **THEN).state_dict().items()}, fingering.WEIGHTS)
+        catalog.keep_learned("hand_model", known)
         return print("wrote", fingering.WEIGHTS)
     scores = []
     for k in range(FOLDS):

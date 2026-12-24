@@ -5,7 +5,7 @@ string of each (`fretnet.string_costs`) and of the same pitch in the whole song.
 probability for every note. It learned from lists of notes like the ones it gets: other players' notes
 in between, some of the guitarist's missing. A guitarist plays a pitch on one string nearly all through
 a song, so the answers for a pitch are then averaged over the song.
-`python -m benchmark.train_fingering` trains it, on the tuning songs only.
+`python -m benchmark.train_fingering` trains it, on the train songs only.
 """
 import sys
 from contextlib import nullcontext

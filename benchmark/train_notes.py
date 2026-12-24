@@ -5,7 +5,7 @@
 
 A note is right when anyone but the singer plays it in the tab. It learns from every song twice, with and
 without MuScriptor's notes, so that one model serves both. Run it after benchmark.run has heard the songs;
-held-out songs are never opened.
+validation and test songs are never opened.
 """
 import argparse
 import multiprocessing
@@ -97,13 +97,14 @@ def main():
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
     args = ap.parse_args()
-    songs = [s for s in catalog.load() if s.split == "tuning" and s.traits == "file" and (run.RUNS / s.id / "timing.npz").exists()]
+    songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         found = sum(pool.map(_look, songs, chunksize=1), [])
     print(f"{len(found)} songs, with and without MuScriptor, {sum(len(s[2]) for s in found)} notes heard", flush=True)
     if args.save:
         np.savez_compressed(notechooser.WEIGHTS, **learn(found))
+        catalog.keep_learned("note_model", songs)
         return print("wrote", notechooser.WEIGHTS)
     with spawn.Pool(FOLDS) as pool:
         done = sum(pool.map(check, [(k, found) for k in range(FOLDS)], chunksize=1), [])

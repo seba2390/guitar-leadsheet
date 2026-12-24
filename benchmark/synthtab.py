@@ -2,7 +2,7 @@
 
     python -m benchmark.synthtab all_jams.zip     read its tabs into benchmark/data/synthtab.pkl
 
-The tabs of the tuning songs are too few to learn how guitarists play. SynthTab has the tabs of some 20,000
+The tabs of the train songs are too few to learn how guitarists play. SynthTab has the tabs of some 20,000
 songs (https://synthtab.dev, "tablature" in JAMS format, CC BY-NC 4.0). They have no recordings of real bands.
 What the engine would hear is made up: notes go missing, other players' and false ones come in, and each gets
 a chance of being the guitarist's drawn from those that the notes of our recordings got (`Heard`).

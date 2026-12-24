@@ -19,15 +19,22 @@ and the names of people's machines stay out of it. Never fetch tabs from Ultimat
 2. `python -m benchmark audio` finds the recording. Only a song whose recording is `confirmed` may be scored. If
    YouTube asks whether you are a person, stop and try another day.
 3. Read what the import prints: `!` marks doubts, `REMOVED` the songs that left the list.
-4. Run the tests below, and score the previous version again on the new list before comparing versions.
+4. Update the statistics: `benchmark/train/data_statistics.md`, `benchmark/validation/data_statistics.md` and
+   `benchmark/test/data_statistics.md` say how genres, time signatures, keys, tempos, tunings, capos and decades are
+   spread in each split. **They must be updated whenever songs are added, removed or changed**: the import does it, and
+   after any other change to `songs.csv` run `python -m benchmark overview`. Commit them with `songs.csv`.
+5. Run the tests below, and score the previous version again on the new list before comparing versions.
 
 A song on the list whose traits are still `estimate` has no tab here yet, so its guitar part is not checked either.
 
 ## Scores and training
 
-- Held-out songs are scored for a release only. Never tune on them, and never look at them one by one to decide what
-  to improve: study the tuning songs for that. Say every time they were scored.
-- A tuning song is scored with models that never saw its artist (the five-fold models of `benchmark/train_*.py`).
+- Every song is in one split, `train`, `validation` or `test` (`split` in `songs.csv`); benchmark/README.md explains them.
+- Models learn from train songs only. Study those one by one to decide what to improve.
+- Validation songs choose between versions, by their averages. Never learn from them.
+- Test songs are scored for a release only (`--set test`). Never tune on them, and never look at them one by one. Say
+  every time they were scored.
+- A train song is scored with models that never saw its artist (the five-fold models of `benchmark/train_*.py`).
 - Compare versions on the same songs, with `python -m benchmark.compare OLD NEW`. A score may fall by about a point
   only if others gain several; name each such trade.
 - Retrain in the order given in benchmark/README.md: each model learns from what the ones before it make of the songs.
@@ -41,7 +48,8 @@ python -m benchmark check
 cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
-`benchmark/OVERVIEW.md` is generated (`python -m benchmark overview`); never edit it by hand.
+`benchmark/OVERVIEW.md` and the three `data_statistics.md` are generated (`python -m benchmark overview`); never edit
+them by hand. A test fails when they are out of date.
 
 ## Releasing
 

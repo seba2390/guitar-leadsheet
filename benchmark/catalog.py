@@ -1,11 +1,14 @@
 """songs.csv: one line per song. The only definition of what is in the benchmark."""
 import csv
+import json
 import re
+from collections import defaultdict
 from dataclasses import dataclass, fields
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SONGS = HERE / "songs.csv"
+LEARNED = HERE / "learned.json"  # which songs each of the app's models learned from, since there is a train split
 DATA = HERE / "data"  # the .gp or .gpx, .json and audio of each song; local, never committed
 
 GENRES = {"rock": "Classic rock", "alt": "Alternative & indie", "metal": "Metal", "punk": "Punk & emo",
@@ -15,7 +18,7 @@ METER_CLASSES = ("4/4", "3/4", "6/8", "odd")
 METERS = {"4/4": "4/4", "2/4": "4/4", "2/2": "4/4", "3/4": "3/4", "6/8": "6/8", "9/8": "6/8", "12/8": "6/8",
           "5/4": "odd", "7/4": "odd", "7/8": "odd", "mixed": "odd"}
 TUNINGS = ("standard", "half-step down", "whole-step down", "lower", "drop", "open/other", "7 or 8 strings")
-SPLITS = ("tuning", "heldout")
+SPLITS = ("train", "validation", "test")
 PARTS = ("even", "extra")
 UNSCORED = ("", "key", "chords", "key chords")
 TRAITS = ("estimate", "file")
@@ -41,7 +44,7 @@ class Song:
     bpm: int          # of the beat that is felt: the dotted quarter in 6/8 and 12/8
     tuning: str       # one of TUNINGS
     capo: str         # "yes" or "no"
-    split: str        # "tuning": may guide the engine. "heldout": only ever scored
+    split: str        # "train": models learn from it. "validation": to choose between versions. "test": for a release
     traits: str       # "estimate": meter to capo are from memory. "file": read from the song's .gp
     unscored: str = ""  # what its files don't say for sure: "key", "chords", "key chords" or ""
     part: str = "even"  # "even": picked to spread every trait. "extra": more songs, mostly to learn from
@@ -88,6 +91,25 @@ def load(path=SONGS):
         return [Song(**{**r, "year": int(r["year"]) if r["year"] else None, "bpm": int(r["bpm"])}) for r in rows]
 
 
+def train_songs():
+    """The songs that models may learn from: those of the train split whose own files are here."""
+    return [s for s in load() if s.split == "train" and s.traits == "file"]
+
+
+def learned(path=LEARNED):
+    """{model: the ids of the songs it learned from}. A model that isn't in it is older than the split."""
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def keep_learned(model, songs, path=LEARNED):
+    """Write down what a model of the app learned from. It belongs in the same commit as the model."""
+    wrong = [s.id for s in songs if s.split != "train"]
+    if wrong:
+        raise ValueError(f"{model} learned from songs outside the train split: {', '.join(wrong)}")
+    lines = [f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted({**learned(path), model: sorted(s.id for s in songs)}.items())]
+    path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+
+
 def save(songs, path=SONGS):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -116,4 +138,8 @@ def problems(songs):
             out.append(f"{s.id}: year can't be {s.year}")
         if not s.artist or not s.title:
             out.append(f"{s.id}: needs an artist and a title")
+    splits = defaultdict(set)
+    for s in songs:
+        splits[s.artist].add(s.split)
+    out += [f"{artist}: in both train and validation" for artist, of in splits.items() if {"train", "validation"} <= of]
     return out

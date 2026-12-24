@@ -30,7 +30,7 @@ def made(meter="4/4", beat=0.5, count=4):
               "meter_label": meter, "key": "G major", "shapes": [], "chords": [(a + 2, b + 2, x) for a, b, x in chords],
               "notes": [{"start": n.start + 2, "end": n.end + 2, "pitch": n.midi, "string": 2, "fret": 0} for n in notes],
               "open": tabs.STANDARD, "capo": 0}
-    song = catalog.Song("a-b", "A", "B", "rock", None, meter, "G major", round(60 / beat), "standard", "no", "tuning", "file")
+    song = catalog.Song("a-b", "A", "B", "rock", None, meter, "G major", round(60 / beat), "standard", "no", "train", "file")
     return song, tab, fit, result
 
 

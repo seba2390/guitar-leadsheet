@@ -2,11 +2,11 @@
 
     python -m benchmark.train_shapes            train it and write leadsheet/data/shapes.pt
 
-The tuning songs only lend it how sure the engine is of right and wrong notes. They were tried for practice
+The train songs only lend it how sure the engine is of right and wrong notes. They were tried for practice
 too: they are so few that it learned them by heart and did worse on other songs. So there is no five-fold check,
 and `benchmark.run --set tuning --opt tuning=tab` scores what is written here. Run it after benchmark.synthtab,
-and after benchmark.run has heard the songs and benchmark.train_notes has made its models; held-out songs are
-never opened. It takes half an hour with a graphics card.
+and after benchmark.run has heard the songs and benchmark.train_notes has made its models; validation and test
+songs are never opened. It takes half an hour with a graphics card.
 """
 import argparse
 import multiprocessing
@@ -215,7 +215,7 @@ def main():
     ap.add_argument("--steps", type=int, default=STEPS)
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
-    known = [s for s in catalog.load() if s.split == "tuning" and s.traits == "file" and (run.RUNS / s.id / "timing.npz").exists()]
+    known = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         ours = [s for s in pool.map(train_tuning._look, known, chunksize=1) if s]
@@ -226,6 +226,7 @@ def main():
     apart = slice(None, None, 50)
     net = train([s for i, s in enumerate(songs) if i % 50], heard, args.steps).cpu()
     torch.save({k: v.half() for k, v in net.state_dict().items()}, shapenet.WEIGHTS)
+    catalog.keep_learned("shape_net", known)
     print(f"the whole shape right in songs it didn't practise on: {100 * right(songs[apart], heard, net):.1f}% of the chords; wrote",
           shapenet.WEIGHTS)
 

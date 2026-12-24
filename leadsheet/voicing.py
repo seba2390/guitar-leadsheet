@@ -5,7 +5,7 @@ how likely the main guitar holds it there: from how long and how clearly it soun
 octave or a twelfth below it, the chord's name, and what happens wherever else the song has this chord
 or one that sounds like it. The shape is then the one, of all that a hand can hold, that is expected to
 share the most pitches with the guitarist's, on the strings where the notes were placed.
-`python -m benchmark.train_voicing` trains the network, on the tuning songs only.
+`python -m benchmark.train_voicing` trains the network, on the train songs only.
 """
 from collections import Counter, defaultdict
 from functools import lru_cache

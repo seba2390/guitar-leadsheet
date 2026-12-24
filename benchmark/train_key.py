@@ -1,9 +1,9 @@
-"""Learn the weights of the app's key finder (leadsheet/keyfinder.py) from the tuning songs.
+"""Learn the weights of the app's key finder (leadsheet/keyfinder.py) from the train songs.
 
     python -m benchmark.train_key            five-fold check, by artist: how often is the key right?
     python -m benchmark.train_key --save     learn from all of them and write leadsheet/data/key.json
 
-Run it after benchmark.run has heard the songs; held-out songs are never opened.
+Run it after benchmark.run has heard the songs; validation and test songs are never opened.
 """
 import argparse
 import json
@@ -62,7 +62,7 @@ def main():
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
-    songs = [s for s in catalog.load() if s.split == "tuning" and s.traits == "file" and "key" not in s.unscored.split()
+    songs = [s for s in catalog.train_songs() if "key" not in s.unscored.split()
              and (run.RUNS / s.id / "feat_key.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
@@ -70,6 +70,7 @@ def main():
     write = lambda file, w: file.write_text(json.dumps({"weights": [round(float(x), 5) for x in w]}) + "\n")
     if args.save:
         write(keyfinder.WEIGHTS, learn(found))
+        catalog.keep_learned("key_weights", songs)
         return print(f"learned from {len(found)} songs, wrote", keyfinder.WEIGHTS)
     right = 0
     for k in range(FOLDS):

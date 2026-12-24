@@ -8,6 +8,8 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
 | `scores.csv` | One line per score of a version: date, version, set, metric, value. Lines are only added. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
+| `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
+| `learned.json` | Which songs each of the app's models learned from. Written by `train_*.py --save`. |
 | `results/` | What each scored version got on every song, one file per run. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
@@ -15,13 +17,14 @@ The songs the engine is measured on, what they are like, and how each version sc
 
 ```bash
 python -m benchmark             # check both files and print the balance
-python -m benchmark overview    # rewrite OVERVIEW.md
+python -m benchmark overview    # rewrite OVERVIEW.md and the data_statistics.md of each split
 python -m benchmark missing     # songs whose files aren't in data/ yet
 python -m benchmark import DIR  # take in the .gp, .gpx and .json files of a folder
 python -m benchmark audio       # find, check and keep the recording of each of them
 python -m benchmark fetch       # get the recordings already found, on another machine
-python -m benchmark.run         # run the engine on every song and score it
+python -m benchmark.run         # run the engine on the train and validation songs and score it
 benchmark/spark.sh HOST --jobs 14 --tag NAME   # the same on a DGX Spark
+python -m benchmark.run --set test             # the test songs: for a release only
 python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align benchmark.test_score
 ```
 
@@ -58,14 +61,31 @@ with a capo from one that isn't. `string` and `voicing` are of the songs in stan
 they always were; `fret` and `shape` are the same of every six-string guitar. `--opt tuning=tab` tells the engine
 the tab's tuning, which shows what not knowing it costs.
 
+## Train, validation and test
+
+| Split | What it is for | Which models score it |
+|---|---|---|
+| `train` | The models learn from these songs, and these are the ones to study one by one. | Five-fold ones that never saw the artist. |
+| `validation` | To choose between versions, settings and models. No model learns from them. | The app's own. |
+| `test` | To say how good a release is. Scored for a release only, never to choose anything. | The app's own. |
+
+An artist is never in both train and validation. Many artists of test songs also have songs in train, as the test songs
+were picked first, by song. Validation is a fifth of what was not test, picked on 2026-12-24 to be like the rest in
+genre, time signature, tuning, capo and mode, without looking at scores.
+
+**The models in the app are older than this split** (0.1.6 and before): they learned from the validation songs too.
+`learned.json` says which model learned from what, and until a model is in it `benchmark.run` scores the validation
+songs with its five-fold ones, as it does the train songs.
+
 ## Training
 
-`train_*.py` make the small models in `leadsheet/data/` from the tuning songs, and some first from the 20,000 tabs
+`train_*.py` make the small models in `leadsheet/data/` from the train songs, and some first from the 20,000 tabs
 of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m benchmark.synthtab all_jams.zip` reads them, without
 the songs on our list). Each learns from what the ones before it make of the songs, so the order is: `train_notes`,
 `train_chords`, `train_key`, `train_tuning`, `train_fingering`, `train_shapes`, `train_voicing`. Without `--save` they
-make five models, each without a fifth of the artists, and those score the tuning songs: nothing is scored with a
+make five models, each without a fifth of the artists, and those score the train songs: nothing is scored with a
 model that saw the artist. `train_shapes` has only SynthTab to learn from and so needs one model.
+`--save` learns from all train songs, writes the app's model and puts the songs in `learned.json`: commit both together.
 
 ## Columns of songs.csv
 
@@ -79,7 +99,7 @@ model that saw the artist. `train_shapes` has only SynthTab to learn from and so
 | `key` | As it sounds, not as fingered with a capo. |
 | `bpm` | Of the beat that is felt: the dotted quarter in 6/8 and 12/8. |
 | `tuning`, `capo` | Of the main guitar. |
-| `split` | `tuning` or `heldout`, see below. |
+| `split` | `train`, `validation` or `test`, see above. |
 | `traits` | `estimate`: meter to capo were filled in from memory or from Wikipedia. `file`: read from the song's `.gp`. |
 | `unscored` | `key`, `chords` or both: the song's own files don't settle it, so it isn't scored. |
 | `part` | `even`: one of the 1,200 picked to spread every trait. `extra`: the rest, mostly 4/4 in standard tuning, there mainly to learn from. |
@@ -89,11 +109,12 @@ are still `estimate`; its own files replace them first.
 
 ## Rules
 
-- **Held-out songs are never tuned on.** They are scored for a release, not while trying things out.
+- **Test songs never guide anything.** They are scored for a release, not while trying things out.
   Every time they are scored counts, and is mentioned with the result.
 - **Every song has a guitar part**, which `import` checks. No exceptions by hand.
-- **A song keeps its split.** New even songs are divided equally within each genre and time signature; new extra ones
-  are for tuning.
+- **Models learn from train songs only**, and validation chooses between them.
+- **A song keeps its split.** A new song goes where its artist's train or validation songs are. Of new artists, half of
+  the even songs go to test, equally within each genre and time signature; of the rest a fifth goes to validation.
 - **Sets aren't compared with each other.** When songs are added or removed, score the previous
   version again on the new list, so that the timeline compares like with like.
 - **The two parts are scored apart**, so that the many extra 4/4 songs don't hide how the rarer kinds do.

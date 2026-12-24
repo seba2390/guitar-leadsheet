@@ -3,7 +3,7 @@
 A guitar gives them away: nothing sounds below its lowest string, some pitches are open strings and are
 played far more than others, and guitarists play in the chords that lie well under the hand. A small
 network learned how that sounds from thousands of tabs of the SynthTab collection, moved up and down at
-random and with other players' and false notes put in as a listener hears them, and then from the tuning
+random and with other players' and false notes put in as a listener hears them, and then from the train
 songs (benchmark/train_tuning.py). A song seldom settles it alone, so what is usual counts too.
 
 A recording can't tell a guitar tuned down with a capo from one that isn't. What is found is what the open

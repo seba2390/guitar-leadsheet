@@ -146,7 +146,7 @@ class Tabs(unittest.TestCase):
             self.assertEqual(tabs.tuning(pitches), name)
 
     def test_import(self):
-        songs = [next(s for s in catalog.load() if s.split == "tuning")]
+        songs = [next(s for s in catalog.load() if s.split == "train")]
         artist, title = songs[0].id.split("-", 1)
         gp(self.dir / "some name.gp", [("3/4", "", 0, [(2, 55, 3, 0, False)])], sharps=1)
         url = f"https://tabs.ultimate-guitar.com/tab/{artist}/{title}-official-1"
@@ -167,7 +167,7 @@ class Tabs(unittest.TestCase):
         self.assertEqual(share([note] * 4, track="@$Chords$@"), 0.0)       # what a tab without guitar comes with
         self.assertEqual(share([note] * 4, tuning="33 38 43 50 55"), 0.0)  # five strings
         (self.dir / "t.gp").unlink()
-        some = [s for s in catalog.load() if s.split == "tuning"][:4]
+        some = [s for s in catalog.load() if s.split == "train"][:4]
         urls = ["https://tabs.ultimate-guitar.com/tab/{}/{}-official-1".format(*s.id.split("-", 1)) for s in some]
         for s, url, (bars, track) in zip(some, urls, [([note] * 4, "Guitar"), ([note] * 4, "@$Chords$@"), ([note] + [rest] * 39, "Guitar")]):
             gp(self.dir / f"{s.id}.gp", bars, track=track)

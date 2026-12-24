@@ -1,8 +1,9 @@
 """Run the engine on every song whose recording is confirmed, and score it against the tab.
 
-    python -m benchmark.run --jobs 8                       # the usual settings
-    python -m benchmark.run --set tuning --tag try --opt w_lv=3
-    python -m benchmark.run --set tuning --tag known --opt tuning=tab      # what if the tuning were known?
+    python -m benchmark.run --jobs 8                       # the train and validation songs, the usual settings
+    python -m benchmark.run --set validation --tag try --opt w_lv=3
+    python -m benchmark.run --set train --tag known --opt tuning=tab       # what if the tuning were known?
+    python -m benchmark.run --set test --tag release       # for a release only
 
 The networks' outputs are kept in data/runs/<id>, so a second run only decides again (--fresh: listen
 again too). Results: data/results/<tag>.json, one entry per song. Nothing here is committed."""
@@ -81,6 +82,17 @@ def unseen(artist):
             "tuning_model": train_tuning.unseen(artist), "note_model": train_notes.unseen(artist)}
 
 
+def models(song):
+    """The models to score a song with, as engine options: the app's own, but for each that learned from the song the
+    one of its five-fold check that never saw the artist. A model from before there was a train split
+    (catalog.learned) learned from the validation songs too; none ever learned from a test song."""
+    if song.split == "test":
+        return {}
+    learned = catalog.learned()
+    return {k: m for k, m in unseen(song.artist).items()
+            if song.split == "train" or k not in learned or song.id in learned[k]}
+
+
 def known(tab):
     """The tab's own tuning and capo, as an engine option."""
     main = tabs.main_guitar(tab)
@@ -93,8 +105,7 @@ def one(job):
     try:
         (RUNS / song.id).mkdir(parents=True, exist_ok=True)
         tab, fit, tight = lined_up(song.id)
-        if song.split == "tuning":  # the app's own models learned from this song's tab
-            options = {**{k: str(m) for k, m in unseen(song.artist).items()}, **options}
+        options = {**{k: str(m) for k, m in models(song).items()}, **options}
         if options.get("tuning") == "tab":
             options = {**options, **known(tab)}
         result = score.view(analyze(song.id, dict(options)))
@@ -142,7 +153,7 @@ def record(tag, version, batch):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--set", choices=("all", *catalog.SPLITS), default="all")
+    ap.add_argument("--set", choices=catalog.SPLITS, help="train and validation when left out; test only when asked for")
     ap.add_argument("--only", default="", help="songs whose id has this in it, or a file of ids")
     ap.add_argument("--tag", default="last")
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value")
@@ -155,11 +166,11 @@ def main():
     rows, listed = recordings.links(), Path(a.only).read_text().split() if a.only and Path(a.only).is_file() else None
     wanted = lambda sid: sid in listed if listed is not None else a.only in sid
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
-             and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
-    if any(s.split == "tuning" and not all(m.exists() for m in unseen(s.artist).values()) for s in songs):
+             and recordings.audio_of(s.id) and wanted(s.id) and s.split in ([a.set] if a.set else ["train", "validation"])]
+    if any(not m.exists() for s in songs for m in models(s).values()):
         return print("first run python -m benchmark.train_notes, train_fingering, train_chords, "
                      "train_key, train_tuning and train_voicing: "
-                     "a tuning song is scored with models that never saw its artist")
+                     "a song that models learned from is scored with ones that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()
     spawn = multiprocessing.get_context("spawn")

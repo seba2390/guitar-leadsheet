@@ -1,9 +1,9 @@
-"""Learn to name chords (leadsheet/chordnamer.py) from the tabs of the tuning songs.
+"""Learn to name chords (leadsheet/chordnamer.py) from the tabs of the train songs.
 
     python -m benchmark.train_chords            five-fold check, by artist: how good are the names?
     python -m benchmark.train_chords --save     learn from all of them and write leadsheet/data/chords.npz
 
-Run it after benchmark.run has heard the songs; held-out songs are never opened.
+Run it after benchmark.run has heard the songs; validation and test songs are never opened.
 """
 import argparse
 import multiprocessing
@@ -164,7 +164,7 @@ def check(job):
 
 def songs_with_chords():
     from . import run
-    return [s for s in catalog.load() if s.split == "tuning" and s.traits == "file" and "chords" not in s.unscored.split()
+    return [s for s in catalog.train_songs() if "chords" not in s.unscored.split()
             and (run.RUNS / s.id / "timing.npz").exists()]
 
 
@@ -176,9 +176,11 @@ def main():
     args = ap.parse_args()
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        songs = [s for s in pool.map(look, songs_with_chords(), chunksize=1) if s]
+        known = songs_with_chords()
+        songs = [s for s in pool.map(look, known, chunksize=1) if s]
     if args.save:
         np.savez_compressed(chordnamer.WEIGHTS, **learn(songs))
+        catalog.keep_learned("chord_model", known)
         return print(f"learned from {len(songs)} songs, wrote", chordnamer.WEIGHTS)
     with spawn.Pool(FOLDS) as pool:
         rows = sum(pool.map(check, [(k, songs, catalog.DATA / f"chords-fold{k}.npz") for k in range(FOLDS)], chunksize=1), [])
