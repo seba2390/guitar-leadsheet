@@ -1,4 +1,5 @@
-"""Fetching links: when the browser's sign-in is used, and what yt-dlp needs beside it."""
+"""Fetching links: when the browser's sign-in is used, and what yt-dlp needs beside it. And putting the separated
+stretches of a song together again."""
 import re
 import tempfile
 import time
@@ -157,6 +158,26 @@ class Links(unittest.TestCase):
         extras = re.search(r"^yt-dlp\[([^\]]+)\]", listed, re.M)
         self.assertIsNotNone(extras)
         self.assertLessEqual({"default", "deno"}, set(extras.group(1).split(",")))
+
+
+class Overlapped(unittest.TestCase):
+    def test_the_stretches_make_the_whole_song(self):
+        import torch
+
+        class Net:
+            """Gives half of what it hears to the first source, a third to the second, a sixth to the last."""
+            segment, samplerate = 2, 400
+
+            def __call__(self, x):
+                return x[:, None] * torch.tensor([1 / 2, 1 / 3, 1 / 6])[:, None, None]
+
+        for length in (300, 800, 5001):
+            y = torch.randn(2, length)
+            for together in (1, 3):
+                parts = torch.tensor([[0.0, 1, 0], [1, 0, 1]])
+                one, rest = separate._overlapped(Net(), y, parts, "cpu", together)
+                self.assertLess(float((one - y / 3).abs().max()), 1e-5)
+                self.assertLess(float((rest - y * 2 / 3).abs().max()), 1e-5)
 
 
 if __name__ == "__main__":

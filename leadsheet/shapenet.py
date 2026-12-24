@@ -95,18 +95,18 @@ def build(width=384, layers=3, drop=0.15):
 
 
 @lru_cache(maxsize=6)
-def load(path=WEIGHTS):
+def load(path=WEIGHTS, device="cpu"):
     import torch
     net = build()
     net.load_state_dict({k: v.float() for k, v in torch.load(path, map_location="cpu", weights_only=True).items()})
-    return net.eval()
+    return net.to(device).eval()
 
 
 def likely(x, net, many=64):
     """The likeliest shapes of each chord: (chords, many, 6) frets, -1 where muted, and the log of their chances."""
     import torch
     with torch.no_grad():
-        x, known = torch.as_tensor(x), []
+        x, known = torch.as_tensor(x).to(next(net.parameters()).device), []
         for a in range(0, len(x), TOGETHER):  # the last lot is filled up with the chords before it
             lot = x[max(min(a, len(x) - TOGETHER), 0):a + TOGETHER]
             known.append(net.read(lot[None])[0][-len(x[a:a + TOGETHER]):])

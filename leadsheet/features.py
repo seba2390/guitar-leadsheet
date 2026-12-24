@@ -5,8 +5,9 @@ decision: the decisions are made later, jointly, in `chords`, `meter` and
 `voicing`. That keeps the expensive part (the networks) to a single pass and
 lets the cheap part be tuned against the benchmark.
 """
-import warnings
 import os
+import warnings
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -26,15 +27,18 @@ def _cache_npz(path: Path, fn, fresh=False):
 def _save(path, data):
     """Written under another name first, so that stopping halfway leaves no broken file."""
     part = path.with_name(f"{path.stem}.{os.getpid()}.part.npz")
-    np.savez_compressed(part, **data)
+    with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:  # np.savez_compressed takes far longer
+        for k, v in data.items():
+            with z.open(f"{k}.npy", "w", force_zip64=True) as f:
+                np.lib.format.write_array(f, np.asanyarray(v), allow_pickle=False)
     os.replace(part, path)
 
 
 def downbeat_activations(wav: Path, out: Path, fresh=False) -> np.ndarray:
     """madmom RNN beat / downbeat activations, 100 fps, columns (beat, downbeat)."""
     def run():
-        from madmom.features.downbeats import RNNDownBeatProcessor
-        return {"act": RNNDownBeatProcessor()(str(wav)).astype(np.float32)}
+        from . import madnet
+        return {"act": madnet.downbeats(wav).astype(np.float32)}
     return _cache_npz(out / "feat_downbeats.npz", run, fresh)["act"]
 
 
@@ -53,13 +57,15 @@ def merge_beats(a, b, w=0.5):
     return out
 
 
-def chord_potentials(wav: Path, out: Path, fresh=False) -> np.ndarray:
+def chord_potentials(wav: Path, out: Path, fresh=False, device=None) -> np.ndarray:
     """madmom's CNN chord features pushed through its CRF's observation layer:
     per-frame (10 fps) log-softmax over 25 classes in madmom order
     (A..G# major, A..G# minor, N)."""
     def run():
-        from madmom.features.chords import CNNChordFeatureProcessor, CRFChordRecognitionProcessor
-        feats = CNNChordFeatureProcessor()(str(wav))
+        from madmom.features.chords import CRFChordRecognitionProcessor
+
+        from . import madnet
+        feats = madnet.chord_features(wav, device)
         crf = CRFChordRecognitionProcessor().processors[0]
         z = feats @ crf.W + crf.c
         z = z - z.max(axis=1, keepdims=True)
@@ -79,16 +85,16 @@ def chord_network(wav: Path, out: Path, fresh=False):
 def deep_chroma(wav: Path, out: Path, fresh=False) -> np.ndarray:
     """madmom's deep chroma (10 fps, 12 bins starting at A)."""
     def run():
-        from madmom.audio.chroma import DeepChromaProcessor
-        return {"chroma": DeepChromaProcessor()(str(wav)).astype(np.float32)}
+        from . import madnet
+        return {"chroma": madnet.deep_chroma(wav).astype(np.float32)}
     return _cache_npz(out / "feat_chroma.npz", run, fresh)["chroma"]
 
 
-def key_probabilities(wav: Path, out: Path, fresh=False) -> np.ndarray:
+def key_probabilities(wav: Path, out: Path, fresh=False, device=None) -> np.ndarray:
     """madmom CNN key posteriors, 24 classes (A major, A minor, A# major, ...)."""
     def run():
-        from madmom.features.key import CNNKeyRecognitionProcessor
-        return {"p": np.asarray(CNNKeyRecognitionProcessor()(str(wav)), np.float32).ravel()}
+        from . import madnet
+        return {"p": madnet.key_probabilities(wav, device).astype(np.float32)}
     return _cache_npz(out / "feat_key.npz", run, fresh)["p"]
 
 

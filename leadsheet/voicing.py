@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from . import chords, shapenet
+from .guitarnet import anywhere
 from .tuning import STANDARD
 
 WEIGHTS = Path(__file__).with_name("data") / "voicing.pt"
@@ -151,9 +152,11 @@ def choose(segs, notes, faint, guitar, frets=None, net=None, shape_net=None, agr
         return []
     p = np.clip(chances(*clues(segs, notes, guitar, frets, strings), net or load()), *SURE)
     rows = lambda notes, *keys: np.array([[n[k] for k in keys] for n in notes], float)
-    held, chance = shapenet.likely(shapenet.clues(
+    seen = shapenet.clues(
         rows(segs, "start", "end"), np.array([s["root"] for s in segs]), np.array([_quality(s) for s in segs]),
-        rows(faint, "start", "end", "pitch", "conf"), rows(notes, "start", "end", "string", "fret"), strings), shape_net or shapenet.load())
+        rows(faint, "start", "end", "pitch", "conf"), rows(notes, "start", "end", "string", "fret"), strings)
+    held, chance = shapenet.likely(seen, shape_net) if shape_net else anywhere(
+        lambda device: shapenet.likely(seen, shapenet.load(device=device)))
     at = np.clip(held + np.array(strings) - LOW, 0, len(PITCHES) - 1)
     odds = np.log(p / (1 - p))[np.arange(len(segs))[:, None, None], at]
     score = chance + agree * np.where(held >= 0, odds, 0).sum(2)

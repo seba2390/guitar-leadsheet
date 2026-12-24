@@ -5,12 +5,13 @@ where it is installed, MuScriptor. Each is asked for its faintest guesses too. E
 of being one that a transcriber would write: from how clearly each listener hears it, its octaves and
 fifths, what else starts with it, where it falls in the beat, and how the same place sounds in the other
 verses. Many small decision trees learned that from tabs lined up with their recordings
-(benchmark/train_notes.py); they are evaluated here with nothing but NumPy.
+(benchmark/train_notes.py); they are evaluated here without scikit-learn.
 """
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from numba import njit
 from scipy.ndimage import maximum_filter1d
 
 from . import chords, dettato, guitarnet
@@ -144,14 +145,21 @@ def load(path=WEIGHTS):
         return {k: z[k] for k in z.files}
 
 
+@njit(cache=True)
+def _votes(x, roots, left, right, clue, threshold, value):
+    out = np.zeros(len(x))
+    for i in range(len(x)):
+        for at in roots:
+            while left[at] > 0:
+                at = left[at] if x[i, clue[at]] <= threshold[at] else right[at]
+            out[i] += value[at]
+    return out
+
+
 def chances(x, trees):
     """How likely each row is a note of the tab: the trees' votes, added up."""
-    at = np.broadcast_to(trees["roots"], (len(x), len(trees["roots"]))).copy()
-    rows = np.arange(len(x))[:, None]
-    while (inner := trees["left"][at] > 0).any():
-        less = x[rows, trees["clue"][at]] <= trees["threshold"][at]
-        at = np.where(inner, np.where(less, trees["left"][at], trees["right"][at]), at)
-    return 1 / (1 + np.exp(-(trees["base"] + trees["value"][at].sum(1))))
+    votes = _votes(x, *(trees[k] for k in ("roots", "left", "right", "clue", "threshold", "value")))
+    return 1 / (1 + np.exp(-(trees["base"] + votes)))
 
 
 def packed(model, names=("roots", "left", "right", "clue", "threshold", "value")):

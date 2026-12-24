@@ -193,15 +193,16 @@ def _model(device):
     return net.to(device).eval()
 
 
-def predict(audio_path, device=None, batch=4):
+def predict(audio_path, device=None, batch=None):
     """What it hears in a recording: `MAPS`, each frames (50 a second) x 88 notes from A0. Where windows
     overlap they are averaged, each counting less towards its ends."""
     import librosa
     import torch
 
-    from .guitarnet import best_device
+    from .guitarnet import at_once, best_device
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
     device = device or best_device()
+    batch = batch or at_once(device)
     net, each = _model(device), SR // FPS
     frames, long = -(-len(y) // each), WINDOW // each
     starts = np.arange(0, len(y) + WINDOW // 2, STEP) - WINDOW // 2

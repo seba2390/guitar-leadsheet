@@ -88,11 +88,11 @@ def build(hidden=320, layers=3):
 
 
 @lru_cache(maxsize=6)
-def load(path=WEIGHTS):
+def load(path=WEIGHTS, device="cpu"):
     import torch
     net = build()
     net.load_state_dict({k: v.float() for k, v in torch.load(path, map_location="cpu", weights_only=True).items()})
-    return net.eval()
+    return net.to(device).eval()
 
 
 def string_costs(notes, net=None, heard=None, strings=STANDARD):
@@ -108,8 +108,10 @@ def string_costs(notes, net=None, heard=None, strings=STANDARD):
     whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], ear, strings)
     # PyTorch 2.16 fails in oneDNN's LSTM on Apple chips ("could not create a primitive"): go without it there
     plain = torch.backends.mkldnn.flags(enabled=False) if sys.platform == "darwin" else nullcontext()
+    net = net or load()
+    device = next(net.parameters()).device
     with torch.no_grad(), plain:
-        logits = (net or load())(torch.from_numpy(whole)[None], torch.from_numpy(real)[None])[0]
+        logits = net(torch.from_numpy(whole)[None].to(device), torch.from_numpy(real)[None].to(device))[0].cpu()
     out = np.empty((len(notes), 6))
     out[order] = np.minimum(-torch.log_softmax(logits, -1).numpy(), UNLIKELY)
     if heard is not None:

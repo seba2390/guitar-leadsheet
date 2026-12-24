@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -182,17 +183,69 @@ def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htd
     if not keep.exists():
         if device == "auto":
             device = _best_device()
-        res = subprocess.run(
-            [sys.executable, "-m", "demucs", "-n", model, "--two-stems", stem,
-             "-d", device, "-o", str(outdir), str(mix_wav)],
-            capture_output=True, text=True,
-        )
-        if res.returncode != 0 and device != "cpu":
-            # MPS / CUDA hiccups: CPU always works
-            return separate(mix_wav, outdir, "cpu", model)
-        if res.returncode != 0:
-            raise RuntimeError(res.stderr[-3000:])
+        try:
+            _demucs(mix_wav, stem_dir, model, stem, device)
+        except Exception:
+            if device == "cpu":
+                raise
+            _demucs(mix_wav, stem_dir, model, stem, "cpu")  # MPS / CUDA hiccups: CPU always works
     return {"guitar": keep, "vocals": stem_dir / "vocals.wav"}
+
+
+@lru_cache(maxsize=1)
+def _separator(model):
+    """Demucs' networks (htdemucs_ft is four) and what each of them counts for each source."""
+    import torch
+    from demucs.pretrained import get_model
+
+    bag = get_model(model)
+    counts = torch.tensor(bag.weights, dtype=torch.float32)
+    return [net.eval() for net in bag.models], counts / counts.sum(0)
+
+
+def _demucs(mix_wav, into, model, stem, device):
+    """What `python -m demucs --two-stems` writes: `stem` and the sum of the others. The model stays loaded from
+    song to song, and a graphics card gets several stretches of the song at once."""
+    import soundfile as sf
+    import torch
+    from demucs.audio import save_audio
+
+    nets, counts = _separator(model)
+    sources = nets[0].sources
+    y = torch.from_numpy(sf.read(str(mix_wav), dtype="float32", always_2d=True)[0].T)
+    middle, spread = y.mean(0).mean(), y.mean(0).std() + 1e-8
+    this = torch.tensor([float(x == stem) for x in sources])
+    parts = sum(_overlapped(net.to(device), (y - middle) / spread, torch.stack([this * n, (1 - this) * n]), device,
+                            8 if device == "cuda" else 1) for net, n in zip(nets, counts))
+    into.mkdir(parents=True, exist_ok=True)
+    for name, sound, many in ((stem, parts[0], 1), (f"no_{stem}", parts[1], len(sources) - 1)):
+        part = into / f"{name}.part.wav"
+        save_audio(sound * spread + many * middle, part, samplerate=nets[0].samplerate)
+        part.replace(into / f"{name}.wav")
+
+
+def _overlapped(net, y, parts, device, together):
+    """demucs.apply.apply_model: stretches that overlap by a quarter, each counting less towards its ends. Demucs also
+    moves the song by a random part of half a second; here it is always a quarter, so a song always sounds the same.
+    parts: how much of each source goes into each of the sounds asked for."""
+    import torch
+
+    size, moved = int(net.segment * net.samplerate), net.samplerate // 4
+    length = y.shape[1] + moved
+    y = torch.nn.functional.pad(y, (size + moved, 2 * size))
+    weight = torch.minimum(torch.arange(1, size + 1), torch.arange(size, 0, -1)).to(device) / (size // 2)
+    parts = parts.to(device)
+    out, total = torch.zeros(len(parts), len(y), length, device=device), torch.zeros(length, device=device)
+    starts = range(0, length, int(0.75 * size))
+    with torch.no_grad():
+        for i in range(0, len(starts), together):
+            some = [(s, min(size, length - s)) for s in starts[i:i + together]]
+            before = [(size - n) // 2 for _, n in some]  # the last ones, too short, are heard with what is around them
+            heard = net(torch.stack([y[:, size + s - b:2 * size + s - b] for (s, _), b in zip(some, before)]).to(device))
+            for (s, n), b, x in zip(some, before, heard):
+                out[..., s:s + n] += torch.einsum("ps,sct->pct", parts, x[..., b:b + n]) * weight[:n]
+                total[s:s + n] += weight[:n]
+    return (out / total)[..., moved:].cpu()
 
 
 def _best_device() -> str:

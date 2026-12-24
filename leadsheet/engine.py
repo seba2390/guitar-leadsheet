@@ -10,13 +10,14 @@ with other options is quick.
 import json
 import time
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 
-from . import (chordnamer, chords, features, fingering, fretnet, harmony, keyfinder, meter, notechooser, pitch, shapes, spelling, tab,
-               tuning, tuningfinder, voicing)
+from . import (chordnamer, chords, features, fingering, fretnet, guitarnet, harmony, keyfinder, meter, notechooser, pitch, shapes, spelling,
+               tab, tuning, tuningfinder, voicing)
 
 PC = harmony.PC_SHARP
 
@@ -50,22 +51,26 @@ def chord_params(options, separated=False):
 
 
 def listen(mix, guitar, out, options, fresh=False):
-    """Every network's output for a recording, each from its cache if it is there."""
+    """Every network's output for a recording, each from its cache if it is there. Those that never use the
+    graphics card run beside the others."""
     dev = options.get("nn_device")
     second = features.second_listener(mix, out, fresh, dev) if options.get("second", "on") != "off" else None
-    return SimpleNamespace(
-        act=features.merge_beats(features.downbeat_activations(mix, out, fresh),
-                                 features.beat_this(mix, out, fresh, dev),
-                                 float(options.get("w_beat_this", 0.5))),
-        crf=features.chord_potentials(mix, out, fresh),
-        lv=features.chord_network(mix, out, fresh),
-        chroma=features.deep_chroma(guitar, out, fresh),
-        keyp=features.key_probabilities(mix, out, fresh),
-        second=second,
-        guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second),
-        band=features.whole_band(guitar, out, fresh, dev) if options.get("notes", "chosen") != "merged" else None,
-        fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
-        if options.get("fretnet", "on") != "off" else None)
+    with ThreadPoolExecutor(1) as beside:
+        act = beside.submit(features.downbeat_activations, mix, out, fresh)
+        chroma = beside.submit(features.deep_chroma, guitar, out, fresh)
+        net = SimpleNamespace(
+            act=features.beat_this(mix, out, fresh, dev),
+            crf=features.chord_potentials(mix, out, fresh, dev),
+            lv=features.chord_network(mix, out, fresh),
+            keyp=features.key_probabilities(mix, out, fresh, dev),
+            second=second,
+            guitar=features.guitar_notes(guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second),
+            band=features.whole_band(guitar, out, fresh, dev) if options.get("notes", "chosen") != "merged" else None,
+            fnet=features.fretnet(guitar, out, fresh, options.get("fn_device"))
+            if options.get("fretnet", "on") != "off" else None)
+        net.act = features.merge_beats(act.result(), net.act, float(options.get("w_beat_this", 0.5)))
+        net.chroma = chroma.result()
+    return net
 
 
 def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, progress=print):
@@ -428,7 +433,10 @@ def _string_costs(notes, frets, options, strings):
         for n, costs in zip(notes, heard):
             n["heard"] = costs
     net = Path(options.get("hand_model") or fingering.WEIGHTS)
-    return fingering.string_costs(notes, fingering.load(net), heard, strings) if net.exists() else heard
+    if not net.exists():
+        return heard
+    return guitarnet.anywhere(lambda device: fingering.string_costs(notes, fingering.load(net, device), heard, strings),
+                              options.get("nn_device"))
 
 
 def _bass_note(notes, t0, t1):

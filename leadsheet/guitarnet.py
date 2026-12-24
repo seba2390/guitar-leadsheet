@@ -130,7 +130,23 @@ def best_device():
     return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
-def predict(audio_path, device=None, batch=4):
+def anywhere(work, device=None):
+    """work(device) on the graphics card (CUDA or Metal), or on the processor where there is none or it refuses."""
+    device = device or best_device()
+    try:
+        return work(device)
+    except (RuntimeError, NotImplementedError):
+        if device == "cpu":
+            raise
+        return work("cpu")
+
+
+def at_once(device):
+    """How many stretches of a song a network gets at a time."""
+    return 16 if device == "cuda" else 4
+
+
+def predict(audio_path, device=None, batch=None):
     """The network's view of a recording, frames (100 a second) x 88 notes each:
     {"onset", "offset", "frame", "velocity"}. Windows overlap, and the edges of
     each are thrown away, so every frame is heard with a second of context."""
@@ -139,6 +155,7 @@ def predict(audio_path, device=None, batch=4):
 
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
     device = device or best_device()
+    batch = batch or at_once(device)
     hop = WINDOW - 2 * MARGIN
     n = max(1, int(np.ceil(max(len(y) - WINDOW, 0) / hop)) + 1)
     y2 = np.pad(y, (0, max(WINDOW + hop * (n - 1) - len(y), 0)))

@@ -5,6 +5,7 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Speed**: the engine works out a song several times faster, with the same result. madmom's networks for beats, chords and key are now compiled, or run on the graphics card where there is one (CUDA or Apple's Metal), as do the ones that choose strings and shapes, and Demucs takes several stretches of a song at once on CUDA.
 - **Tablature**: two-digit frets no longer run into the numbers beside them. All of a song's bars have the same width, with room for its fullest one, a pickup bar too.
 
 ## [0.1.6] - 2026-12-24

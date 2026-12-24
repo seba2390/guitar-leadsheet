@@ -6,6 +6,8 @@ tempo goes to its end. So only the beats' first frames need a decision here, and
 in between is a difference of two running sums. The path is the same one, without a table of every
 state at every frame.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 from numba import njit
 
@@ -16,7 +18,9 @@ def beats(act, bars, min_bpm, max_bpm, fps=100):
     tracker = DBNDownBeatTrackingProcessor(beats_per_bar=bars, fps=fps, min_bpm=min_bpm, max_bpm=max_bpm)
     for hmm in tracker.hmms:
         hmm.viterbi = lambda act, hmm=hmm: best_path(hmm.transition_model.state_space, hmm.observation_model, act)
-    return tracker(act)
+    with ThreadPoolExecutor() as pool:  # one bar length each
+        tracker.map = pool.map
+        return tracker(act)
 
 
 def best_path(space, heard, act, tempo_change=100.0):
@@ -34,14 +38,14 @@ def best_path(space, heard, act, tempo_change=100.0):
                    -np.log(space.num_states))
 
 
-@njit(cache=True)
+@njit(nogil=True, cache=True)
 def _run(sums, kind, part, place, start, end):
     """What the frames start...end - 1 add when the beat is at `place` in the first of them."""
     turn = min(max(start + part - place, start), end)  # from here on they are past the beat's part
     return sums[kind, turn] - sums[kind, start] + sums[0, end] - sums[0, turn]
 
 
-@njit(cache=True)
+@njit(nogil=True, cache=True)
 def _search(sums, length, part, first, change, begin):
     frames, (bar, tempi) = sums.shape[1] - 1, first.shape
     keep = length.max() + 1
