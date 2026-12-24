@@ -1,60 +1,154 @@
 """Fetching links: when the browser's sign-in is used, and what yt-dlp needs beside it."""
 import re
-import sys
-import types
+import tempfile
+import time
 import unittest
+from http.cookiejar import Cookie, CookieJar
 from pathlib import Path
 from unittest import mock
+
+from yt_dlp.utils import DownloadError
 
 from leadsheet import separate
 
 
-class DownloadError(Exception):
-    pass
+BOT = "Sign in to confirm you're not a bot"
 
 
-def fake_yt_dlp(answer):
-    """A yt_dlp whose extract_info gives `answer(opts)`; the options of each call are in `calls`."""
-    calls = []
+def cookie(domain, name="sid", value="1"):
+    return Cookie(0, name, value, None, False, domain, True, True, "/", True, True,
+                  int(time.time()) + 9999, False, None, None, {})
 
-    class YoutubeDL:
-        def __init__(self, opts):
-            self.opts = opts
 
-        def __enter__(self):
-            return self
+class Site:
+    """Stands in for yt-dlp's network and for the browser. `answer(names)` gets the cookies
+    sent, as {name: value}, and gives the info or raises."""
 
-        def __exit__(self, *_):
-            return False
+    def __init__(self, answer, browser=()):
+        self.answer, self.browser = answer, browser
+        self.asked, self.browser_reads = [], 0
 
-        def extract_info(self, url, download):
-            calls.append(self.opts)
-            return answer(self.opts)
+    def __enter__(self):
+        site = self
 
-    module = types.SimpleNamespace(YoutubeDL=YoutubeDL, utils=types.SimpleNamespace(DownloadError=DownloadError))
-    return mock.patch.dict(sys.modules, {"yt_dlp": module}), calls
+        class YoutubeDL:
+            def __init__(self, opts):
+                self.opts, self.cookiejar = opts, CookieJar()
+                if "cookiesfrombrowser" in opts:
+                    site.browser_reads += 1
+                    for c in site.browser:
+                        self.cookiejar.set_cookie(c)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def extract_info(self, url, download):
+                sent = {c.name: c.value for c in self.cookiejar}
+                site.asked.append(sent)
+                info = site.answer(sent)
+                if download:
+                    Path(self.prepare_filename(info)).write_text(str(sent))
+                return info
+
+            def prepare_filename(self, info):
+                return self.opts["outtmpl"].replace("%(ext)s", "m4a")
+
+        self.patch = mock.patch("yt_dlp.YoutubeDL", YoutubeDL)
+        self.patch.start()
+        return self
+
+    def __exit__(self, *_):
+        self.patch.stop()
+
+
+def needs(value):
+    """A site that wants the cookie `sid` to be `value`."""
+    def answer(sent):
+        if sent.get("sid") != value:
+            raise DownloadError(BOT)
+        return {"title": "Song"}
+    return answer
+
+
+URL = "https://youtu.be/x"
 
 
 class Links(unittest.TestCase):
-    def test_signs_in_only_when_asked(self):
-        def answer(opts):
-            if "cookiesfrombrowser" not in opts:
-                raise DownloadError("Sign in to confirm you're not a bot")
-            return {"title": "Song"}
-
-        patch, calls = fake_yt_dlp(answer)
-        with patch:
-            self.assertEqual(separate.link_info("https://youtu.be/x", "firefox"), {"title": "Song"})
-            self.assertEqual([c.get("cookiesfrombrowser") for c in calls], [None, ("firefox",)])
-            with self.assertRaises(DownloadError):  # no browser to sign in with
-                separate.link_info("https://youtu.be/x")
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.keep = self.dir / "settings" / "sign-in.txt"
 
     def test_no_sign_in_when_not_asked(self):
-        patch, calls = fake_yt_dlp(lambda opts: {"title": "Song"})
-        with patch:
-            separate.link_info("https://youtu.be/x", "firefox")
-        self.assertEqual(len(calls), 1)
-        self.assertNotIn("cookiesfrombrowser", calls[0])
+        with Site(lambda sent: {"title": "Song"}) as site:
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+        self.assertEqual((site.asked, site.browser_reads), ([{}], 0))
+        self.assertFalse(self.keep.exists())
+
+    def test_without_a_browser_the_refusal_is_told(self):
+        with Site(needs("1")), self.assertRaises(DownloadError):
+            separate.link_info(URL)
+
+    def test_browser_is_read_once_a_song(self):
+        with Site(needs("1"), [cookie(".youtube.com")]) as site:
+            sign_in = separate.SignIn("brave")
+            separate.link_info(URL, sign_in)
+            separate.download(URL, self.dir, sign_in)
+        self.assertEqual(site.browser_reads, 1)
+
+    def test_browser_is_read_once_even_when_it_does_not_help(self):
+        with Site(needs("other"), [cookie(".youtube.com")]) as site:
+            sign_in = separate.SignIn("brave")
+            for _ in range(2):
+                with self.assertRaises(DownloadError):
+                    separate.link_info(URL, sign_in)
+        self.assertEqual(site.browser_reads, 1)
+        self.assertFalse(self.keep.exists())
+
+    def test_other_errors_do_not_read_the_browser(self):
+        def gone(sent):
+            raise DownloadError("Video unavailable")
+        with Site(gone) as site, self.assertRaises(DownloadError):
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+        self.assertEqual(site.browser_reads, 0)
+
+    def test_remembered_for_the_next_song(self):
+        cookies = [cookie(".youtube.com"), cookie(".instagram.com", "ig"), cookie(".bank.com", "secret"),
+                   cookie(".notyoutube.com", "other")]
+        with Site(needs("1"), cookies) as site:
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+        self.assertEqual(site.browser_reads, 1)
+        self.assertEqual(site.asked[-1], {"sid": "1", "ig": "1"})  # only the two sites
+        self.assertNotIn("secret", self.keep.read_text())
+        self.assertEqual(self.keep.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([p.name for p in self.keep.parent.iterdir()], ["sign-in.txt"])
+
+    def test_expired_copy_is_replaced(self):
+        with Site(needs("1"), [cookie(".youtube.com")]):
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+        with Site(needs("2"), [cookie(".youtube.com", value="2")]) as site:
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+        self.assertEqual(site.browser_reads, 1)
+
+    def test_broken_copy_is_ignored(self):
+        self.keep.parent.mkdir()
+        self.keep.write_text("not cookies")
+        with Site(needs("1"), [cookie(".youtube.com")]) as site:
+            separate.link_info(URL, separate.SignIn("brave", self.keep))
+        self.assertEqual(site.browser_reads, 1)
+
+    def test_signs_in_for_a_video_without_sound(self):
+        with Site(lambda sent: {"title": "Reel"}, [cookie(".instagram.com")]) as site, \
+                mock.patch.object(separate, "has_sound", lambda path: "sid" in path.read_text()):
+            path = separate.download(URL, self.dir, separate.SignIn("brave"))
+            self.assertIn("sid", path.read_text())
+        self.assertEqual(site.browser_reads, 1)
 
     def test_engine_can_solve_youtubes_challenges(self):
         # Signed in, YouTube gives only pictures ("Requested format is not available")

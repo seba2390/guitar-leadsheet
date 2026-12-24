@@ -40,6 +40,10 @@ pub struct Settings {
     /// The browser whose sign-in links may use (Instagram), as yt-dlp names it.
     #[serde(default)]
     pub browser: Option<String>,
+    /// Keep a copy of that browser's YouTube and Instagram sign-in, so that it is not
+    /// read (and macOS does not ask for a password) for every song.
+    #[serde(default)]
+    pub remember_sign_in: bool,
     /// How new songs are transcribed.
     #[serde(default)]
     pub transcription: Transcription,
@@ -98,6 +102,7 @@ impl Default for Settings {
         Self {
             appearance: Appearance::default(),
             browser: None,
+            remember_sign_in: false,
             transcription: Transcription::default(),
             guitar: Guitar::default(),
             check_updates: true,
@@ -121,6 +126,11 @@ impl Settings {
             settings.transcription.meter = "auto".into();
         }
         settings
+    }
+
+    /// Where links find the remembered sign-in, when there is one to use or to make.
+    pub fn sign_in_file(&self) -> Option<std::path::PathBuf> {
+        (self.remember_sign_in && self.browser.is_some()).then(crate::paths::sign_in_file)
     }
 
     pub fn save(&self) {

@@ -21,6 +21,9 @@ def main():
     ap.add_argument("--device", default="cpu", help="Demucs device: cpu, mps or cuda")
     ap.add_argument("--cookies-from-browser", default=None,
                     help="for links that need you signed in (Instagram): chrome, brave, safari, firefox, ...")
+    ap.add_argument("--keep-sign-in", type=Path, default=None, metavar="FILE",
+                    help="keep a copy of that browser's YouTube and Instagram sign-in in FILE, and use it "
+                         "until it no longer works: the browser is then not read for every song")
     ap.add_argument("--separation", default="htdemucs",
                     choices=["htdemucs", "htdemucs_ft", "htdemucs_6s", "none"],
                     help="how the guitar is isolated: Demucs two-stem (default), the fine-tuned "
@@ -40,11 +43,12 @@ def main():
     info = None
     if separate.is_link(args.input):
         print("1/5 downloading the sound from the link", flush=True)
-        info = separate.link_info(args.input, args.cookies_from_browser)
+        sign_in = separate.SignIn(args.cookies_from_browser, args.keep_sign_in)
+        info = separate.link_info(args.input, sign_in)
         title = args.title or info.get("title") or info.get("id") or "Song"
         out = args.work / separate.slug(f"{title}-{info.get('id', '')}")
         out.mkdir(parents=True, exist_ok=True)
-        source = separate.download(args.input, out, args.cookies_from_browser)
+        source = separate.download(args.input, out, sign_in)
     else:
         source = Path(args.input)
         out = args.work / source.stem

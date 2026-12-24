@@ -26,6 +26,20 @@ pub fn config_dir() -> PathBuf {
     }
 }
 
+/// The copy of the browser's sign-in, when the user has it remembered. Only the engine
+/// reads and writes it.
+pub fn sign_in_file() -> PathBuf {
+    config_dir().join("sign-in.txt")
+}
+
+/// Deletes the remembered sign-in. Without one there is nothing to do.
+pub fn forget_sign_in() -> std::io::Result<()> {
+    match std::fs::remove_file(sign_in_file()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// Bulky data (the engine, the library): `~/Library/Application Support/Leadsheet`,
 /// `%LOCALAPPDATA%\Leadsheet` or `$XDG_DATA_HOME/leadsheet`.
 pub fn data_dir() -> PathBuf {

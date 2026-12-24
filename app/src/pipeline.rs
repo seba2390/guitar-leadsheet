@@ -417,9 +417,11 @@ impl Source {
 }
 
 /// `browser`: read its sign-in cookies, for links that need it (Instagram).
+/// `sign_in`: the file that keeps a copy of them, if the user wants one.
 pub fn run(
     source: Source,
     browser: Option<String>,
+    sign_in: Option<PathBuf>,
     options: crate::settings::Transcription,
     tx: async_channel::Sender<Event>,
 ) {
@@ -436,7 +438,13 @@ pub fn run(
             options.tab,
             options.device
         ));
-        let result = run_blocking(&source, browser.as_deref(), &options, &tx);
+        let result = run_blocking(
+            &source,
+            browser.as_deref(),
+            sign_in.as_deref(),
+            &options,
+            &tx,
+        );
         let event = match result {
             Ok(dir) => {
                 crate::diagnostics::info(format!(
@@ -458,6 +466,7 @@ pub fn run(
 fn run_blocking(
     source: &Source,
     browser: Option<&str>,
+    sign_in: Option<&Path>,
     options: &crate::settings::Transcription,
     tx: &async_channel::Sender<Event>,
 ) -> anyhow::Result<PathBuf> {
@@ -482,6 +491,9 @@ fn run_blocking(
             cmd.arg(url);
             if let Some(browser) = browser {
                 cmd.arg("--cookies-from-browser").arg(browser);
+                if let Some(file) = sign_in {
+                    cmd.arg("--keep-sign-in").arg(file);
+                }
             }
         }
     }

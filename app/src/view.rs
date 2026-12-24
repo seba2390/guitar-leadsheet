@@ -471,6 +471,7 @@ impl AppView {
         pipeline::run(
             source,
             self.settings.browser.clone(),
+            self.settings.sign_in_file(),
             self.settings.transcription.clone(),
             tx,
         );
@@ -1137,8 +1138,12 @@ impl AppView {
                     })
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.settings.browser = value.map(str::to_string);
-                        this.settings.save();
+                        let browser = value.map(str::to_string);
+                        if this.settings.browser != browser {
+                            this.settings.browser = browser;
+                            this.settings.save();
+                            this.forget_sign_in(); // it was the other browser's
+                        }
                         cx.notify();
                     }))
             }))

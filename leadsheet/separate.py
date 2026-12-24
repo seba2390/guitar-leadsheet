@@ -1,4 +1,6 @@
 """Audio extraction and source separation (Demucs: voice vs. everything else)."""
+import copy
+import os
 import re
 import subprocess
 import sys
@@ -10,52 +12,138 @@ def is_link(text: str) -> bool:
     return re.match(r"^https?://", text.strip()) is not None
 
 
-def link_info(url: str, browser: str | None = None) -> dict:
+def link_info(url: str, sign_in: "SignIn | None" = None) -> dict:
     """Title and id of a YouTube / Instagram / ... link, without downloading."""
-    return _ask(url, browser)[0]
+    return _ask(url, sign_in or SignIn())[0]
 
 
-def download(url: str, dest: Path, browser: str | None = None) -> Path:
+def download(url: str, dest: Path, sign_in: "SignIn | None" = None) -> Path:
     """Download a link's sound (best audio, else the whole video) into `dest`."""
     found = sorted(dest.glob("download.*"))
     if found:
         return found[0]
-    save = {"outtmpl": str(dest / "download.%(ext)s")}
-    path = _ask(url, browser, save)[1]
-    if browser and not has_sound(path):  # Instagram, to visitors who are not signed in
-        path.unlink()
-        path = _ask(url, browser, save, signed_in=True)[1]
-    return path
+    return _ask(url, sign_in or SignIn(), {"outtmpl": str(dest / "download.%(ext)s")})[1]
 
 
-SIGN_IN = re.compile(r"cookies|sign(ed)?[ -]?in|log(ged)?[ -]?in|private", re.I)
+ASKS_SIGN_IN = re.compile(r"cookies|sign(ed)?[ -]?in|log(ged)?[ -]?in|private", re.I)
 TRY_AGAIN = re.compile(r"HTTP Error (403|429|5\d\d)|timed out|connection", re.I)
+KEPT_SITES = ("youtube.com", "instagram.com")
 
 
-def _ask(url, browser, save=None, signed_in=False, tries=4):
-    """What yt-dlp says about a link, and the file it saved if `save` is given.
+class SignIn:
+    """The sign-in links may use: that of `browser`, and a copy of it in the file `keep`.
 
-    The browser's sign-in is read only for a site that asks for one: macOS wants the
-    keychain password for it, and most links (YouTube) do without."""
+    macOS wants the keychain password when a browser's cookies are read. So that happens only
+    when a site asks for a sign-in (most links do without), at most once a song, and with
+    `keep` only when the copy there no longer works. The copy holds only KEPT_SITES' cookies,
+    and only its owner can read it."""
+
+    def __init__(self, browser: str | None = None, keep: Path | None = None):
+        self.browser = browser
+        self.keep = keep if browser else None
+        self.cookies = self._load()
+        self.browser_read = False
+
+    def ways(self):
+        """The cookies to ask a site with, one try after the other."""
+        yield []
+        if self.cookies:
+            yield self.cookies
+        if self.browser and not self.browser_read:
+            import yt_dlp
+
+            self.browser_read = True
+            with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True,
+                                   "cookiesfrombrowser": (self.browser,)}) as ydl:
+                self.cookies = list(ydl.cookiejar)
+            yield self.cookies
+
+    def worked(self, cookies):
+        """A site took these cookies (and may have renewed some): use them from now on."""
+        self.cookies = list(cookies)
+        kept = [copy.copy(c) for c in self.cookies if _of_kept_site(c.domain)]
+        if not self.keep or not kept:
+            return
+        from yt_dlp.cookies import YoutubeDLCookieJar
+
+        jar = YoutubeDLCookieJar()
+        for c in kept:
+            jar.set_cookie(c)
+        part = self.keep.with_name(self.keep.name + ".part")
+        try:
+            self.keep.parent.mkdir(parents=True, exist_ok=True)
+            part.unlink(missing_ok=True)
+            os.close(os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            jar.save(str(part))
+            os.replace(part, self.keep)
+        except OSError as e:  # the song matters more than the copy
+            part.unlink(missing_ok=True)
+            print(f"couldn't remember the sign-in: {e}", file=sys.stderr)
+
+    def _load(self):
+        if not self.keep or not self.keep.exists():
+            return []
+        from yt_dlp.cookies import YoutubeDLCookieJar
+
+        try:
+            jar = YoutubeDLCookieJar(str(self.keep))
+            jar.load()
+        except (OSError, ValueError):  # LoadError is an OSError
+            return []
+        return [c for c in jar if _of_kept_site(c.domain)]
+
+
+def _of_kept_site(domain: str) -> bool:
+    return any(("." + domain.lstrip(".")).endswith("." + site) for site in KEPT_SITES)
+
+
+def _ask(url, sign_in, save=None):
+    """What yt-dlp says about a link, and the file it saved if `save` is given. Signs in only
+    for a site that asks for it, or that gives a video without its sound (Instagram)."""
+    import yt_dlp
+
+    answer = refused = None
+    for cookies in sign_in.ways():
+        if answer:  # without sound: once more, signed in
+            answer[1].unlink()
+            answer = None
+        try:
+            info, path, after = _fetch(url, cookies, save)
+        except yt_dlp.utils.DownloadError as e:
+            if not ASKS_SIGN_IN.search(str(e)):
+                raise
+            refused = e
+            continue
+        answer = info, path
+        if path is None or has_sound(path):
+            if cookies:
+                sign_in.worked(after)
+            break
+    if not answer:
+        raise refused
+    return answer
+
+
+def _fetch(url, cookies, save, tries=4):
+    """yt-dlp's answer with these cookies, the file it saved, and the cookies afterwards."""
     import yt_dlp
 
     opts = {"format": "bestaudio/best", "quiet": True, "no_warnings": True,
             "noprogress": True, "noplaylist": True, **(save or {})}
-    if signed_in:
-        opts["cookiesfrombrowser"] = (browser,)
-    try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=save is not None)
-            return info, Path(ydl.prepare_filename(info)) if save else None
-    except yt_dlp.utils.DownloadError as e:
-        # YouTube turns down a download now and then, and gives it when asked anew
-        again = tries > 1 and TRY_AGAIN.search(str(e))
-        if not again and (signed_in or not browser or not SIGN_IN.search(str(e))):
-            raise
-    if again:
-        time.sleep(5 - tries)
-        return _ask(url, browser, save, signed_in, tries - 1)
-    return _ask(url, browser, save, signed_in=True)
+    while True:
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                for c in cookies:
+                    ydl.cookiejar.set_cookie(copy.copy(c))
+                info = ydl.extract_info(url, download=save is not None)
+                path = Path(ydl.prepare_filename(info)) if save else None
+                return info, path, list(ydl.cookiejar) if cookies else []
+        except yt_dlp.utils.DownloadError as e:
+            # YouTube turns down a download now and then, and gives it when asked anew
+            tries -= 1
+            if not tries or not TRY_AGAIN.search(str(e)):
+                raise
+        time.sleep(4 - tries)
 
 
 def has_sound(path: Path) -> bool:

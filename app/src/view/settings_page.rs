@@ -310,21 +310,23 @@ impl AppView {
                     p,
                 ))
                 .into_any_element(),
-            Section::Links => group(
-                "",
-                vec![
+            Section::Links => {
+                let mut rows = vec![
                     setting_row(
                         "Sign in with",
-                        "Instagram often needs you signed in. Leadsheet can use the sign-in \
-                         from one of your browsers. It is only read when a link needs it.",
+                        "Instagram often needs you signed in, and YouTube now and then. \
+                         Leadsheet can use the sign-in from one of your browsers. It is only \
+                         read when a link needs it.",
                         self.browser_choice(p, cx),
                         p,
                     )
                     .into_any_element(),
-                ],
-                p,
-            )
-            .into_any_element(),
+                ];
+                if self.settings.browser.is_some() {
+                    rows.extend(self.remember_rows(p, cx));
+                }
+                group("", rows, p).into_any_element()
+            }
             Section::Library => group(
                 "",
                 vec![
@@ -385,6 +387,78 @@ impl AppView {
             )
             .child(content)
             .into_any_element()
+    }
+
+    /// Whether the browser's sign-in is remembered, and on macOS what its password box is.
+    fn remember_rows(&self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let remember = self.segmented(
+            "remember-sign-in",
+            vec![("Off", false), ("On", true)],
+            &self.settings.remember_sign_in,
+            |this, v| {
+                this.settings.remember_sign_in = v;
+                if !v {
+                    this.forget_sign_in();
+                }
+            },
+            p,
+            cx,
+        );
+        let kept = self.settings.remember_sign_in && crate::paths::sign_in_file().exists();
+        let mut rows = vec![
+            setting_row(
+                "Remember my sign-in",
+                "Keeps a copy of your YouTube and Instagram sign-in on this computer, in a \
+                 file only your account can open, and reads the browser again only when it has \
+                 expired. Whoever gets that file can use those two accounts.",
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .when(kept, |d| {
+                        d.child(
+                            super::buttons::remove("forget-sign-in", p, cx)
+                                .label("Forget")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.forget_sign_in();
+                                    cx.notify();
+                                })),
+                        )
+                    })
+                    .child(remember),
+                p,
+            )
+            .into_any_element(),
+        ];
+        // Chrome and Brave lock their cookies with a key in the keychain; the others don't.
+        let browser = match self.settings.browser.as_deref() {
+            Some("chrome") => "Chrome",
+            Some("brave") => "Brave",
+            _ => return rows,
+        };
+        if cfg!(target_os = "macos") {
+            rows.push(
+                setting_row(
+                    "The password box",
+                    &format!(
+                        "When the sign-in is read, macOS asks for your Mac password to open \
+                         \u{201c}{browser} Safe Storage\u{201d}. Leadsheet never sees that password. \
+                         Always Allow in that box also stops it from asking, but then other \
+                         programs can read {browser}'s cookies without asking too."
+                    ),
+                    div(),
+                    p,
+                )
+                .into_any_element(),
+            );
+        }
+        rows
+    }
+
+    pub(super) fn forget_sign_in(&mut self) {
+        self.settings_error = crate::paths::forget_sign_in()
+            .err()
+            .map(|e| format!("Couldn't delete the remembered sign-in: {e}"));
     }
 
     /// One way to isolate the guitar: what it is good for, its size, license and
