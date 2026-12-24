@@ -7,6 +7,8 @@ in between, some of the guitarist's missing. A guitarist plays a pitch on one st
 a song, so the answers for a pitch are then averaged over the song.
 `python -m benchmark.train_fingering` trains it, on the tuning songs only.
 """
+import sys
+from contextlib import nullcontext
 from functools import lru_cache
 from pathlib import Path
 
@@ -104,7 +106,9 @@ def string_costs(notes, net=None, heard=None, strings=STANDARD):
     order = in_order(starts, pitches)
     ear = None if heard is None else ears(np.asarray(heard), pitches)[order]
     whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], ear, strings)
-    with torch.no_grad():
+    # PyTorch 2.16 fails in oneDNN's LSTM on Apple chips ("could not create a primitive"): go without it there
+    plain = torch.backends.mkldnn.flags(enabled=False) if sys.platform == "darwin" else nullcontext()
+    with torch.no_grad(), plain:
         logits = (net or load())(torch.from_numpy(whole)[None], torch.from_numpy(real)[None])[0]
     out = np.empty((len(notes), 6))
     out[order] = np.minimum(-torch.log_softmax(logits, -1).numpy(), UNLIKELY)

@@ -5,6 +5,11 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Macs with Apple chips**: a song no longer fails with "could not create a primitive". PyTorch 2.16, which newly set up engines have, broke the network that chooses the strings.
+- **Remember my sign-in** (Settings > Links, off unless you turn it on): keeps a copy of your YouTube and Instagram sign-in in a file only your account can open, so macOS doesn't ask for your password again until the sign-in expires. Forget deletes it.
+- Without it, your browser's sign-in is now read at most once a song. Before, one link could bring up the password box twice.
+- Settings explains the password box that macOS shows for Chrome and Brave.
+
 ## [0.1.5] - 2026-12-24
 
 - **YouTube links**: a link no longer fails with "Requested format is not available" when YouTube asks for a sign-in. The engine now comes with what yt-dlp needs to read YouTube's formats (its challenge solver, and Deno to run it).
