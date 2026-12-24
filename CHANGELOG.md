@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-24
+
 A redesigned song page that shows the whole song at a glance, and plays it.
 
 - **Playing**: hear the recording itself, a guitar playing the tab, or a guitar strumming the chords, and switch between them as they play. The tab, the chart and the chord panel follow along.
@@ -74,7 +76,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.0...v0.1.1
