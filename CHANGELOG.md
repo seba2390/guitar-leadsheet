@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-24
+
 - **Speed**: the engine works out a song a good deal faster on a Mac with an Apple chip, and several times faster on a large NVIDIA card, even with the extra listening described under Notes. madmom's networks for beats, chords and key are now compiled or run on the graphics card (CUDA or Apple's Metal), the guitar network hears the whole song in one go, and Demucs no longer goes back and forth between Metal and the processor.
 - **Tuning and capo**: on Auto, Leadsheet finds the right tuning in 69% of the 128 test songs (was 65%), and in 65% of the harder train and validation songs (was 51%). With it, 56% of the notes found in the test songs are on the right string and fret (was 51%). A new network knows which notes lie well under the hand in each tuning. It also listens for notes below the lowest string of a guitar in standard tuning, once the bass is taken out: a low D means a string is tuned down. The overtones tell whose a low note is when the bass plays along. It now knows DADGAD, open D, open G and double drop D as well, but still seldom recognizes them: set those yourself.
 - **Notes**: 69% of the notes in the tab are now ones someone plays (was 66%), and 68% of the main guitar's notes are found (was 67%). The exact chord shape is right 14% of the time (was 9%). It also listens to the guitar by itself, as Demucs' six-stem model hears it, and looks at every note a second time once it knows what the same place in similar bars says. That takes a Mac with an Apple chip about 45 seconds more for a song of four minutes.
@@ -96,7 +98,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...v0.1.4
