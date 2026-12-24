@@ -13,14 +13,15 @@ from pathlib import Path
 
 import numpy as np
 
-from . import chords, shapes
+from . import chords, shapenet
 from .tuning import STANDARD
 
 WEIGHTS = Path(__file__).with_name("data") / "voicing.pt"
 LOW, HIGH = 36, 84           # the pitches looked at: C2 to B5, as low as a string is ever tuned
 PITCHES = np.arange(LOW, HIGH)
 TWINS = 4                    # how many chords that sound most alike are asked too
-PLACED, HABIT = 1.0, 0.1     # what the strings of the placed notes and an easy grip count against the pitches
+SURE = 0.02, 0.98            # the least and the most that a pitch's chance may be
+AGREE = 0.5                  # what the pitches count against the shape itself
 
 
 def _cover(segs, notes):
@@ -143,27 +144,22 @@ def chances(x, ask, net):
     return out
 
 
-def best_shape(chance, seg, notes, placed=PLACED, habit=HABIT, strings=STANDARD):
-    """The index in shapes.fingerings() of the shape that fits: `chance` of each pitch, `notes` on strings."""
-    pitch, where = np.zeros((6, 21)), np.zeros((6, 21))  # by string and fret + 1; 0 is muted
-    for k, low in enumerate(strings):
-        p = chance[low - LOW:low - LOW + 20]
-        pitch[k, 1:len(p) + 1] = p
-    for n in notes:
-        both = min(n["end"], seg["end"]) - max(n["start"], seg["start"])
-        if both > 0.03 and n["fret"] < 20:
-            where[n["string"], n["fret"] + 1] += both
-    low, high, i, j = shapes._halves()
-    add = lambda t: (t[0][low[0]] + t[1][low[1]] + t[2][low[2]])[i] + (t[3][high[0]] + t[4][high[1]] + t[5][high[2]])[j]
-    hit = add(pitch)
-    sounding = (shapes.fingerings() >= 0).sum(1)
-    overlap = hit / (sounding + chance.sum() - hit)  # about the share of pitches in common
-    return int((overlap + placed * add(where / max(where.sum(), 1e-6)) + habit * shapes.shape_tables(strings)[3]).argmax())
-
-
-def choose(segs, notes, guitar, frets=None, net=None, placed=PLACED, habit=HABIT, strings=STANDARD):
-    """The shape of each chord, as an index in shapes.fingerings(). `notes`: on their strings."""
+def choose(segs, notes, faint, guitar, frets=None, net=None, shape_net=None, agree=AGREE, strings=STANDARD):
+    """The shape of each chord: six frets, None where muted. `notes`: on their strings; `faint`: every note heard."""
     if not segs or not notes:
         return []
-    p = chances(*clues(segs, notes, guitar, frets, strings), net or load())
-    return [best_shape(p[i], s, notes, placed, habit, strings) for i, s in enumerate(segs)]
+    p = np.clip(chances(*clues(segs, notes, guitar, frets, strings), net or load()), *SURE)
+    rows = lambda notes, *keys: np.array([[n[k] for k in keys] for n in notes], float)
+    held, chance = shapenet.likely(shapenet.clues(
+        rows(segs, "start", "end"), np.array([s["root"] for s in segs]), np.array([_quality(s) for s in segs]),
+        rows(faint, "start", "end", "pitch", "conf"), rows(notes, "start", "end", "string", "fret"), strings), shape_net or shapenet.load())
+    at = np.clip(held + np.array(strings) - LOW, 0, len(PITCHES) - 1)
+    odds = np.log(p / (1 - p))[np.arange(len(segs))[:, None, None], at]
+    score = chance + agree * np.where(held >= 0, odds, 0).sum(2)
+    score[(held >= 0).sum(2) < 3] = -np.inf
+    best = held[np.arange(len(segs)), score.argmax(1)]
+    return [[int(f) if f >= 0 else None for f in row] for row in best]
+
+
+def _quality(seg):
+    return chords.QNAMES.index(seg["quality"]) if seg["quality"] in chords.QNAMES else 0

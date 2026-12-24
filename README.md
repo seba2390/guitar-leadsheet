@@ -76,10 +76,10 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 - decodes chords beat by beat from all of that evidence, weighed by a small network that learned from tabs, with changes cheaper on strong beats and one decision per chord and song on whether it has a seventh, and names each with as much detail as you choose (C, C7, C7(#9));
 - chooses which of all the notes heard belong in the tab: many small decision trees, learned from tabs, weigh how clearly each network hears a note, what sounds with it, where it falls in the beat and how the other verses go;
-- finds the guitar's tuning and capo from its lowest notes, the chords, the kind of guitar and the bass (with MuScriptor; a song often doesn't give it away, so it is taken for standard unless something else is likely, and you can set it yourself). Strings, frets and shapes are then chosen as that guitar has them;
-- picks each voicing from every playable shape on the neck (about 380,000): the one that shares the most notes with what a small network, learned from tabs, thinks the guitarist holds;
+- finds the guitar's tuning and capo from how often each pitch sounds and which chords are played, with a small network that learned from thousands of tabs (a song often doesn't give it away, so what is usual counts too, and you can set it yourself). Strings, frets and shapes are then chosen as that guitar has them;
+- finds the whole shape held in each chord with a network that read thousands of tabs: from the notes heard, their strings, the same chord elsewhere in the song and the chords around it, weighed against what a second small network thinks of each pitch;
 - finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
-- puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes, and always within reach of one hand.
+- puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes (learned from thousands of tabs), and always within reach of one hand.
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp). Results are a starting point: check them by ear. Only use links to recordings you're allowed to download.
 
@@ -102,7 +102,7 @@ Measured on whole songs, against a full tab of each lined up with its recording.
 
 Most songs have a whole band. Notes are the hardest part there: distorted guitars above all, and other instruments that are taken for the guitar. Songs in 6/8 and 12/8 are often read as 3/4 in 0.1.3, and 5/4 and 7/4 are not looked for; both are changed in the version to come.
 
-Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker and a small fitted chooser that weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
+Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker; for a guitar recorded alone a small fitted chooser weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
 
 ## Releasing
 
@@ -116,4 +116,4 @@ It sets the version, dates the changelog section, runs fmt and clippy, opens a p
 
 ## License
 
-MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. Dettato is Apache 2.0. MuScriptor, which is not included, is CC BY-NC 4.0. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).
+MIT. madmom's pretrained models are licensed CC BY-NC-SA 4.0, so their use is non-commercial. Beat This!, lv-chordia and the guitar transcription network are MIT. Dettato is Apache 2.0. The networks for strings, shapes and tuning learned from the tabs of [SynthTab](https://synthtab.dev), which are CC BY-NC 4.0. MuScriptor, which is not included, is CC BY-NC 4.0. The recorded guitar notes are CC BY 3.0 and CC BY-SA 3.0; see [their credits](app/assets/sounds/README.md).

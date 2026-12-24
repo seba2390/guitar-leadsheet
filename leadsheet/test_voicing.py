@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from . import shapes, tab, tuning, voicing
+from . import shapenet, tab, tuning, voicing
 
 C, G = [None, 3, 2, 0, 1, 0], [3, 2, 0, 0, 0, 3]
 
@@ -31,14 +31,23 @@ class Voicing(unittest.TestCase):
         self.assertTrue(ask[2, high_e])   # not heard there, but in the first C
         self.assertFalse(ask[1, 48 - voicing.LOW])  # G has no low C, here or elsewhere
 
-    def test_the_shape_that_holds_the_likely_pitches(self):
-        chance = np.zeros(len(voicing.PITCHES))
-        chance[[n["pitch"] - voicing.LOW for n in strum(C, 0)]] = 0.9
-        got = voicing.best_shape(chance, self.segs[0], self.notes)
-        self.assertEqual(shapes.shape_of(got), C)
+    def test_a_plain_strum_is_read_as_it_is(self):
+        faint = [{**n, "conf": 0.9} for n in self.notes]
+        for n in self.notes:
+            t = slice(int(n["start"] * 100), int(n["end"] * 100))
+            self.guitar["note"][t, n["pitch"] - 21] = 0.9
+        got = voicing.choose(self.segs, self.notes, faint, self.guitar)
+        self.assertEqual(got, [C, G, C])
+
+    def test_the_net_reads_a_song_of_any_length(self):
+        net = shapenet.load()
+        for chords in (1, shapenet.TOGETHER, shapenet.TOGETHER + 5):
+            frets, chance = shapenet.likely(np.zeros((chords, shapenet.CLUES), np.float32), net, 8)
+            self.assertEqual(frets.shape, (chords, 8, 6))
+            self.assertTrue((np.diff(chance, axis=1) <= 1e-5).all())
 
     def test_nothing_heard(self):
-        self.assertEqual(voicing.choose(self.segs, [], self.guitar), [])
+        self.assertEqual(voicing.choose(self.segs, [], [], self.guitar), [])
 
 
 class Placing(unittest.TestCase):

@@ -18,6 +18,7 @@ from .ensemble import _Heard
 
 WEIGHTS = Path(__file__).with_name("data") / "notes.npz"
 KEEP = 0.28                       # how likely a note must be
+HINT = 0.08                       # ... to say something of the tuning and the shapes, though it isn't written
 FAINT, FAINTER = 0.04, 0.08       # from where on the guitar network's and Dettato's guesses are looked at
 FAR = 0.3                         # seconds: a note further away counts as this far
 TOGETHER = 0.06                   # seconds between notes of one stroke

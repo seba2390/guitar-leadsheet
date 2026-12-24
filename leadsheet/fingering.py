@@ -64,7 +64,7 @@ def inputs(starts, pitches, lengths, heard=None, strings=STANDARD):
     return whole.astype(np.int64), real.astype(np.float32)
 
 
-def build(hidden=160):
+def build(hidden=320, layers=3):
     import torch
     from torch import nn
 
@@ -72,8 +72,8 @@ def build(hidden=160):
         def __init__(self):
             super().__init__()
             self.pitch, self.place, self.size = nn.Embedding(PITCHES, 48), nn.Embedding(6, 8), nn.Embedding(7, 8)
-            self.reads = nn.LSTM(86, hidden, 2, batch_first=True, bidirectional=True, dropout=0.3)
-            self.string = nn.Sequential(nn.Dropout(0.3), nn.Linear(2 * hidden, 6))
+            self.reads = nn.LSTM(86, hidden, layers, batch_first=True, bidirectional=True, dropout=0.2)
+            self.string = nn.Sequential(nn.Dropout(0.2), nn.Linear(2 * hidden, 6))
             self.register_buffer("open", torch.tensor(STANDARD) - LOWEST, persistent=False)
 
         def forward(self, whole, real):

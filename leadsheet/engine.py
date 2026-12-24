@@ -114,9 +114,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
 
     rh = meter.track(act, options, out)
     grid, phases = decode(rh)
-    # the beat level: the tracker locks on to half or double the beat a reader
-    # counts; a fitted chooser weighs those grids against each other. Not for
-    # a beat heard in three (6/8, 12/8): doubling that loses the compound meter.
+    # the beat level: on a guitar alone the tracker locks on to half or double the
+    # beat a reader counts; a fitted chooser weighs those grids against each other.
+    # Not for a beat heard in three (6/8, 12/8): doubling that loses the compound
+    # meter. With a band the tracker knows better: the others are only told.
     model = meter.tempo_model()
     tempo_alts = [{"bpm": rh["bpm"], "meter": rh["meter"], "score": None}]
     if (model is not None and options.get("tempo_choice", "auto") != "off"
@@ -136,12 +137,13 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             g2, ph2 = decode(rh2)
             s2 = meter.grid_score(model, x_of(g2, ph2, ratio))
             tempo_alts.append({"bpm": rh2["bpm"], "meter": rh2["meter"], "score": round(s2, 3)})
-            if s2 > best_s:
+            if s2 > best_s and not separated:
                 best_s, grid = s2, g2
     rh, beats, intervals, feats, bpb, phase, beat_pos, path, scores, nscore = grid
+    faint = notes
     if net.band is not None:  # the chords and the tempo were found with the notes that are surest; the tab gets those a player would write
-        notes = notechooser.choose(guitar_net["all"], net.band, net.second, beats, beat_pos, options.get("note_model"),
-                                   keep=float(options.get("keep_notes", notechooser.KEEP)))
+        faint = notechooser.choose(guitar_net["all"], net.band, net.second, beats, beat_pos, options.get("note_model"), keep=notechooser.HINT)
+        notes = [n for n in faint if n["conf"] > float(options.get("keep_notes", notechooser.KEEP))]
     w_rep = float(options.get("w_rep", 0.5))
     if w_rep and len(beats) > 16:  # once the bars are settled: what the same place says in the other verses
         scores, nscore = chords.pooled(scores, nscore, w_rep)
@@ -157,7 +159,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = [s for s in segs if s["root"] is not None]
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
-    held = tuning.asked(options) or tuningfinder.find(net.second, segs, options.get("tuning_model"))
+    held = tuning.asked(options) or tuningfinder.find(faint, segs, options.get("tuning_model"))
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}
@@ -287,10 +289,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         if "clues" in options:  # for benchmark.train_voicing
             clues = voicing.clues(under, tab_notes, ringing, sound, strings)
         else:
-            chosen = voicing.choose(under, tab_notes, ringing, sound, voicing.load(model), float(options.get("w_placed", voicing.PLACED)),
-                                    float(options.get("w_habit", voicing.HABIT)), strings)
-            for s, idx in zip(segs, chosen):
-                s["shape"], s["pitches"] = shapes.shape_of(idx), [p + by for p in shapes.pitches_of(idx, strings)]
+            chosen = voicing.choose(under, tab_notes, held.fretted(faint), ringing, sound, voicing.load(model),
+                                    agree=float(options.get("w_agree", voicing.AGREE)), strings=strings)
+            for s, shape in zip(segs, chosen):
+                s["shape"], s["pitches"] = shape, [p + f for p, f in zip(held.open, shape) if f is not None]
     timings["voicings"] = time.time() - t; t = time.time()
 
     for s in segs:

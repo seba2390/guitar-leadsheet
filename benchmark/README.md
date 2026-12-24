@@ -35,8 +35,8 @@ in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
 
 `align.py` finds where each moment of the tab is in the recording, by comparing the pitches (needs
 librosa). `Fit.sure` says whether it is the right recording. It would rather doubt a right one than
-accept a wrong one, such as a live version; a song without it must not be scored. On the first 152
-songs with a tab, 146 recordings fit, most by a wide margin.
+accept a wrong one, such as a live version; a song without it must not be scored. On the first 195
+songs with a tab, 190 recordings fit, most by a wide margin.
 
 `recordings.py` tries up to six videos per song and keeps the first that fits. It passes over live and
 alternate versions unless the tab is of one, and stops when YouTube asks whether we are a person.
@@ -51,6 +51,15 @@ The tuning is right when all six open strings are, as they sound: a recording ca
 with a capo from one that isn't. `string` and `voicing` are of the songs in standard tuning without a capo, as
 they always were; `fret` and `shape` are the same of every six-string guitar. `--opt tuning=tab` tells the engine
 the tab's tuning, which shows what not knowing it costs.
+
+## Training
+
+`train_*.py` make the small models in `leadsheet/data/` from the tuning songs, and some first from the 20,000 tabs
+of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m benchmark.synthtab all_jams.zip` reads them, without
+the songs on our list). Each learns from what the ones before it make of the songs, so the order is: `train_notes`,
+`train_chords`, `train_key`, `train_tuning`, `train_fingering`, `train_shapes`, `train_voicing`. Without `--save` they
+make five models, each without a fifth of the artists, and those score the tuning songs: nothing is scored with a
+model that saw the artist. `train_shapes` has only SynthTab to learn from and so needs one model.
 
 ## Columns of songs.csv
 
