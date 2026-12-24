@@ -7,7 +7,7 @@ or one that sounds like it. The shape is then the one, of all that a hand can ho
 share the most pitches with the guitarist's, on the strings where the notes were placed.
 `python -m benchmark.train_voicing` trains the network, on the tuning songs only.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,6 +22,7 @@ PITCHES = np.arange(LOW, HIGH)
 TWINS = 4                    # how many chords that sound most alike are asked too
 SURE = 0.02, 0.98            # the least and the most that a pitch's chance may be
 AGREE = 0.5                  # what the pitches count against the shape itself
+SONG = 3.0                   # and what counts how well a shape does wherever the song has the chord
 
 
 def _cover(segs, notes):
@@ -157,8 +158,22 @@ def choose(segs, notes, faint, guitar, frets=None, net=None, shape_net=None, agr
     odds = np.log(p / (1 - p))[np.arange(len(segs))[:, None, None], at]
     score = chance + agree * np.where(held >= 0, odds, 0).sum(2)
     score[(held >= 0).sum(2) < 3] = -np.inf
+    score += SONG * np.log(_through_the_song(segs, held, score) + 0.02)
     best = held[np.arange(len(segs)), score.argmax(1)]
     return [[int(f) if f >= 0 else None for f in row] for row in best]
+
+
+def _through_the_song(segs, held, score):
+    """How much each chord's shapes are favoured by all the chords of the same name together, 0 to 1:
+    guitarists keep to one shape for a chord."""
+    share = np.exp(score - score.max(1, keepdims=True))
+    share *= np.array([min(s["end"] - s["start"], 8.0) for s in segs])[:, None] / share.sum(1, keepdims=True)
+    names, votes = [(s["root"], s["quality"]) for s in segs], defaultdict(Counter)
+    for name, shapes, much in zip(names, held.tolist(), share):
+        for shape, m in zip(shapes, much):
+            votes[name][tuple(shape)] += m
+    return np.array([[votes[name][tuple(shape)] for shape in shapes] for name, shapes in zip(names, held.tolist())]) \
+        / np.array([sum(votes[name].values()) for name in names])[:, None]
 
 
 def _quality(seg):
