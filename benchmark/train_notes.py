@@ -35,7 +35,7 @@ def look(song):
     if tight < score.TIGHT or main is None or not main.notes:
         return []
     played = [n for t in tab.tracks if any(t.tuning) and not re.search(score.VOICE, t.name, re.I) for n in t.notes]
-    a, z, out = fit(0.0), fit(tab.duration), []
+    out = []
     for second in ("on", "off"):
         seen, real = [], notechooser.choose
         notechooser.choose = lambda *heard, **_: seen.append(heard) or []
@@ -44,16 +44,17 @@ def look(song):
         finally:
             notechooser.choose = real
         net, heard, others, beats, places, *_ = seen[0]
+        when = run.heard_when(song.id, fit)
         if second == "on" and not others:
             continue
         notes, band = notechooser.heard_by_all(net, heard, others)
         x = notechooser.clues(notes, net, heard, others, band, beats, places)
-        inside = np.array([a - 0.1 <= n["start"] <= z for n in notes])
+        inside = np.array([when(0.0) - 0.1 <= n["start"] <= when(tab.duration) for n in notes])
         index = {id(n): i for i, n in enumerate(notes)}
         marks = []
         for of in (played, main.notes):
             hit = np.zeros(len(notes), bool)
-            hit[[index[id(n)] for _, n in score.match(fit, of, notes)]] = True
+            hit[[index[id(n)] for _, n in score.match(when, of, notes)]] = True
             marks.append(hit[inside])
         out.append((fold(song.artist), second == "on", x[inside], *marks, len(main.notes)))
     return out
@@ -63,8 +64,8 @@ def learn(songs):
     from sklearn.ensemble import HistGradientBoostingClassifier
     x, right = np.concatenate([s[2] for s in songs]), np.concatenate([s[3] | s[4] for s in songs])
     weight = np.concatenate([np.where(s[3] & ~s[4], OTHERS, 1.0) / np.sqrt(len(s[2])) for s in songs])
-    trees = HistGradientBoostingClassifier(max_iter=250, learning_rate=0.06, max_leaf_nodes=31, min_samples_leaf=80,
-                                           l2_regularization=5.0, early_stopping=False, random_state=0)
+    trees = HistGradientBoostingClassifier(max_iter=250, learning_rate=0.06, max_leaf_nodes=15, min_samples_leaf=80,
+                                           max_features=0.15, l2_regularization=5.0, early_stopping=False, random_state=0)
     return notechooser.packed(trees.fit(x, right, weight / weight.mean()))
 
 

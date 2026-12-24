@@ -103,13 +103,14 @@ def place(notes, costs, strings=STANDARD):
     `strings`: what the open ones sound.
     Notes struck together go where one hand reaches them all, one to a string, in the hand position that
     explains them best. Several players' notes come together here, so a note that hand doesn't reach is
-    taken for someone else's and left out, and so are notes above the neck."""
+    taken for someone else's and left out (the less sure it is, the sooner), and so are notes above the neck."""
     on_neck = [i for i, n in enumerate(notes) if min(strings) <= n["pitch"] <= max(strings) + MAX_FRET]
     if not on_neck:
         return []
     notes, frets = [notes[i] for i in on_neck], np.array([notes[i]["pitch"] for i in on_neck])[:, None] - strings
     costs = np.where((frets >= 0) & (frets <= MAX_FRET), np.asarray(costs, float)[on_neck], np.inf)
-    worth = STRAY - (costs - costs.min(1, keepdims=True))  # of having a note on a string, against leaving it out
+    sure = np.array([n.get("conf", 1.0) for n in notes])[:, None]
+    worth = (STRAY - (costs - costs.min(1, keepdims=True))) * sure  # of having a note on a string, against leaving it out
     out = []
     for stroke in groups(notes):
         for i, s in _in_one_hand(worth[stroke], frets[stroke]):

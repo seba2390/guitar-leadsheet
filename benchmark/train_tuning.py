@@ -21,7 +21,7 @@ from .train_fingering import FOLDS, fold
 
 HIDDEN, DROP, BATCH = 512, 0.3, 1024
 STEPS, PACE = 8000, 2e-3               # on SynthTab
-OURS, OUR_STEPS, OUR_PACE = 0.1, 1000, 2e-4  # the share of our songs in what follows
+OURS, OUR_STEPS, OUR_PACE = 0.5, 1000, 2e-4  # the share of our songs in what follows
 VIEWS, PIECES = 4, 12                  # how often each guitar of SynthTab is heard, and how many parts of our songs
 DROP_D = (38, *STANDARD[1:])
 OPENS = [g.open for _, _, g in finder.GUITARS]
@@ -54,7 +54,7 @@ def look(song):
         index, marks = {id(n): i for i, n in enumerate(notes)}, []
         for of in (main.notes, everyone):
             hit = np.zeros(len(notes), bool)
-            hit[[index[id(n)] for _, n in score.match(fit, of, notes)]] = True
+            hit[[index[id(n)] for _, n in score.match(run.heard_when(song.id, fit), of, notes)]] = True
             marks.append(hit)
         rows = np.array([(n["start"], n["end"], n["pitch"], n["conf"]) for n in notes])
         out["heard"].append((rows, *marks, finder.kinds(segments)))

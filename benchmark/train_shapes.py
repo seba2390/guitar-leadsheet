@@ -6,7 +6,7 @@ The tuning songs only lend it how sure the engine is of right and wrong notes. T
 too: they are so few that it learned them by heart and did worse on other songs. So there is no five-fold check,
 and `benchmark.run --set tuning --opt tuning=tab` scores what is written here. Run it after benchmark.synthtab,
 and after benchmark.run has heard the songs and benchmark.train_notes has made its models; held-out songs are
-never opened. It takes ten minutes with a graphics card.
+never opened. It takes half an hour with a graphics card.
 """
 import argparse
 import multiprocessing
@@ -17,7 +17,7 @@ from leadsheet import notechooser, shapenet
 
 from . import catalog, synthtab, train_tuning
 
-STEPS, BATCH, PACE, WORKERS = 9000, 64, 6e-4, 12
+STEPS, BATCH, PACE, WORKERS = 27000, 64, 6e-4, 12
 LONGEST, SHORTEST, FEWEST = 6.0, 0.35, 6    # seconds of a chord, and how many a guitar must have
 TRIADS = np.array([shapenet.TONES[:, (np.arange(12) - r) % 12] for r in range(12)])  # roots x qualities x pitch classes
 

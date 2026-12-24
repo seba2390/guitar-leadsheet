@@ -20,6 +20,7 @@ LOWEST, FRETS, PITCHES = 36, 22, 52  # from C2: a string can be tuned lower than
 UNLIKELY = 12.0   # what an impossible string costs, at most
 FAINT = 8.0       # from this cost on, a string is as good as not heard
 SONG = 1.0        # what the whole song says about a pitch, against the note itself
+EAR = 0.2         # what the sound of a string counts next to what the network makes of it
 
 
 def in_order(starts, pitches):
@@ -93,18 +94,20 @@ def load(path=WEIGHTS):
 
 
 def string_costs(notes, net=None, heard=None, strings=STANDARD):
-    """For each note, what each of the six strings costs: minus the log of its probability, plus the song's
-    mean for its pitch. `heard`: the same by ear (notes x 6, fretnet.string_costs);
-    `strings`: what the open ones sound."""
+    """For each note, what each of the six strings costs: minus the log of its probability and a part of what
+    it costs by ear, plus the song's mean of that for its pitch. `heard`: what they cost by ear (notes x 6,
+    fretnet.string_costs); `strings`: what the open ones sound."""
     import torch
     if not notes:
         return np.zeros((0, 6))
     starts, pitches, ends = (np.array([n[k] for n in notes]) for k in ("start", "pitch", "end"))
     order = in_order(starts, pitches)
-    heard = None if heard is None else ears(np.asarray(heard), pitches)[order]
-    whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], heard, strings)
+    ear = None if heard is None else ears(np.asarray(heard), pitches)[order]
+    whole, real = inputs(starts[order], pitches[order], (ends - starts)[order], ear, strings)
     with torch.no_grad():
         logits = (net or load())(torch.from_numpy(whole)[None], torch.from_numpy(real)[None])[0]
     out = np.empty((len(notes), 6))
     out[order] = np.minimum(-torch.log_softmax(logits, -1).numpy(), UNLIKELY)
+    if heard is not None:
+        out += EAR * np.minimum(heard, FAINT)
     return out + SONG * over_song(pitches, out)

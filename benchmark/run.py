@@ -38,6 +38,14 @@ def lined_up(sid):
 separating = None  # how many may separate at once: more run out of graphics memory, and then it takes minutes
 
 
+def heard_when(sid, fit):
+    """`fit` on the engine's own clock: it plays a recording that is off concert pitch a little slower or faster,
+    and what is caught inside of it (not what comes out) has those times. Only once the engine has heard the song."""
+    from leadsheet import pitch
+    cents = int((RUNS / sid / "cents.txt").read_text())
+    return (lambda t: fit(t) * pitch.speed(cents)) if abs(cents) >= pitch.MIN_CENTS else fit
+
+
 def _start(gate):
     global separating
     separating = gate
@@ -149,8 +157,8 @@ def main():
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
              and recordings.audio_of(s.id) and wanted(s.id) and a.set in ("all", s.split)]
     if any(s.split == "tuning" and not all(m.exists() for m in unseen(s.artist).values()) for s in songs):
-        return print("first run python -m benchmark.train_fingering, train_chords, train_key, train_tuning, train_notes "
-                     "and train_voicing: "
+        return print("first run python -m benchmark.train_notes, train_fingering, train_chords, "
+                     "train_key, train_tuning and train_voicing: "
                      "a tuning song is scored with models that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()
