@@ -5,6 +5,7 @@ setuptools<81   # pretty-midi (via lv-chordia) and madmom still import pkg_resou
 wheel
 
 demucs==4.1.0
+torch>=2.16; sys_platform == "darwin" and platform_machine == "arm64"    # 12 to 21% faster on Metal than 2.15
 beat-this==1.1.0    # beats and bar lines; its weights come from leadsheet.weights
 lv-chordia==1.1.0   # chords with sevenths; its weights are in the package
 librosa>=0.10

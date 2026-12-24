@@ -192,11 +192,36 @@ def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htd
     return {"guitar": keep, "vocals": stem_dir / "vocals.wav"}
 
 
+def _stay_on_the_card():
+    """On Metal, Demucs 4.1 takes every stretch back to the processor for its Fourier transforms, as PyTorch had none
+    for Metal once, and makes the same table of positions anew each time. The same sums, where the sound already is."""
+    import torch
+    from demucs import htdemucs, transformer
+
+    def forth(x, n_fft=512, hop_length=None, pad=0):
+        z = torch.stft(x.reshape(-1, x.shape[-1]), n_fft * (1 + pad), hop_length or n_fft // 4, n_fft,
+                       torch.hann_window(n_fft, device=x.device), normalized=True, return_complex=True)
+        return z.view(*x.shape[:-1], *z.shape[1:])
+
+    def back(z, hop_length=None, length=None, pad=0):
+        n_fft = 2 * z.shape[-2] - 2
+        n = n_fft // (1 + pad)
+        x = torch.istft(z.reshape(-1, *z.shape[-2:]), n_fft, hop_length, n, torch.hann_window(n, device=z.device),
+                        normalized=True, length=length)
+        return x.view(*z.shape[:-2], -1)
+
+    htdemucs.spectro, htdemucs.ispectro = forth, back
+    if not hasattr(transformer.create_2d_sin_embedding, "cache_info"):
+        transformer.create_2d_sin_embedding = lru_cache(maxsize=4)(transformer.create_2d_sin_embedding)
+
+
 @lru_cache(maxsize=1)
 def _separator(model):
     """Demucs' networks (htdemucs_ft is four) and what each of them counts for each source."""
     import torch
     from demucs.pretrained import get_model
+
+    _stay_on_the_card()
 
     bag = get_model(model)
     counts = torch.tensor(bag.weights, dtype=torch.float32)
@@ -216,7 +241,7 @@ def _demucs(mix_wav, into, model, stem, device):
     middle, spread = y.mean(0).mean(), y.mean(0).std() + 1e-8
     this = torch.tensor([float(x == stem) for x in sources])
     parts = sum(_overlapped(net.to(device), (y - middle) / spread, torch.stack([this * n, (1 - this) * n]), device,
-                            8 if device == "cuda" else 1) for net, n in zip(nets, counts))
+                            {"cuda": 8, "mps": 2}.get(device, 1)) for net, n in zip(nets, counts))
     into.mkdir(parents=True, exist_ok=True)
     for name, sound, many in ((stem, parts[0], 1), (f"no_{stem}", parts[1], len(sources) - 1)):
         part = into / f"{name}.part.wav"

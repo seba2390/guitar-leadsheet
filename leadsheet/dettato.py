@@ -199,10 +199,10 @@ def predict(audio_path, device=None, batch=None):
     import librosa
     import torch
 
-    from .guitarnet import at_once, best_device, one_at_a_time
+    from .guitarnet import best_device, one_at_a_time
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
     device = device or best_device()
-    batch = batch or at_once(device)
+    batch = batch or (16 if device == "cuda" else 4)
     each = SR // FPS
     frames, long = -(-len(y) // each), WINDOW // each
     starts = np.arange(0, len(y) + WINDOW // 2, STEP) - WINDOW // 2

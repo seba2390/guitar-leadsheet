@@ -67,12 +67,16 @@ def _build():
             self.gru = nn.GRU(768, 256, num_layers=2, batch_first=True, bidirectional=True)
             self.fc = nn.Linear(512, 88)
 
-        def forward(self, x):
+        def seen(self, x):
             for k in range(1, 5):
                 x = getattr(self, f"conv_block{k}")(x)
             x = self.fc5(x.transpose(1, 2).flatten(2))
-            x = F.relu(self.bn5(x.transpose(1, 2)).transpose(1, 2))
-            return torch.sigmoid(self.fc(self.gru(x)[0]))
+            return F.relu(self.bn5(x.transpose(1, 2)).transpose(1, 2))
+
+        def forward(self, x):
+            # the recurrent layers go frame by frame, which takes about as long for many windows as for one, so they
+            # get all of them together; the layers before them need the memory, and get a few at a time
+            return torch.sigmoid(self.fc(self.gru(torch.cat([self.seen(some) for some in x.split(4)]))[0]))
 
     class GuitarNet(nn.Module):
         def __init__(self):
@@ -146,12 +150,7 @@ def anywhere(work, device=None):
             return work("cpu")
 
 
-def at_once(device):
-    """How many stretches of a song a network gets at a time."""
-    return 16 if device == "cuda" else 4
-
-
-def predict(audio_path, device=None, batch=None):
+def predict(audio_path, device=None, batch=32):
     """The network's view of a recording, frames (100 a second) x 88 notes each:
     {"onset", "offset", "frame", "velocity"}. Windows overlap, and the edges of
     each are thrown away, so every frame is heard with a second of context."""
@@ -160,7 +159,6 @@ def predict(audio_path, device=None, batch=None):
 
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
     device = device or best_device()
-    batch = batch or at_once(device)
     hop = WINDOW - 2 * MARGIN
     n = max(1, int(np.ceil(max(len(y) - WINDOW, 0) / hop)) + 1)
     y2 = np.pad(y, (0, max(WINDOW + hop * (n - 1) - len(y), 0)))

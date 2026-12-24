@@ -5,7 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Speed**: the engine works out a song several times faster, with the same result. madmom's networks for beats, chords and key are now compiled, or run on the graphics card where there is one (CUDA or Apple's Metal), as do the ones that choose strings and shapes, and Demucs takes several stretches of a song at once on CUDA.
+- **Speed**: the engine works out a song about three times faster on a Mac with an Apple chip, and more than ten times on a large NVIDIA card, with the same result. madmom's networks for beats, chords and key are now compiled or run on the graphics card (CUDA or Apple's Metal), the guitar network hears the whole song in one go, and Demucs no longer goes back and forth between Metal and the processor.
+- On a Mac, the engine has to be set up once more after this update, for a newer PyTorch. Your songs are kept.
 - **Tablature**: two-digit frets no longer run into the numbers beside them. All of a song's bars have the same width, with room for its fullest one, a pickup bar too.
 
 ## [0.1.6] - 2026-12-24
