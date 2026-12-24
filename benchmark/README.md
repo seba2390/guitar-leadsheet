@@ -19,7 +19,7 @@ The songs the engine is measured on, what they are like, and how each version sc
 python -m benchmark             # check both files and print the balance
 python -m benchmark overview    # rewrite OVERVIEW.md and the data_statistics.md of each split
 python -m benchmark missing     # songs whose files aren't in data/ yet
-python -m benchmark import DIR  # take in the .gp, .gpx and .json files of a folder
+python -m benchmark import DIR  # take in the .gp, .gpx and .json files of a folder and the folders in it
 python -m benchmark audio       # find, check and keep the recording of each of them
 python -m benchmark fetch       # get the recordings already found, on another machine
 python -m benchmark.run         # run the engine on the train and validation songs and score it

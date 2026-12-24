@@ -66,10 +66,11 @@ def keep_links(songs, file=LINKS):
 
 
 def take(songs, folder, data=catalog.DATA):
-    """(the songs with what their files say, one line per file). Files keep their place in `folder`.
-    A song without a guitar part is left out: there is nothing in its tab to compare a guitar lead sheet with."""
+    """(the songs with what their files say, one line per file). Files keep their place in `folder`, where
+    each song may have a folder of its own. A song without a guitar part is left out: there is nothing in its tab to
+    compare a guitar lead sheet with."""
     songs, lines = {s.id: s for s in songs}, []
-    for gp in sorted(f for f in Path(folder).expanduser().iterdir() if f.suffix in catalog.TABS):
+    for gp in sorted(f for f in Path(folder).expanduser().rglob("*") if f.suffix in catalog.TABS):
         info = _json_of(gp)
         if info is None:
             lines.append(f"{gp.name}: skipped, no .json next to it")

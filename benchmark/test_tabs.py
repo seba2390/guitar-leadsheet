@@ -183,6 +183,19 @@ class Tabs(unittest.TestCase):
         self.assertEqual(sorted(f.name for f in data.iterdir()), [f"{new.id}.gp", f"{new.id}.json"])
         self.assertEqual(sum("skipped" in x for x in lines), 2)
 
+    def test_import_from_a_folder_for_each_song(self):
+        some = [s for s in catalog.load() if s.split == "train"][:2]
+        for s in some:
+            folder = self.dir / "songs" / f"{s.artist} - {s.title}".replace("/", "-")
+            folder.mkdir(parents=True)
+            gp(folder / "tab.gp", [("4/4", "", 0, [G])])
+            (folder / "tab.gp.meta.json").write_text(json.dumps({"id": s.id}))
+            (folder / "audio_file_link.txt").write_text("https://example.com")
+        data = self.dir / "data"
+        new, lines = intake.take(some, self.dir / "songs", data)
+        self.assertEqual(([s.traits for s in new], len(lines)), (["file", "file"], 2))
+        self.assertEqual(sorted(f.name for f in data.iterdir()), sorted(f"{s.id}.{e}" for s in some for e in ("gp", "json")))
+
     def test_a_song_without_a_guitar_is_left_out(self):
         note, rest = ("4/4", "", 0, [G]), ("4/4", "", 0, [])
         share = lambda bars, **more: tabs.guitar_share(tabs.read(gp(self.dir / "t.gp", bars, **more)))
