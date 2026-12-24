@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-24
+
 - **YouTube links**: a link no longer fails with "Requested format is not available" when YouTube asks for a sign-in. The engine now comes with what yt-dlp needs to read YouTube's formats (its challenge solver, and Deno to run it).
 - The engine has to be set up once more after this update. Your songs are kept.
 
@@ -79,7 +81,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.1...v0.1.2
