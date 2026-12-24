@@ -134,20 +134,21 @@ def table(songs, results):
     return out
 
 
-def record(tag, version, batch):
-    """Keep a run as the scores of a version: results/<version>-<batch>.json and lines in scores.csv."""
+def record(tag, version):
+    """Keep a run as the scores of a version: every song in results/<version>.json, the mean of the songs in progress.txt in scores.csv."""
     import datetime
     from . import scores
     songs = json.loads((RESULTS / f"{tag}.json").read_text())["songs"]
-    split = {s.id: s.split for s in catalog.load()}
-    kept = Path(__file__).resolve().parent / "results" / f"{version}-{batch}.json"
+    same = scores.songs()
+    if missing := [i for i in same if i not in songs]:
+        return print("not kept, these songs have no score:", *missing)
+    kept = Path(__file__).resolve().parent / "results" / f"{version}.json"
     kept.parent.mkdir(exist_ok=True)
     lines = [f"{json.dumps(i)}: " + json.dumps({k: round(v, 4) for k, v in songs[i]["scores"].items()}) for i in sorted(songs)]
     kept.write_text("{\n" + ",\n".join(lines) + "\n}\n")
     today = datetime.date.today().isoformat()
-    new = [scores.Score(today, version, f"{batch}-{s}", m, round(v, 1)) for s in catalog.SPLITS for m in METRICS
-           for v, n in [average([r for i, r in songs.items() if split[i] == s], m)] if n]
-    scores.save([x for x in scores.load() if (x.version, x.set) not in {(n.version, n.set) for n in new}] + new)
+    new = [scores.Score(today, version, m, round(v, 1)) for m in METRICS for v, n in [average([songs[i] for i in same], m)] if n]
+    scores.save([x for x in scores.load() if x.version != version] + new)
 
 
 def main():
@@ -159,10 +160,9 @@ def main():
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value")
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--record", metavar="VERSION", help="don't run: keep the results of --tag as this version's scores")
-    ap.add_argument("--batch", default="batch2")
     a = ap.parse_args()
     if a.record:
-        return record(a.tag, a.record, a.batch)
+        return record(a.tag, a.record)
     rows, listed = recordings.links(), Path(a.only).read_text().split() if a.only and Path(a.only).is_file() else None
     wanted = lambda sid: sid in listed if listed is not None else a.only in sid
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"

@@ -1,7 +1,7 @@
 # For agents working on this repository
 
 Leadsheet turns a recording into a guitar lead sheet. `leadsheet/` is the engine (Python), `app/` the desktop
-app (Rust, GPUI), `benchmark/` the songs it is measured on and the training of its models. The README explains
+app (Rust, GPUI), `benchmark/` the songs it is measured on and the training of its models. [DEVELOPING.md](DEVELOPING.md) explains
 how the engine works, [benchmark/README.md](benchmark/README.md) the benchmark; read that one before you touch a score.
 
 ## Never commit
@@ -48,10 +48,13 @@ python -m benchmark check
 cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
-`benchmark/OVERVIEW.md` and the three `data_statistics.md` are generated (`python -m benchmark overview`); never edit
+`benchmark/OVERVIEW.md`, `benchmark/progress.svg` and the three `data_statistics.md` are generated (`python -m benchmark overview`); never edit
 them by hand. A test fails when they are out of date.
 
 ## Releasing
+
+The README is for users: keep it short, and put what developers need in DEVELOPING.md. A release that changes the engine adds
+one set of scores, `python -m benchmark.run --record X.Y.Z` (benchmark/README.md, Rules), which the README's chart shows.
 
 Work on `main`. Describe the changes under `## [Unreleased]` in CHANGELOG.md, then run `app/script/release.sh X.Y.Z`
 (first with `--dry-run`); GitHub builds and publishes the rest. Only release when the maintainer asks for it.

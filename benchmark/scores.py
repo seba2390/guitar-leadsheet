@@ -1,17 +1,12 @@
-"""scores.csv: what each engine version scored. Lines are only ever added."""
+"""scores.csv: what each version of the engine scored, always on the same songs (progress.txt), so that versions compare."""
 import csv
 import datetime
 from dataclasses import dataclass, fields
 from pathlib import Path
 
 SCORES = Path(__file__).resolve().with_name("scores.csv")
+SONGS = SCORES.with_name("progress.txt")
 
-# the first batch was scored before train and validation were apart
-SETS = {"batch1-train-validation": "Train and validation songs of the first batch, 2026-12-23",
-        "batch1-test": "Test songs of the first batch, 2026-12-23",
-        "batch2-train": "Train songs of the first two batches, 2026-12-24",
-        "batch2-validation": "Validation songs of the first two batches, 2026-12-24",
-        "batch2-test": "Test songs of the first two batches, 2026-12-24"}
 METRICS = {"root": "Chord root right (% of time)", "majmin": "Major/minor right (% of time)",
            "sevenths": "Sevenths right (% of time)",
            "key": "Key right (%)", "meter": "Time signature right (%)", "tempo": "Tempo right (%)",
@@ -28,12 +23,16 @@ METRICS = {"root": "Chord root right (% of time)", "majmin": "Major/minor right 
 class Score:
     date: str      # of the measurement, 2026-12-22
     version: str   # of the engine
-    set: str       # a key of SETS
     metric: str    # a key of METRICS
     value: float   # 0-100, higher is better
 
 
 FIELDS = [f.name for f in fields(Score)]
+
+
+def songs():
+    """The ids of the songs that every version is scored on."""
+    return SONGS.read_text(encoding="utf-8").split()
 
 
 def load(path=SCORES):
@@ -51,12 +50,12 @@ def save(scores, path=SCORES):
 def problems(scores):
     out, seen = [], set()
     for s in scores:
-        name = f"{s.version} {s.set} {s.metric}"
-        if (s.version, s.set, s.metric) in seen:
+        name = f"{s.version} {s.metric}"
+        if (s.version, s.metric) in seen:
             out.append(f"{name}: scored twice")
-        seen.add((s.version, s.set, s.metric))
-        if s.set not in SETS or s.metric not in METRICS:
-            out.append(f"{name}: unknown set or metric")
+        seen.add((s.version, s.metric))
+        if s.metric not in METRICS:
+            out.append(f"{name}: unknown metric")
         if not 0 <= s.value <= 100:
             out.append(f"{name}: {s.value} isn't between 0 and 100")
         try:

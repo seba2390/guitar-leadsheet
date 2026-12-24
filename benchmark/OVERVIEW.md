@@ -96,117 +96,29 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 # Scores by version
 
-All in percent, higher is better. Scores of different sets can't be compared with each other.
+![Scores by version](progress.svg)
 
-## Train and validation songs of the first batch, 2026-12-23
+In percent, higher is better, always on the same 91 train and validation songs. A version that isn't here scores as the one before it.
 
-|  | 0.1.3 | 0.1.7 |
-| --- | --- | --- |
-| Chord root right (% of time) | 82.8 |  |
-| Major/minor right (% of time) | 80.5 |  |
-| Sevenths right (% of time) | 63.9 |  |
-| Key right (%) | 72 |  |
-| Time signature right (%) | 76.1 |  |
-| Tempo right (%) | 77.6 |  |
-| Key right or related (%) | 76.5 |  |
-| Tempo, or half or double it (%) | 93.4 |  |
-| Notes someone plays (%) | 56.9 |  |
-| Main guitar's notes found (%) | 40.5 |  |
-| Beats (F, %) | 79.5 |  |
-| Bar lines (F, %) | 70.2 |  |
-| Notes (F, %) | 40.4 |  |
-| Notes on the right string (%) | 54.3 |  |
-
-## Test songs of the first batch, 2026-12-23
-
-|  | 0.1.3 | 0.1.7 |
-| --- | --- | --- |
-| Chord root right (% of time) | 84.3 |  |
-| Major/minor right (% of time) | 81.6 |  |
-| Sevenths right (% of time) | 68.1 |  |
-| Key right (%) | 76.8 |  |
-| Time signature right (%) | 81.7 |  |
-| Tempo right (%) | 74.3 |  |
-| Key right or related (%) | 82.3 |  |
-| Tempo, or half or double it (%) | 87.1 |  |
-| Notes someone plays (%) | 61 |  |
-| Main guitar's notes found (%) | 34.1 |  |
-| Beats (F, %) | 79.4 |  |
-| Bar lines (F, %) | 75.7 |  |
-| Notes (F, %) | 37 |  |
-| Notes on the right string (%) | 48.6 |  |
-
-## Train songs of the first two batches, 2026-12-24
-
-|  | 0.1.3 | 0.1.7 |
-| --- | --- | --- |
-| Chord root right (% of time) |  | 83.9 |
-| Major/minor right (% of time) |  | 81.5 |
-| Sevenths right (% of time) |  | 70.4 |
-| Key right (%) |  | 79.4 |
-| Time signature right (%) |  | 91.5 |
-| Tempo right (%) |  | 74.1 |
-| Key right or related (%) |  | 82.1 |
-| Tempo, or half or double it (%) |  | 91.6 |
-| Notes someone plays (%) |  | 67.1 |
-| Main guitar's notes found (%) |  | 69.9 |
-| Beats (F, %) |  | 81.3 |
-| Bar lines (F, %) |  | 74.2 |
-| Notes (F, %) |  | 66.6 |
-| Notes on the right string (%) |  | 64.2 |
-| Voicing exactly right (% of time) |  | 20.4 |
-| Notes of the voicing right (% of time) |  | 62.3 |
-| Open strings right, as they sound (%) |  | 58 |
-| Capo right (%) |  | 86 |
-| Right string and fret, any tuning (%) |  | 49.7 |
-| Voicing exactly right, any tuning (% of time) |  | 15.2 |
-
-## Validation songs of the first two batches, 2026-12-24
-
-|  | 0.1.3 | 0.1.7 |
-| --- | --- | --- |
-| Chord root right (% of time) |  | 87.4 |
-| Major/minor right (% of time) |  | 86.4 |
-| Sevenths right (% of time) |  | 74 |
-| Key right (%) |  | 84 |
-| Time signature right (%) |  | 96.9 |
-| Tempo right (%) |  | 81.8 |
-| Key right or related (%) |  | 86.4 |
-| Tempo, or half or double it (%) |  | 97 |
-| Notes someone plays (%) |  | 73.2 |
-| Main guitar's notes found (%) |  | 71.4 |
-| Beats (F, %) |  | 84 |
-| Bar lines (F, %) |  | 73.9 |
-| Notes (F, %) |  | 71.4 |
-| Notes on the right string (%) |  | 82 |
-| Voicing exactly right (% of time) |  | 22.3 |
-| Notes of the voicing right (% of time) |  | 60 |
-| Open strings right, as they sound (%) |  | 69.7 |
-| Capo right (%) |  | 81.8 |
-| Right string and fret, any tuning (%) |  | 56.3 |
-| Voicing exactly right, any tuning (% of time) |  | 13.3 |
-
-## Test songs of the first two batches, 2026-12-24
-
-|  | 0.1.3 | 0.1.7 |
-| --- | --- | --- |
-| Chord root right (% of time) |  | 84.9 |
-| Major/minor right (% of time) |  | 81.4 |
-| Sevenths right (% of time) |  | 73.8 |
-| Key right (%) |  | 79.7 |
-| Time signature right (%) |  | 86.8 |
-| Tempo right (%) |  | 77 |
-| Key right or related (%) |  | 83.1 |
-| Tempo, or half or double it (%) |  | 92.6 |
-| Notes someone plays (%) |  | 68.6 |
-| Main guitar's notes found (%) |  | 68.4 |
-| Beats (F, %) |  | 83.7 |
-| Bar lines (F, %) |  | 76.2 |
-| Notes (F, %) |  | 66.6 |
-| Notes on the right string (%) |  | 67 |
-| Voicing exactly right (% of time) |  | 13.6 |
-| Notes of the voicing right (% of time) |  | 60.8 |
-| Open strings right, as they sound (%) |  | 68.9 |
-| Capo right (%) |  | 85.9 |
-| Right string and fret, any tuning (%) |  | 55.7 |
-| Voicing exactly right, any tuning (% of time) |  | 14.4 |
+|  | 0.1.3 | 0.1.4 | 0.1.7 |
+| --- | --- | --- | --- |
+| Chord root right (% of time) | 83 | 84.4 | 84.4 |
+| Major/minor right (% of time) | 81 | 83.5 | 83.5 |
+| Sevenths right (% of time) | 64 | 71.4 | 71.4 |
+| Key right (%) | 74 | 78.9 | 78.9 |
+| Time signature right (%) | 78 | 92.7 | 92.7 |
+| Tempo right (%) | 77 | 87.9 | 87.9 |
+| Key right or related (%) |  | 81.4 | 81.4 |
+| Tempo, or half or double it (%) |  | 97.8 | 97.8 |
+| Notes someone plays (%) |  | 65.5 | 68.5 |
+| Main guitar's notes found (%) |  | 64.6 | 66.7 |
+| Beats (F, %) | 80 | 84.4 | 84.4 |
+| Bar lines (F, %) | 72 | 76.2 | 76.2 |
+| Notes (F, %) | 40 | 63.2 | 65.6 |
+| Notes on the right string (%) | 54 | 63.6 | 66 |
+| Voicing exactly right (% of time) | 8 | 23.2 | 23.2 |
+| Notes of the voicing right (% of time) |  | 59.4 | 60.6 |
+| Open strings right, as they sound (%) | 47 | 56 | 69.2 |
+| Capo right (%) | 80 | 80.2 | 86.8 |
+| Right string and fret, any tuning (%) | 32 | 47 | 56.4 |
+| Voicing exactly right, any tuning (% of time) |  | 14.7 | 16.4 |

@@ -16,6 +16,7 @@ class Benchmark(unittest.TestCase):
     def test_files_are_sound(self):
         self.assertEqual(catalog.problems(self.songs), [])
         self.assertEqual(scores.problems(self.scores), [])
+        self.assertLessEqual(set(scores.songs()), {s.id for s in self.songs if s.split != "test"})
 
     def test_mistakes_are_found(self):
         s = self.songs[0]
@@ -121,6 +122,7 @@ class Benchmark(unittest.TestCase):
 
     def test_overview_is_up_to_date(self):
         self.assertEqual(overview.FILE.read_text(encoding="utf-8"), overview.text(self.songs, self.scores))
+        self.assertEqual(overview.PROGRESS.read_text(encoding="utf-8"), overview.progress(self.scores))
         for k in catalog.SPLITS:
             self.assertEqual(overview.statistics_file(k).read_text(encoding="utf-8"), overview.statistics(k, self.songs), k)
 

@@ -6,11 +6,13 @@ The songs the engine is measured on, what they are like, and how each version sc
 | File | What it is |
 |---|---|
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
-| `scores.csv` | One line per score of a version: date, version, set, metric, value. Lines are only added. |
+| `scores.csv` | What each version scored: date, version, metric, value. |
+| `progress.txt` | The 91 train and validation songs those scores are the means of. Always the same, so that versions compare. |
+| `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
 | `learned.json` | Which songs each of the app's models learned from. Written by `train_*.py --save`. |
-| `results/` | What each scored version got on every song, one file per run. |
+| `results/` | What each version got on every song, the test songs too, one file per version. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
@@ -117,8 +119,10 @@ are still `estimate`; its own files replace them first.
 - **Models learn from train songs only**, and validation chooses between them.
 - **A song keeps its split.** A new song goes where its artist's train or validation songs are. Of new artists, half of
   the even songs go to test, equally within each genre and time signature; of the rest a fifth goes to validation.
-- **Sets aren't compared with each other.** When songs are added or removed, score the previous
-  version again on the new list, so that the timeline compares like with like.
+- **Every version is scored on the songs of `progress.txt`** for the timeline: `python -m benchmark.run --tag NAME`, then
+  `--tag NAME --record VERSION` and `python -m benchmark overview`. That list doesn't change when songs are added.
+- **Other sets aren't compared with each other.** When songs are added or removed, score the previous
+  version again on the new list before comparing two versions on it.
 - **The two parts are scored apart**, so that the many extra 4/4 songs don't hide how the rarer kinds do.
 - **Balance** of the even part: genres equal; more 3/4, 6/8 and odd meters than in real life, because that is where
   the engine fails; every key, tempo range and common tuning present.

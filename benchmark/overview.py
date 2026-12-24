@@ -7,6 +7,10 @@ from . import scores as sc
 from .catalog import GENRES, METER_CLASSES, METERS, PITCHES, SPLITS, TUNINGS
 
 FILE = Path(__file__).resolve().with_name("OVERVIEW.md")
+PROGRESS = FILE.with_name("progress.svg")
+# the scores a player would ask about
+SHOWN = {"meter": "Time signature", "tempo": "Tempo", "majmin": "Chords", "key": "Key", "tuning": "Tuning and capo", "notes_f": "Guitar notes",
+         "fret": "String and fret", "voicing": "Exact chord shape"}
 ABOUT = {"train": "The models learn from these songs.",
          "validation": "These songs choose between versions, settings and models. No model learns from them.",
          "test": "These songs say how good a release is. They are scored for a release only and never guide anything."}
@@ -55,16 +59,49 @@ def text(songs, scores):
         out += ["", f"## {head}", ""]
         out += _table([head, "Songs", "Share", "Validation", "Test", "Extra"],
                       [[v, c[v], f"{100 * c[v] / n:.0f}%", val[v], test[v], x[v]] for v in order])
-    out += ["", "# Scores by version", "",
-            "All in percent, higher is better. Scores of different sets can't be compared with each other."]
-    versions = sorted({s.version for s in scores}, key=lambda v: [int(x) for x in v.split(".")])
-    got = {(s.version, s.set, s.metric): s.value for s in scores}
-    for k, name in sc.SETS.items():
-        rows = [[label, *(f"{got[v, k, m]:g}" if (v, k, m) in got else "" for v in versions)]
-                for m, label in sc.METRICS.items() if any((v, k, m) in got for v in versions)]
-        if rows:
-            out += ["", f"## {name}", ""] + _table(["", *versions], rows)
+    versions = by_age(scores)
+    got = {(s.version, s.metric): s.value for s in scores}
+    out += ["", "# Scores by version", "", f"![Scores by version]({PROGRESS.name})", "",
+            f"In percent, higher is better, always on the same {len(sc.songs())} train and validation songs. A version that isn't here "
+            "scores as the one before it.", ""]
+    out += _table(["", *versions], [[label, *(f"{got[v, m]:g}" if (v, m) in got else "" for v in versions)]
+                                    for m, label in sc.METRICS.items() if any((v, m) in got for v in versions)])
     return "\n".join(out) + "\n"
+
+
+def by_age(scores):
+    return sorted({s.version for s in scores}, key=lambda v: [int(x) for x in v.split(".")])
+
+
+def progress(scores):
+    """progress.svg: a small chart for each of SHOWN, from the oldest version to the newest."""
+    versions, got = by_age(scores), {(s.version, s.metric): s.value for s in scores}
+    wide, high, columns, edge, plot = 212, 164, 4, 16, 64
+    rows = -(-len(SHOWN) // columns)
+    width, height = 2 * edge + columns * wide, 2 * edge + 30 + rows * high
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
+           'font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
+           f"<title>Scores of Leadsheet {versions[0]} to {versions[-1]}, in percent</title>",
+           f'<rect width="{width}" height="{height}" rx="12" fill="#ffffff"/>',
+           f'<text x="{edge + 12}" y="{edge + 14}" font-size="13" fill="#666666">Percent right, on the same {len(sc.songs())} songs (chord shape: those in standard tuning)</text>']
+    for i, (metric, name) in enumerate(SHOWN.items()):
+        x0, y0 = edge + i % columns * wide + 12, edge + 30 + i // columns * high
+        points = [(k, got[v, metric]) for k, v in enumerate(versions) if (v, metric) in got]
+        at = lambda k, value: (x0 + 14 + k * (wide - 58) / max(len(versions) - 1, 1), y0 + 58 + plot * (1 - value / 100))
+        dots, base = [at(*p) for p in points], y0 + 58 + plot
+        out += [f'<text x="{x0}" y="{y0 + 20}" font-size="13" font-weight="600" fill="#191919">{name}</text>',
+                f'<line x1="{x0}" y1="{base}" x2="{x0 + wide - 28}" y2="{base}" stroke="#d9d9d9"/>',
+                f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in dots)}" fill="none" stroke="#257de0" stroke-width="2" '
+                'stroke-linejoin="round" stroke-linecap="round"/>']
+        for j, ((k, value), (x, y)) in enumerate(zip(points, dots)):
+            last = j == len(points) - 1
+            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>')
+            if last or not j:
+                out.append(f'<text x="{x:.1f}" y="{y - 10:.1f}" font-size="{15 if last else 12}" font-weight="{600 if last else 400}" '
+                           f'fill="{"#191919" if last else "#666666"}" text-anchor="middle">{value:.0f}</text>')
+            if last or not j or len(versions) <= 4:
+                out.append(f'<text x="{x:.1f}" y="{base + 16}" font-size="11" fill="#666666" text-anchor="middle">{versions[k]}</text>')
+    return "\n".join([*out, "</svg>"]) + "\n"
 
 
 def statistics_file(split):
@@ -109,7 +146,7 @@ def statistics(split, songs):
 
 def write(songs, scores):
     """Write all of them; returns the files."""
-    texts = {FILE: text(songs, scores), **{statistics_file(k): statistics(k, songs) for k in SPLITS}}
+    texts = {FILE: text(songs, scores), PROGRESS: progress(scores), **{statistics_file(k): statistics(k, songs) for k in SPLITS}}
     for file, content in texts.items():
         file.parent.mkdir(exist_ok=True)
         file.write_text(content, encoding="utf-8")

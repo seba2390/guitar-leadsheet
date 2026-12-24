@@ -1244,7 +1244,7 @@ pub(super) fn parts_list(
 }
 
 /// Which separation to pick, by the recording: measured on the 68-song
-/// benchmark and GuitarSet (see the README's Accuracy).
+/// benchmark and GuitarSet (see benchmark/OVERVIEW.md).
 const SEPARATION_GUIDE: [(&str, &str); 3] = [
     (
         "Most recordings",
