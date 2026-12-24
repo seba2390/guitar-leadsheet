@@ -1,7 +1,7 @@
 [package]
 name = "leadsheet-app"
 description = "Desktop UI for guitar-leadsheet: drop a song, get its lead sheet"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 publish = false
 license = "MIT"
