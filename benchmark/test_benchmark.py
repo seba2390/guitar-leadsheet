@@ -109,9 +109,15 @@ class Benchmark(unittest.TestCase):
         def song(kind, part):
             return {"opens": train_tuning.OPENS[kind], "part": part, "says": np.zeros(len(train_tuning.OPENS)),
                     "song": rng.normal(size=6), "strings": np.zeros((4, len(train_tuning.OPENS)))}
-        drop = lambda part: train_tuning.learn_mix([song(5, "even") for _ in range(30)] + [song(18, part) for _ in range(60)])["group"][3]
+
+        def drop(part):
+            """How likely a drop tuning is for a song that gives nothing away."""
+            songs = [song(5, "even") for _ in range(30)] + [song(18, part) for _ in range(60)]
+            s = tuningfinder.weigh(*(np.zeros_like(songs[0][k]) for k in ("says", "strings", "song")), train_tuning.learn_mix(songs))
+            return np.exp(s - np.logaddexp.reduce(s))[tuningfinder.GROUPS[:, 3] == 1].sum()
+
         self.assertGreater(drop("even"), 0.5)
-        self.assertLess(drop("tuned"), 0.1)
+        self.assertLess(drop("tuned"), 0.15)
 
     def test_overview_is_up_to_date(self):
         self.assertEqual(overview.FILE.read_text(encoding="utf-8"), overview.text(self.songs, self.scores))
