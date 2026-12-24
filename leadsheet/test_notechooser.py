@@ -55,6 +55,33 @@ class NoteChooser(unittest.TestCase):
             self.assertEqual(len(x), len(notes))
             self.assertTrue(np.isfinite(x).all())
 
+    def test_the_guitar_alone_tells_its_notes_from_the_pianos(self):
+        net, band = song()
+        for pitch in (50, 60):
+            ring(net, 5.0, pitch, guitarnet.FPS)
+        alone = song()
+        ring(alone[0], 5.0, 60, guitarnet.FPS)
+        notes, heard = notechooser.heard_by_all(net, band, None)
+        beats = np.arange(0, 20, 0.5)
+        x = [notechooser.clues(notes, net, band, None, heard, beats, np.arange(len(beats)) % 4 + 1, a) for a in (None, (net, band), alone)]
+        plain, *x = x
+        self.assertTrue((x[0][:, :plain.shape[1]] == plain).all())  # the trees for songs without it read the same clues
+        changed = np.abs(x[1] - x[0]).max(1)
+        self.assertEqual([n["pitch"] for n in notes], [50, 60])
+        self.assertGreater(changed[0], 0.5)
+        self.assertLess(changed[1], 0.1)
+
+    def test_the_second_look_sees_the_same_place_in_other_bars(self):
+        beats, places = np.arange(0, 40, 0.5), (np.arange(80) + 2) % 4 + 1  # starts on the third beat
+        notes = [{"start": 1.0 + 2 * bar + 0.5 * k, "pitch": 40 + 5 * k} for bar in range(16) for k in range(4)]
+        notes += [{"start": 9.25, "pitch": 70}]  # once in the song, between two beats
+        chance = np.full(len(notes), 0.9)
+        chance[8] = 0.2  # hard to hear, but every other bar has it
+        x = notechooser.again(notes, chance, beats, places)
+        self.assertTrue(np.isfinite(x).all())
+        self.assertAlmostEqual(x[8, 1], 0.9, 5)
+        self.assertEqual(x[-1, 1], 0.0)
+
     def test_trees_say_what_scikit_learns_say(self):
         from sklearn.ensemble import HistGradientBoostingClassifier
         rng = np.random.default_rng(0)

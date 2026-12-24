@@ -273,7 +273,7 @@ pub const SEPARATIONS: [Separation; 4] = [
         id: "htdemucs_6s",
         repo: "HTDemucs-6s",
         name: "Demucs, six stems",
-        note: "Has a guitar stem of its own: for band recordings with bass, drums and keys.",
+        note: "Has a guitar stem of its own, which every song's notes are checked against. Choose it for band recordings with bass, drums and keys.",
         files: &[ModelFile {
             name: "Hybrid Transformer Demucs, six stems",
             note: "One network for guitar, piano, voice, drums, bass and the rest",

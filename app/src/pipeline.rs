@@ -259,13 +259,15 @@ fn setup_blocking(tx: &async_channel::Sender<SetupEvent>) -> anyhow::Result<()> 
             .current_dir(&code),
         tx,
     )?;
-    // The default separation model.
-    stream(
-        Command::new(&py)
-            .args(["-c", &fetch_model_code("htdemucs")])
-            .env("TORCH_HOME", crate::components::torch_home()),
-        tx,
-    )?;
+    // The default separation model, and the one that hears the guitar by itself.
+    for id in ["htdemucs", "htdemucs_6s"] {
+        stream(
+            Command::new(&py)
+                .args(["-c", &fetch_model_code(id)])
+                .env("TORCH_HOME", crate::components::torch_home()),
+            tx,
+        )?;
+    }
     step(3);
     stream(
         Command::new(&py)

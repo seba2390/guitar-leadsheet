@@ -57,7 +57,7 @@ def look(song):
     seen, real = [], finder.find
     finder.find = lambda notes, low=None, *_: seen.append((notes, low)) or tuning.Guitar()
     try:
-        run.analyze(song.id, {"key": "rules", "hand_model": "none", "voicing": "library",
+        run.analyze(song.id, {"key": "rules", "second": "off", "hand_model": "none", "voicing": "library",
                               "note_model": str(run.unseen(song.artist)["note_model"])})
     finally:
         finder.find = real

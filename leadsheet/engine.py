@@ -59,7 +59,7 @@ def _ask_before_the_threads():
     platform.processor()
 
 
-def listen(mix, guitar, out, options, fresh=False):
+def listen(mix, guitar, out, options, fresh=False, alone=None):
     """Every network's output for a recording, each from its cache if it is there. They get their sound ready side
     by side and take turns on the graphics card."""
     dev = options.get("nn_device")
@@ -76,9 +76,11 @@ def listen(mix, guitar, out, options, fresh=False):
             guitar=pool.submit(features.guitar_notes, guitar, out, fresh, dev, float(options.get("gn_onset", 0.4)), second))
         if options.get("notes", "chosen") != "merged":
             heard.band = pool.submit(features.whole_band, guitar, out, fresh, dev)
+            if alone is not None:
+                heard.alone = pool.submit(lambda: heard.band.result() and features.by_itself(alone, out, fresh, dev))
         if options.get("fretnet", "on") != "off":
             heard.fnet = pool.submit(features.fretnet, guitar, out, fresh, options.get("fn_device"))
-    net = SimpleNamespace(band=None, fnet=None, second=second)
+    net = SimpleNamespace(band=None, alone=None, fnet=None, second=second)
     for k, v in vars(heard).items():
         setattr(net, k, v.result())
     net.act = features.merge_beats(net.act, net.beats, float(options.get("w_beat_this", 0.5)))
@@ -96,9 +98,11 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     progress("3/5 transcribing guitar notes")
     separated = Path(guitar).resolve() != Path(mix).resolve()
     cents = options.get("cents")
-    low = separate.low_end(guitar) if separated else None
+    low, alone = (separate.low_end(guitar), separate.alone(guitar)) if separated else (None, None)
     mix, guitar, out, slower, cents = pitch.in_tune(mix, guitar, out, None if cents is None else int(cents))
-    net = listen(mix, guitar, out, options, fresh)
+    if alone is not None and slower != 1.0:
+        alone = pitch.retune(alone, out / "alone.wav", cents)
+    net = listen(mix, guitar, out, options, fresh, alone)
     act, crf, chroma, lv, keyp = net.act, net.crf, net.chroma, net.lv, net.keyp
     guitar_net, fnet = net.guitar, net.fnet
     notes = guitar_net["notes"]
@@ -158,9 +162,11 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             if s2 > best_s and not separated:
                 best_s, grid = s2, g2
     rh, beats, intervals, feats, bpb, phase, beat_pos, path, scores, nscore = grid
-    faint = notes
+    faint = for_tuning = notes
     if net.band is not None:  # the chords and the tempo were found with the notes that are surest; the tab gets those a player would write
-        faint = notechooser.choose(guitar_net["all"], net.band, net.second, beats, beat_pos, options.get("note_model"), keep=notechooser.HINT)
+        choose = lambda second, alone: notechooser.choose(guitar_net["all"], net.band, second, beats, beat_pos, alone,
+                                                          options.get("note_model"), notechooser.HINT)
+        faint, for_tuning = choose(net.second, net.alone), choose(None, None)  # the tuning finder learned from the plainer notes
         notes = [n for n in faint if n["conf"] > float(options.get("keep_notes", notechooser.KEEP))]
     w_rep = float(options.get("w_rep", 0.5))
     if w_rep and len(beats) > 16:  # once the bars are settled: what the same place says in the other verses
@@ -177,7 +183,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = [s for s in segs if s["root"] is not None]
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
-    held = tuningfinder.find(faint, low and (*low, slower), options.get("tuning_model"), *tuning.asked(options))
+    held = tuningfinder.find(for_tuning, low and (*low, slower), options.get("tuning_model"), *tuning.asked(options))
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}
@@ -307,7 +313,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         if "clues" in options:  # for benchmark.train_voicing
             clues = voicing.clues(under, tab_notes, ringing, sound, strings)
         else:
-            chosen = voicing.choose(under, tab_notes, held.fretted(faint), ringing, sound, voicing.load(model),
+            surer = [n for n in tab_notes if n.get("conf", 1) > notechooser.SURER]
+            chosen = voicing.choose(under, surer, held.fretted(faint), ringing, sound, voicing.load(model),
                                     agree=float(options.get("w_agree", voicing.AGREE)), strings=strings)
             for s, shape in zip(segs, chosen):
                 s["shape"], s["pitches"] = shape, [p + f for p, f in zip(held.open, shape) if f is not None]

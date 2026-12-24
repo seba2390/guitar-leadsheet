@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 LOW, LOW_RATE = "low.wav", 4410  # the guitar without voice, drums and bass, and the bass, for what lies low (`low_end`)
+ALONE = "alone.wav"               # what the six-source model takes for the guitar (`alone`)
 
 
 def is_link(text: str) -> bool:
@@ -177,21 +178,32 @@ def extract_audio(src: Path, dst: Path, sr: int = 44100) -> Path:
 def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htdemucs") -> dict:
     """Isolate the guitar. Two-stem Demucs: for the 4-source models the voice is split
     off and everything else is "guitar" (right for a solo performer); the six-source
-    model (htdemucs_6s) has a guitar source of its own, for band recordings. Beside it goes LOW, for `low_end`."""
+    model (htdemucs_6s) has a guitar source of its own, for band recordings. Beside it go LOW, for `low_end`, and ALONE:
+    that model's guitar has gaps, but tells the guitar's notes from the piano's and the strings'."""
     stem_dir = outdir / model / mix_wav.stem
     six = model.endswith("_6s")
     stem = "guitar" if six else "vocals"
     keep = stem_dir / ("guitar.wav" if six else "no_vocals.wav")
+    if device == "auto":
+        device = _best_device()
     if not (keep.exists() and (stem_dir / LOW).exists()):
-        if device == "auto":
-            device = _best_device()
+        _somewhere(device, lambda device: _demucs(mix_wav, stem_dir, model, stem, device))
+    if not (six or (stem_dir / ALONE).exists()):
         try:
-            _demucs(mix_wav, stem_dir, model, stem, device)
-        except Exception:
-            if device == "cpu":
-                raise
-            _demucs(mix_wav, stem_dir, model, stem, "cpu")  # MPS / CUDA hiccups: CPU always works
+            _somewhere(device, lambda device: _only_guitar(mix_wav, stem_dir / ALONE, device))
+        except Exception as e:  # its model can't be downloaded now, say: the notes are a little worse without
+            print(f"the tab does without the guitar by itself: {e!r}", flush=True)
     return {"guitar": keep, "vocals": stem_dir / "vocals.wav"}
+
+
+def _somewhere(device, run):
+    """Runs it on the device, or on the processor when that fails: MPS and CUDA have hiccups."""
+    try:
+        run(device)
+    except Exception:
+        if device == "cpu":
+            raise
+        run("cpu")
 
 
 def low_end(guitar: Path):
@@ -199,6 +211,13 @@ def low_end(guitar: Path):
     import soundfile as sf
     path = Path(guitar).with_name(LOW)
     return tuple(sf.read(str(path), dtype="float32", always_2d=True)[0].T) if path.exists() else None
+
+
+def alone(guitar: Path):
+    """The guitar as the six-source model hears it; None if this isn't a separated guitar."""
+    guitar = Path(guitar)
+    path = guitar if guitar.name == "guitar.wav" else guitar.with_name(ALONE)
+    return path if path.exists() else None
 
 
 def _stay_on_the_card():
@@ -224,7 +243,7 @@ def _stay_on_the_card():
         transformer.create_2d_sin_embedding = lru_cache(maxsize=4)(transformer.create_2d_sin_embedding)
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _separator(model):
     """Demucs' networks (htdemucs_ft is four) and what each of them counts for each source."""
     import torch
@@ -247,11 +266,10 @@ def _demucs(mix_wav, into, model, stem, device):
 
     nets, counts = _separator(model)
     sources = nets[0].sources
-    y = torch.from_numpy(sf.read(str(mix_wav), dtype="float32", always_2d=True)[0].T)
-    middle, spread = y.mean(0).mean(), y.mean(0).std() + 1e-8
+    y, middle, spread = _evened(mix_wav)
     only = lambda name: torch.tensor([float(x == name) for x in sources])
     this, played = only(stem), only("guitar" if "guitar" in sources else "other")
-    parts = sum(_overlapped(net.to(device), (y - middle) / spread, torch.stack([this * n, (1 - this) * n, played * n, only("bass") * n]), device,
+    parts = sum(_overlapped(net.to(device), y, torch.stack([this * n, (1 - this) * n, played * n, only("bass") * n]), device,
                             {"cuda": 8, "mps": 2}.get(device, 1)) for net, n in zip(nets, counts))
     into.mkdir(parents=True, exist_ok=True)
     for name, sound, many in ((stem, parts[0], 1), (f"no_{stem}", parts[1], len(sources) - 1)):
@@ -261,6 +279,30 @@ def _demucs(mix_wav, into, model, stem, device):
     low = resample_poly((parts[2:].mean(1) * spread).numpy(), 1, nets[0].samplerate // LOW_RATE, axis=1)
     sf.write(str(into / f"{LOW}.part"), low.T, LOW_RATE, format="WAV", subtype="FLOAT")
     (into / f"{LOW}.part").replace(into / LOW)
+
+
+def _evened(mix_wav):
+    """(the recording as Demucs wants it, and what was taken off and divided by)"""
+    import soundfile as sf
+    import torch
+
+    y = torch.from_numpy(sf.read(str(mix_wav), dtype="float32", always_2d=True)[0].T)
+    middle, spread = y.mean(0).mean(), y.mean(0).std() + 1e-8
+    return (y - middle) / spread, middle, spread
+
+
+def _only_guitar(mix_wav, path, device):
+    """Writes the guitar of the six-source model."""
+    import torch
+    from demucs.audio import save_audio
+
+    (net,), _ = _separator("htdemucs_6s")
+    y, middle, spread = _evened(mix_wav)
+    this = torch.tensor([[float(x == "guitar") for x in net.sources]])
+    sound = _overlapped(net.to(device), y, this, device, {"cuda": 8, "mps": 2}.get(device, 1))[0]
+    part = path.with_suffix(".part.wav")
+    save_audio(sound * spread + middle, part, samplerate=net.samplerate)
+    part.replace(path)
 
 
 def _overlapped(net, y, parts, device, together):

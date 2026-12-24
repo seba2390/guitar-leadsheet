@@ -138,6 +138,17 @@ def whole_band(wav: Path, out: Path, fresh=False, device=None):
     return {k: v.astype(np.float32) for k, v in heard.items()}
 
 
+def by_itself(wav: Path, out: Path, fresh=False, device=None):
+    """What the guitar network and Dettato hear in the guitar alone (separate.alone): their onsets and frames."""
+    from . import dettato
+    from . import guitarnet as gn
+    net = _cache_npz(out / "feat_alone_guitarnet.npz", lambda: {k: v.astype(np.float16) for k, v in gn.predict(wav, device).items()
+                                                                if k in ("onset", "frame")}, fresh)
+    heard = _cache_npz(out / "feat_alone_dettato.npz", lambda: {k: v.astype(np.float16) for k, v in dettato.predict(wav, device).items()
+                                                                if k in ("onset", "onset2", "frame")}, fresh)
+    return tuple({k: v.astype(np.float32) for k, v in x.items()} for x in (net, heard))
+
+
 def guitar_notes(wav: Path, out: Path, fresh=False, device=None, onset_threshold=0.4, second=None):
     """What the guitar network hears: the probability that each of 88 notes sounds
     and starts (frames x 88, with frame times), the note events, and all of its output. `second`: another

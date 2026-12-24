@@ -179,6 +179,20 @@ class Overlapped(unittest.TestCase):
                 self.assertLess(float((one - y / 3).abs().max()), 1e-5)
                 self.assertLess(float((rest - y * 2 / 3).abs().max()), 1e-5)
 
+    def test_a_song_does_without_the_guitar_by_itself_when_it_must(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def demucs(mix, into, *_):
+                into.mkdir(parents=True)
+                for name in ("no_vocals.wav", separate.LOW):
+                    (into / name).touch()
+            with mock.patch.object(separate, "_demucs", demucs), \
+                    mock.patch.object(separate, "_only_guitar", side_effect=OSError("offline")) as tried:
+                guitar = separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems")["guitar"]
+            self.assertTrue(tried.called and guitar.exists())
+            self.assertIsNone(separate.alone(guitar))
+            (guitar.with_name(separate.ALONE)).touch()
+            self.assertEqual(separate.alone(guitar).name, separate.ALONE)
+
 
 if __name__ == "__main__":
     unittest.main()
