@@ -1,4 +1,4 @@
-"""Learn to name chords (leadsheet/chordnamer.py) from the tabs of the train songs.
+"""Learn to name chords (leadsheet/harmony/chordnamer.py) from the tabs of the train songs.
 
     python -m models.chords.train            five-fold check, by artist: how good are the names?
     python -m models.chords.train --save     learn from all of them and write leadsheet/data/chords.npz
@@ -11,9 +11,9 @@ import multiprocessing
 import mir_eval
 import numpy as np
 
-from leadsheet import chordnamer, pitch
-
 from benchmark import catalog, tabs
+from leadsheet.harmony import chordnamer
+from leadsheet.sound import pitch
 from ..common.folds import FOLDS, fold
 
 HIDDEN, DROP, EPOCHS, NETS = 24, 0.5, 12, 3

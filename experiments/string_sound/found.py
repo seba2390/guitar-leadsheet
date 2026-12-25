@@ -21,7 +21,8 @@ def cuts(y,a,z,p):
     return {n:np.stack([o[j] for o in out]) if j<4 else np.array([o[j] for o in out]) for j,n in enumerate(("P","M","O","near","n","rise","rel","share","level"))}
 def one(sid):
     import threading,torch,librosa
-    from leadsheet import engine,features
+    from leadsheet import engine
+    from leadsheet.sound import features
     from benchmark import run,score,catalog,tabs
     torch.set_num_threads(2)
     f=OUT/f"{sid}.npz"

@@ -7,7 +7,7 @@ from pathlib import Path
 from torch import nn
 from multiprocessing import get_context
 B=Path.home()/"leadsheet-bench/strings"; sys.path.insert(0,str(B/"repo"))
-from leadsheet.fingering import over_song
+from leadsheet.guitar.fingering import over_song
 from st import fold
 F=Path("full"); BAD=-9.
 def lsm(x): x=x-x.max(1,keepdims=True); return x-np.log(np.exp(x).sum(1,keepdims=True))

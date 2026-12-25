@@ -2,7 +2,7 @@
 
 Which pitches the main guitar holds in each chord, to be weighed against the shapes.
 
-- Runs in `leadsheet/voicing.py`, weights in `leadsheet/data/voicing.pt`.
+- Runs in `leadsheet/guitar/voicing.py`, weights in `leadsheet/data/voicing.pt`.
 - Trained by `train.py`, after `models.shapes`.
 
 ```bash

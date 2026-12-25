@@ -9,7 +9,9 @@ import argparse
 import json
 from pathlib import Path
 
-from . import engine, render, separate
+from . import engine
+from .page import render
+from .sound import separate
 
 
 def main():

@@ -43,7 +43,7 @@ SAME = 5  # clips of one place on the neck in a song
 def separator(threads):
     """A function that keeps the named sources of a mix (2 x samples), with the engine's six-source model."""
     import torch
-    from leadsheet import separate
+    from leadsheet.sound import separate
     torch.set_num_threads(threads)
     (net,), _ = separate._separator("htdemucs_6s")
 
@@ -83,7 +83,7 @@ def techs_file(player, part, name):
     midi, notes = mido.MidiFile(folder / f"midi/midi_{name}.mid"), []
     tempo = next((m.tempo for t in midi.tracks for m in t if m.type == "set_tempo"), 500000)
     for track in midi.tracks:
-        if len(track.name) != 1:
+        if track.name not in list("EADGBe"):  # a scale's own track, such as F
             continue
         string, ticks = "EADGBe".index(track.name), 0
         for message in track:

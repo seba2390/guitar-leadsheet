@@ -3,7 +3,7 @@
 The string of each note, from the notes alone: where do guitarists play them? It learns from SynthTab first, then from the tabs and the
 engine's own notes of our songs. [`stringnet`](../stringnet/README.md) will listen as well.
 
-- Runs in `leadsheet/fingering.py`, weights in `leadsheet/data/fingering.pt`.
+- Runs in `leadsheet/guitar/fingering.py`, weights in `leadsheet/data/fingering.pt`.
 - Trained by `train.py`, after `models.tuning`.
 
 ```bash

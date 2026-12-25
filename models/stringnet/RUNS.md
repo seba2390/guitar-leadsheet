@@ -34,6 +34,19 @@ By place on the neck, before the placing: open to fret 7 85.0, frets 8 to 9 72.2
 
 The rows with a name are in `runs.csv`. The others were made with the scripts in `experiments/string_sound`.
 
+## Would more songs help?
+
+The same training with a part of the other artists' songs:
+
+| Songs | All | Frets 0-4 | 5-7 | 8-9 | 10+ |
+|---|---|---|---|---|---|
+| none | 64.0 | 78.0 | 51.8 | 40.0 | 35.4 |
+| a third | 72.4 | 81.1 | 69.8 | 53.0 | 44.2 |
+| two thirds | 73.8 | 81.7 | 71.7 | 56.9 | 45.7 |
+| all | 75.3 | 82.3 | 74.2 | 60.3 | 46.3 |
+
+Yes: the last third still gave 1.5 points, most of it above fret 4. So more recordings, and practice songs whose strings are certain (`band.py`).
+
 ## A layer that reads a whole passage
 
 | | Whole songs |

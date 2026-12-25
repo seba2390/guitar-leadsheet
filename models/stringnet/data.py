@@ -3,7 +3,7 @@
 They lie in models/stringnet/data/ (local, never committed: they are cut from recordings), one .npz for each source:
   songs.npz      the clear notes of the train songs, with the string the tab names      (songs.py)
   new.npz        the same of songs added later, so that earlier runs stay comparable
-  guitarset.npz  GuitarSet, clean acoustic guitar with a pickup on each string           (sources.py)
+  guitarset.npz  GuitarSet, clean acoustic guitar with a pickup on each string           (guitarset.py)
   made.npz       notes made from the physics of strings                                  (made.py)
   band.npz       practice songs: known strings in a real band, taken out of the mix again (band.py)
 In each, one row a note: P picture, M envelope, O overlap, near (clips.py), pitch, string (0 = low E), n (notes at once), the

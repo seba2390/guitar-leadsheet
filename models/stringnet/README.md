@@ -1,6 +1,6 @@
 # The string network
 
-The same note can be played at up to six places on a guitar. The engine picks one from the notes alone (`leadsheet/fingering.py`)
+The same note can be played at up to six places on a guitar. The engine picks one from the notes alone (`leadsheet/guitar/fingering.py`)
 and is right for 82% of them. This network **listens**: a thick string stretches its overtones more than a thin one, and rings
 and fades differently. It is not in the engine yet. **The goal is 92% of the notes on the right string, over the whole neck.**
 

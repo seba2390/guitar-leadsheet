@@ -18,10 +18,9 @@ from multiprocessing import Pool
 
 import numpy as np
 
-from leadsheet.fingering import FRETS
-from leadsheet.tuning import Guitar
-
 from benchmark import catalog
+from leadsheet.guitar.fingering import FRETS
+from leadsheet.guitar.tuning import Guitar
 
 FILE = catalog.DATA / "synthtab.pkl"
 TICKS = 960                             # to a quarter note

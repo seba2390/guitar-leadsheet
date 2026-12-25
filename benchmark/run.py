@@ -48,7 +48,7 @@ separating = None  # how many may separate at once: more run out of graphics mem
 def heard_when(sid, fit):
     """`fit` on the engine's own clock: it plays a recording that is off concert pitch a little slower or faster,
     and what is caught inside of it (not what comes out) has those times. Only once the engine has heard the song."""
-    from leadsheet import pitch
+    from leadsheet.sound import pitch
     cents = int((RUNS / sid / "cents.txt").read_text())
     return (lambda t: fit(t) * pitch.speed(cents)) if abs(cents) >= pitch.MIN_CENTS else fit
 
@@ -65,7 +65,8 @@ SAME = ("cents.txt", "feat_beatthis_final0.npz", "feat_downbeats.npz", "feat_cho
 def analyze(sid, options):
     """What the app would make of the recording. With the option stems=<name>, of the guitar that is
     already in stems/<name>/mix, made by another separator."""
-    from leadsheet import engine, separate
+    from leadsheet import engine
+    from leadsheet.sound import separate
     out, other = RUNS / sid, options.pop("stems", None)
     mix = separate.extract_audio(recordings.audio_of(sid), out / "mix.wav")
     if other:

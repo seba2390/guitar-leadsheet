@@ -20,6 +20,19 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 ## How it works
 
+The engine (`leadsheet/`) has a folder for each part of the work, tests included; `engine.py` leads them, `data/` holds the app's own small models:
+
+| Folder | What it does |
+|---|---|
+| `sound/` | separates the guitar, runs the networks once and keeps what they heard, finds the pitch the song is tuned to |
+| `rhythm/` | beats, bars and meter |
+| `notes/` | hears the notes and chooses those that belong in the tab |
+| `harmony/` | chords, key and spelling |
+| `guitar/` | tuning and capo, the string and fret of each note, the shape of each chord |
+| `page/` | the sheet, through LilyPond |
+
+A new folder must also be listed for the Linux packages in `app/Cargo.toml` (a test checks it).
+
 [Demucs](https://github.com/adefossez/demucs) isolates the guitar, and its six-stem model tells the guitar's notes from the piano's. [madmom](https://github.com/CPJKU/madmom) and [Beat This!](https://github.com/CPJKU/beat_this) track beats and downbeats; madmom and [lv-chordia](https://pypi.org/project/lv-chordia/) give chord evidence, and madmom chroma and key; a [guitar transcription network](https://huggingface.co/xavriley/midi-transcription-models) ([Riley et al., 2024](https://arxiv.org/abs/2402.15258)) hears the guitar's notes and [Dettato](https://github.com/kobimusic/dettato) those of the whole band. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) can listen along (see above). A recording that is 20 cents or more off concert pitch is brought into tune first. Leadsheet then:
 
 - decodes chords beat by beat from all of that evidence, weighed by a small network that learned from tabs, with changes cheaper on strong beats and one decision per chord and song on whether it has a seventh, and names each with as much detail as you choose (C, C7, C7(#9));
@@ -31,7 +44,7 @@ With [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-medium) installed
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
-Voicings and tablature use **FretNet** (`leadsheet/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker; for a guitar recorded alone a small fitted chooser weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
+Voicings and tablature use **FretNet** (`leadsheet/guitar/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker; for a guitar recorded alone a small fitted chooser weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`).
 
 ## Releasing
 

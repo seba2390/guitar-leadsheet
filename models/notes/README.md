@@ -3,7 +3,7 @@
 Which of all the notes heard would a transcriber write in the tab? Two sets of small decision trees, with and without
 MuScriptor's notes. Each looks twice: the second look knows what the first made of the other notes.
 
-- Runs in `leadsheet/notechooser.py`, weights in `leadsheet/data/notes.npz`.
+- Runs in `leadsheet/notes/notechooser.py`, weights in `leadsheet/data/notes.npz`.
 - Trained by `train.py`, after the engine has heard the songs (`python -m benchmark.run`).
 
 ```bash

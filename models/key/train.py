@@ -1,4 +1,4 @@
-"""Learn the weights of the app's key finder (leadsheet/keyfinder.py) from the train songs.
+"""Learn the weights of the app's key finder (leadsheet/harmony/keyfinder.py) from the train songs.
 
     python -m models.key.train            five-fold check, by artist: how often is the key right?
     python -m models.key.train --save     learn from all of them and write leadsheet/data/key.json
@@ -11,9 +11,8 @@ import multiprocessing
 
 import numpy as np
 
-from leadsheet import keyfinder
-
 from benchmark import catalog
+from leadsheet.harmony import keyfinder
 from ..common.folds import FOLDS, fold
 
 CALM = 0.3  # keeps the weights small: there are few songs

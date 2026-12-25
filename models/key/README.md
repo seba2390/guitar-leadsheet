@@ -2,7 +2,7 @@
 
 The key and mode: how much the chords, cadences, phrases and madmom's network count.
 
-- Runs in `leadsheet/keyfinder.py`, weights in `leadsheet/data/key.json`.
+- Runs in `leadsheet/harmony/keyfinder.py`, weights in `leadsheet/data/key.json`.
 - Trained by `train.py`, after `models.chords`.
 
 ```bash

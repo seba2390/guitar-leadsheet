@@ -2,7 +2,7 @@
 
 The name of each chord, from everything heard on a beat, weighed by a little network.
 
-- Runs in `leadsheet/chordnamer.py`, weights in `leadsheet/data/chords.npz`.
+- Runs in `leadsheet/harmony/chordnamer.py`, weights in `leadsheet/data/chords.npz`.
 - Trained by `train.py`, after `models.notes`.
 
 ```bash

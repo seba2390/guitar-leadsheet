@@ -5,13 +5,13 @@ Everything that is learned: each folder here makes one of the app's models and t
 
 | | What it decides | Runs in | Weights |
 |---|---|---|---|
-| [`notes/`](notes/README.md) | which of the notes heard belong in the tab | `leadsheet/notechooser.py` | `notes.npz` |
-| [`chords/`](chords/README.md) | the name of each chord | `leadsheet/chordnamer.py` | `chords.npz` |
-| [`key/`](key/README.md) | the key | `leadsheet/keyfinder.py` | `key.json` |
-| [`tuning/`](tuning/README.md) | the guitar's tuning and capo | `leadsheet/tuningfinder.py` | `tuning.npz` |
-| [`fingering/`](fingering/README.md) | the string of each note, from the notes alone | `leadsheet/fingering.py` | `fingering.pt` |
-| [`shapes/`](shapes/README.md) | the shapes guitarists hold | `leadsheet/shapenet.py` | `shapes.pt` |
-| [`voicing/`](voicing/README.md) | which of those is held in each chord | `leadsheet/voicing.py` | `voicing.pt` |
+| [`notes/`](notes/README.md) | which of the notes heard belong in the tab | `leadsheet/notes/notechooser.py` | `notes.npz` |
+| [`chords/`](chords/README.md) | the name of each chord | `leadsheet/harmony/chordnamer.py` | `chords.npz` |
+| [`key/`](key/README.md) | the key | `leadsheet/harmony/keyfinder.py` | `key.json` |
+| [`tuning/`](tuning/README.md) | the guitar's tuning and capo | `leadsheet/guitar/tuningfinder.py` | `tuning.npz` |
+| [`fingering/`](fingering/README.md) | the string of each note, from the notes alone | `leadsheet/guitar/fingering.py` | `fingering.pt` |
+| [`shapes/`](shapes/README.md) | the shapes guitarists hold | `leadsheet/guitar/shapenet.py` | `shapes.pt` |
+| [`voicing/`](voicing/README.md) | which of those is held in each chord | `leadsheet/guitar/voicing.py` | `voicing.pt` |
 | [`stringnet/`](stringnet/README.md) | the string of each note, **by listening** | not in the app yet | |
 
 `common/synthtab.py` reads the 20,000 tabs of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m models.common.synthtab all_jams.zip`), without the

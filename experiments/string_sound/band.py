@@ -15,7 +15,7 @@ import synth
 BK=B/"band/back"; OUT=B/"band/clips"; SEC=90; OPEN=np.array([40,45,50,55,59,64])
 def net():
     import torch
-    from leadsheet import separate as S
+    from leadsheet.sound import separate as S
     torch.set_num_threads(int(os.environ.get("THREADS","3"))); (n,),_=S._separator("htdemucs_6s"); return torch,S,n
 def split(y,keep):
     """y: 2 x samples. The named sources of the engine's six-source model, added up"""

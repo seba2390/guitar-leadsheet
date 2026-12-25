@@ -1,4 +1,4 @@
-"""Train the network that knows whole shapes (leadsheet/shapenet.py) on SynthTab's guitars.
+"""Train the network that knows whole shapes (leadsheet/guitar/shapenet.py) on SynthTab's guitars.
 
     python -m models.shapes.train            train it and write leadsheet/data/shapes.pt
 
@@ -13,9 +13,9 @@ import multiprocessing
 
 import numpy as np
 
-from leadsheet import notechooser, shapenet
-
 from benchmark import catalog
+from leadsheet.guitar import shapenet
+from leadsheet.notes import notechooser
 from ..common import synthtab
 from ..tuning import train as train_tuning
 

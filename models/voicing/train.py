@@ -1,4 +1,4 @@
-"""Train the app's voicing model (leadsheet/voicing.py): which pitches the main guitar holds in each chord.
+"""Train the app's voicing model (leadsheet/guitar/voicing.py): which pitches the main guitar holds in each chord.
 
     python -m models.voicing.train            five-fold check, by artist: how much of the shapes is right?
     python -m models.voicing.train --save     train on all of the songs and write leadsheet/data/voicing.pt
@@ -11,10 +11,9 @@ import multiprocessing
 
 import numpy as np
 
-from leadsheet import voicing
-from leadsheet.tuning import Guitar
-
 from benchmark import catalog, tabs
+from leadsheet.guitar import voicing
+from leadsheet.guitar.tuning import Guitar
 from ..common.folds import FOLDS, fold
 
 EPOCHS, BATCH, LONGEST = 12, 2048, 8.0

@@ -4,7 +4,8 @@ import sys,pickle,numpy as np
 from pathlib import Path
 from multiprocessing import Pool
 B=Path.home()/"leadsheet-bench/strings"; sys.path.insert(0,str(B/"repo"))
-from leadsheet import tab as new, tab_old as old
+from leadsheet import tab_old as old
+from leadsheet.guitar import tab as new
 D=pickle.load(open("d.pkl","rb"))
 def one(a):
     k,c=a; d=D[k]; N=[{"start":float(x),"end":float(y),"pitch":int(p),"i":i} for i,(x,y,p) in enumerate(zip(d["start"],d["end"],d["pitch"]))]; r=[(c.argmin(1)==d["string"]).mean()]

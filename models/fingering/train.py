@@ -1,4 +1,4 @@
-"""Train the app's fingering model (leadsheet/fingering.py) on SynthTab's tabs, then on the tabs and recordings of the train songs.
+"""Train the app's fingering model (leadsheet/guitar/fingering.py) on SynthTab's tabs, then on the tabs and recordings of the train songs.
 
     python -m models.fingering.train            five-fold check, by artist: how often is the string right?
     python -m models.fingering.train --save     train on all of them and write leadsheet/data/fingering.pt
@@ -16,13 +16,12 @@ import multiprocessing
 
 import numpy as np
 
-from leadsheet import fingering
-from leadsheet.tab import MAX_FRET
-from leadsheet.tuning import Guitar
-
 from benchmark import catalog, tabs
+from leadsheet.guitar import fingering
+from leadsheet.guitar.tab import MAX_FRET
+from leadsheet.guitar.tuning import Guitar
 from ..common import synthtab
-from ..common.folds import fold
+from ..common.folds import FOLDS, fold
 
 LENGTH = 256
 FIRST = {"steps": 3000, "batch": 48, "pace": 1e-3}  # on SynthTab

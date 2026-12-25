@@ -3,7 +3,7 @@
 The whole shapes guitarists hold. From SynthTab only: our songs are so few that it learned them by heart. So there is one model and no
 five-fold check; `python -m benchmark.run --set tuning --opt tuning=tab` scores it.
 
-- Runs in `leadsheet/shapenet.py`, weights in `leadsheet/data/shapes.pt`.
+- Runs in `leadsheet/guitar/shapenet.py`, weights in `leadsheet/data/shapes.pt`.
 - Trained by `train.py`, after `models.fingering`.
 
 ```bash

@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
-from leadsheet import tuningfinder
-from leadsheet.tuning import STANDARD
+from leadsheet.guitar import tuningfinder
+from leadsheet.guitar.tuning import STANDARD
 from .. import train as tuning
 
 

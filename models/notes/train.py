@@ -1,4 +1,4 @@
-"""Train the app's note chooser (leadsheet/notechooser.py): which of the notes heard would a transcriber write?
+"""Train the app's note chooser (leadsheet/notes/notechooser.py): which of the notes heard would a transcriber write?
 
     python -m models.notes.train            five-fold check, by artist: how good are the notes chosen?
     python -m models.notes.train --save     learn from all of the songs and write leadsheet/data/notes.npz
@@ -15,9 +15,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from leadsheet import notechooser
-
 from benchmark import catalog, score, tabs
+from leadsheet.notes import notechooser
 from ..common.folds import FOLDS, fold
 
 OTHERS = 0.5  # what a note that only another player plays counts, against one of the main guitar's

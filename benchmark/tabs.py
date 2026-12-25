@@ -7,7 +7,7 @@ import statistics
 import struct
 import xml.etree.ElementTree as ET
 import zipfile
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 
 from .catalog import _SPELLED, METERS, PITCHES

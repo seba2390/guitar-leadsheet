@@ -3,7 +3,7 @@
 The guitar's tuning and capo. A network that learned from SynthTab which notes lie well under the hand in each tuning (`--net` makes
 it anew), weighed with the lowest notes and the sort of song, which our songs teach.
 
-- Runs in `leadsheet/tuningfinder.py`, weights in `leadsheet/data/tuning.npz`.
+- Runs in `leadsheet/guitar/tuningfinder.py`, weights in `leadsheet/data/tuning.npz`.
 - Trained by `train.py`, after `models.key`.
 
 ```bash

@@ -7,7 +7,6 @@ joint chord decoding -> voicings -> key and mode -> tablature -> right hand.
 The networks run once and are cached in `out_dir` (feat_*.npz), so re-running
 with other options is quick.
 """
-import json
 import platform
 import time
 from collections import Counter, defaultdict
@@ -18,10 +17,15 @@ from types import SimpleNamespace
 import audioread
 import numpy as np
 
-from . import (chordnamer, chords, features, fingering, fretnet, guitarnet, harmony, keyfinder, meter, notechooser, pitch, separate, shapes,
-               spelling, tab, tuning, tuningfinder, voicing)
+from . import device
+from . import device
+from .guitar import fingering, fretnet, shapes, tab, tuning, tuningfinder, voicing
+from .harmony import chordnamer, chords, keyfinder, spelling, symbols
+from .notes import notechooser
+from .rhythm import meter
+from .sound import features, pitch, separate
 
-PC = harmony.PC_SHARP
+PC = symbols.PC_SHARP
 
 
 def _opt(options, key, default, cast=str):
@@ -342,10 +346,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                   "bar": (s["b0"] - bar1) // bpb + 1, "beat_in_bar": (s["b0"] - bar1) % bpb + 1}
                  for s in chords.segments_from_path(rules_path, intervals) if s["root"] is not None]
         found = keyfinder.find(basis, keyp, guitar_net["note"].mean(0), options.get("key_weights"))
-    tonal = harmony.tonality_v2(segs, keyp, found)
+    tonal = symbols.tonality_v2(segs, keyp, found)
     key = spelling.key_fifths(tonal["scale_major"])
     for s in segs:
-        s["chord"] = harmony.label(s["root"], s["quality"], s["bass"], key)
+        s["chord"] = symbols.label(s["root"], s["quality"], s["bass"], key)
     counts = Counter(s["chord"] for s in segs)
     for s in segs:
         s["uncertain"] = counts[s["chord"]] == 1 and s["beats"] <= bpb
@@ -455,7 +459,7 @@ def _string_costs(notes, frets, options, strings):
     net = Path(options.get("hand_model") or fingering.WEIGHTS)
     if not net.exists():
         return heard
-    return guitarnet.anywhere(lambda device: fingering.string_costs(notes, fingering.load(net, device), heard, strings),
+    return device.anywhere(lambda device: fingering.string_costs(notes, fingering.load(net, device), heard, strings),
                               options.get("nn_device"))
 
 

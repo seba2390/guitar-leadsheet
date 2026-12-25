@@ -4,7 +4,7 @@ from pathlib import Path
 B=Path.home()/"leadsheet-bench/strings"; sys.path.insert(0,str(B/"repo"))
 import torch; torch.set_num_threads(4)
 from benchmark import align,catalog,recordings,tabs
-from leadsheet import separate
+from leadsheet.sound import separate
 I,N=int(sys.argv[1]),int(sys.argv[2]); out=B/"stems"; out.mkdir(exist_ok=True)
 import zlib
 todo=[s for s in catalog.train_songs() if zlib.crc32(s.id.encode())%N==I and catalog.tab_of(s.id) and recordings.audio_of(s.id)]

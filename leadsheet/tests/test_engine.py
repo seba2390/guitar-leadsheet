@@ -4,7 +4,7 @@ from unittest import mock
 
 import audioread
 
-from .. import engine
+from leadsheet import engine
 
 
 class Threads(unittest.TestCase):

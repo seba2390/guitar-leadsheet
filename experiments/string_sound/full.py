@@ -29,7 +29,7 @@ def hear(a):
 def mix(name,plain="pitch"):
     sys.path.insert(0,str(B/"repo")); 
     H={k:(np.load(F/f"{k}.{name}.npy"),np.load(F/f"{k}.{plain}.npy"),{q:v for q,v in np.load(F/f"{k}.npz").items() if q in("n","rise","rel","share","level")}) for k in D if (F/f"{k}.{name}.npy").exists() and (F/f"{k}.{plain}.npy").exists()}
-    from leadsheet.fingering import over_song
+    from leadsheet.guitar.fingering import over_song
     def score(use):
         v=[]
         for k,(h,p,q) in H.items(): d=D[k]; v.append((use(d,h,p,q).argmin(1)==d["string"]).mean())

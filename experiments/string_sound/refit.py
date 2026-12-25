@@ -5,7 +5,7 @@ os.environ["OMP_NUM_THREADS"]="3"
 import sys,pickle,time,numpy as np,torch
 from pathlib import Path
 B=Path.home()/"leadsheet-bench/strings"; sys.path.insert(0,str(B/"repo"))
-from leadsheet import fingering
+from leadsheet.guitar import fingering
 from benchmark import catalog,train_fingering as T
 F=Path("full"); D=pickle.load(open("d.pkl","rb")); OUT=Path("refit"); OUT.mkdir(exist_ok=True)
 def recordings(name):

@@ -38,8 +38,8 @@ def notes(song):
     """The clips of the main guitar's notes, their strings in the tab and what each string costs by the engine's network."""
     import soundfile as sf
     import torch
-    from leadsheet import fingering
-    from leadsheet.tuning import Guitar
+    from leadsheet.guitar import fingering
+    from leadsheet.guitar.tuning import Guitar
     path = FOLDER / f"{song.id}.notes.npz"
     lined_up = songs.STEMS / f"{song.id}.pkl"
     if path.exists() or not lined_up.exists():
@@ -156,8 +156,6 @@ def views(job):
         said = logs(np.where(can, np.load(FOLDER / f"{song}.{run}.npy"), -60))
         heard = np.where(can, said - plain, 0)  # beyond habit
         each += [below(said, can), below(elsewhere(said), can), below(heard, can), below(elsewhere(heard), can)]
-        doubt = -(np.exp(said) * said).sum(1)
-        of_note += [doubt, np.full(len(fret), doubt.mean()), np.sort(said, 1)[:, -1]]
         together = together + said / len(runs)
     each += [in_reach(start, fret, together, can, 1.5), in_reach(start, fret, together, can, 6.0), in_reach(start, fret, logs(engine + 0.5 * together), can, 4.0)]
     return np.stack(each, 2).astype(np.float32), np.stack(of_note, 1).astype(np.float32), can, d["string"]
@@ -205,7 +203,7 @@ def weigh(job):
 
 def placed(job):
     """The share of the notes the engine's placing puts on the tab's string, for these costs."""
-    from leadsheet import tab
+    from leadsheet.guitar import tab
     song, costs = job
     d = read(song, "notes")
     found = [{"start": float(a), "end": float(b), "pitch": int(p), "i": i} for i, (a, b, p) in enumerate(zip(d["start"], d["end"], d["pitch"]))]

@@ -30,7 +30,7 @@ ARRAYS = ("P", "M", "O", "near", "tuning")
 def prepare(song, threads=4):
     """The song's guitar by itself and when each moment of its tab is heard, kept in stems/."""
     import torch
-    from leadsheet import separate
+    from leadsheet.sound import separate
     torch.set_num_threads(threads)
     STEMS.mkdir(parents=True, exist_ok=True)
     sound, times = STEMS / f"{song.id}.flac", STEMS / f"{song.id}.pkl"

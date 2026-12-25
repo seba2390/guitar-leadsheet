@@ -7,12 +7,10 @@ bin="${1:-target/local/leadsheet}"
 app="$(dirname "$bin")/Leadsheet.app"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/engine/leadsheet/data"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/leadsheet"
 cp assets/icon.icns "$app/Contents/Resources/Leadsheet.icns"
-cp ../leadsheet/*.py "$app/Contents/Resources/engine/leadsheet/"
-cp ../leadsheet/data/*.json ../leadsheet/data/*.pt ../leadsheet/data/*.npz "$app/Contents/Resources/engine/leadsheet/data/"
-cp ../requirements.txt ../requirements-madmom.txt "$app/Contents/Resources/engine/"
+script/copy-engine.sh "$app/Contents/Resources/engine"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

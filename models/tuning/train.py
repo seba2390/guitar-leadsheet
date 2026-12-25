@@ -1,4 +1,4 @@
-"""Train the app's tuning finder (leadsheet/tuningfinder.py): on SynthTab's guitars, then on the train songs.
+"""Train the app's tuning finder (leadsheet/guitar/tuningfinder.py): on SynthTab's guitars, then on the train songs.
 
     python -m models.tuning.train            five-fold check, by artist: how often is the tuning right?
     python -m models.tuning.train --save     learn from all of them and write leadsheet/data/tuning.npz
@@ -17,10 +17,9 @@ from multiprocessing.pool import ThreadPool
 
 import numpy as np
 
-from leadsheet import tuning, tuningfinder as finder
-from leadsheet.tuning import STANDARD
-
 from benchmark import catalog, score, tabs
+from leadsheet.guitar import tuning, tuningfinder as finder
+from leadsheet.guitar.tuning import STANDARD
 from ..common import synthtab
 from ..common.folds import FOLDS, fold
 
