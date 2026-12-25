@@ -5,7 +5,7 @@ python -m models.stringnet.train --show            # every run, by where on the 
 python -m models.stringnet.train NAME --first ...  # the first training, on sources without songs, that the others start from
 
 A run is five networks, each without a fifth of the artists (`fold`, the same split as train_fingering), and lies in
-models/stringnet/data/runs/NAME/. When all five are there its scores go into runs.csv, which is committed.
+models/stringnet/weights/NAME/. When all five are there its scores go into runs.csv, which is committed.
 `--folds 0 1` trains only those, so that several can run at once."""
 import argparse
 import csv
@@ -21,7 +21,7 @@ import numpy as np
 from . import data
 
 LOG = Path(__file__).with_name("runs.csv")
-RUNS = data.FOLDER / "runs"
+RUNS = Path(__file__).with_name("weights")  # the networks; those that matter are committed
 WHERE = {"all": (0, 99), "0-4": (0, 4), "5-7": (5, 7), "8-9": (8, 9), "10+": (10, 99)}  # frets
 COLUMNS = ["date", "run", "commit", "shares", "evenly", "steps", "from", "clips", "songs", *WHERE, "single", "why"]
 LEAST = 15  # clips of a kind before a song counts in its average

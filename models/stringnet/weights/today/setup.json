@@ -1,0 +1,13 @@
+{
+ "shares": {
+  "songs": 0.55,
+  "guitarset": 0.15,
+  "made": 0.3
+ },
+ "evenly": false,
+ "steps": 5000,
+ "from": "first",
+ "why": "The first with up to six notes at once; everything is compared with it",
+ "commit": "ec00421",
+ "clips": 279370
+}

@@ -28,6 +28,10 @@ and fades differently. It is not in the engine yet. **The goal is 92% of the not
 
 All clips lie in `models/stringnet/data/`, which is local and never committed: they are cut from recordings.
 
+The **trained networks** are in `weights/`, a folder for each run with its settings: `fold0.pt` to `fold4.pt` never heard a fifth of the
+artists, `net.pt` is a single one that heard no songs. `first` is what the others start from, `today` and `even` are the best so far, and
+`habit` only knows the pitches. Commit the runs that are the best, or that others start from; not every try.
+
 ## Training
 
 ```bash

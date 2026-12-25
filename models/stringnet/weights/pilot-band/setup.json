@@ -1,0 +1,13 @@
+{
+ "shares": {
+  "guitarset": 0.1,
+  "made": 0.3,
+  "band": 0.6
+ },
+ "evenly": false,
+ "steps": 5000,
+ "from": "nothing",
+ "why": "Do practice songs carry over to real ones? The first 45 of them",
+ "commit": "",
+ "clips": 231815
+}

@@ -1,0 +1,13 @@
+{
+ "shares": {
+  "songs": 0.55,
+  "guitarset": 0.15,
+  "made": 0.3
+ },
+ "evenly": true,
+ "steps": 5000,
+ "from": "first",
+ "why": "Each pitch as often from every string: does it hear the rare places better?",
+ "commit": "99ba379",
+ "clips": 279370
+}
