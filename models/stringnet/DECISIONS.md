@@ -15,7 +15,11 @@ If this doesn't help either, the difference lies elsewhere (players, techniques)
 **Unclear notes stay in the practice songs.** Of the real songs only clear notes teach, because an unclear one may not be where the tab says.
 In a practice song it certainly is, and in a whole song the network has to judge the unclear ones too. (From the second batch on.)
 
-**Scales of Guitar-TECHS in the practice songs.** Half of their 7,000 notes are at fret 10 or higher, where our songs have fewest.
+**All of Guitar-TECHS in the practice songs.** Every string has its own track, also in the chords (8,400 notes), the scales (7,000) and the
+twelve pieces of music (1,900), and 34 to 57% of the notes are at fret 10 or higher, where our songs have fewest. Checked against the sound: 98 to 100%
+of the notes of chords, scales and single notes start where the file says, 90% in the music, but only 56 to 77% in the bends, so those get a small share.
+Half is taken straight from the guitar, through our made-up amplifiers, and half as the players' real amplifier sounded. Left out:
+harmonics and pinched harmonics, which don't sound as their fret. Practice songs from 2000 on are made this way.
 
 **Draw each pitch evenly from every string (`--evenly`).** Otherwise the network learns that a middle C is mostly on the B string, which
 the engine knows already, and stops listening. It costs 2 points overall and gives 8 at the high frets; weighed with the

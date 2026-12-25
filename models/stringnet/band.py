@@ -5,7 +5,9 @@ second guitar, over the band of a train song without its guitar. Then the engine
 mix again, and the clips are cut as songs.py cuts them, but less clear ones too, as their strings are certain. The guitar is one of
   techs      Guitar-TECHS (zenodo.org/records/14963133, CC BY 4.0): two electric guitars, every string and fret recorded alone,
              open and muted with the palm
-  scales     the same two players' scales, which go all over the neck
+  scales, chords, bends   what the same two players play themselves, all over the neck: every string has a track of its own.
+             Half of it straight from the guitar, half through their own amplifier
+  music      twelve pieces by a third player of Guitar-TECHS
   made       notes made from the physics of strings (made.py)
   guitarset  GuitarSet's players, whole pieces
 
@@ -13,7 +15,7 @@ python -m models.stringnet.band backs --part 0 8         # the bands without gui
 python -m models.stringnet.band songs 0 240 --part 0 8   # practice songs 0 to 239, as long each
 python -m models.stringnet.band pack                     # writes data/band.npz
 
-It needs data/techs/ (P1 and P2: singlenotes, scales and techniques, unpacked),
+It needs data/techs/ (all of Guitar-TECHS, unpacked: P1_chords and so on, each with audio/ and midi/),
 guitarset/ (guitarset.py) and synthtab.npz:
 every six-string guitar in standard tuning of SynthTab, as t, pitch, string and `at`, where each guitar starts."""
 import argparse
@@ -34,8 +36,8 @@ from . import clips, data, made, songs
 
 FOLDER = data.FOLDER / "band"
 RATE, SECONDS, OPEN = clips.RATE, 90, made.STANDARD
-GUITARS = {"techs": 0.27, "scales": 0.3, "made": 0.3, "guitarset": 0.13}
-KEYS = ("A", "Ab", "B", "Bb", "C", "D", "Db", "E", "Eb", "F", "G", "Gb")
+GUITARS = {"techs": 0.2, "scales": 0.13, "chords": 0.25, "music": 0.08, "bends": 0.06, "made": 0.18, "guitarset": 0.1}
+PLAYED = ("scales", "chords", "music", "bends")
 BAND = ("drums", "bass", "vocals", "piano")
 SAME = 5  # clips of one place on the neck in a song
 
@@ -72,12 +74,13 @@ def back(song, keep):
         sf.write(path, band.T / max(1, np.abs(band).max()), RATE)
 
 
-def techs_file(player, part, name):
-    """(sound, [(second, string, fret, pitch)]) of a recording of Guitar-TECHS, the notes moved to where they are heard."""
+def techs_file(player, part, name, how="directinput"):
+    """(sound, [(second, string, fret, pitch, end)]) of a recording of Guitar-TECHS, the notes moved to where they are heard.
+    `how`: directinput, straight from the guitar, or micamp, a real amplifier with a microphone in front."""
     import mido
     import soundfile as sf
     folder = data.FOLDER / "techs" / f"{player}_{part}"
-    sound, rate = sf.read(folder / f"audio/directinput/directinput_{name}.wav", dtype="float32", always_2d=True)
+    sound, rate = sf.read(folder / f"audio/{how}/{how}_{name}.wav", dtype="float32", always_2d=True)
     f = Fraction(RATE, rate)
     sound = resample_poly(sound[:, np.abs(sound).max(0).argmax()], f.numerator, f.denominator).astype(np.float32)
     midi, notes = mido.MidiFile(folder / f"midi/midi_{name}.mid"), []
@@ -85,14 +88,17 @@ def techs_file(player, part, name):
     for track in midi.tracks:
         if track.name not in list("EADGBe"):  # a scale's own track, such as F
             continue
-        string, ticks = "EADGBe".index(track.name), 0
+        string, ticks, on = "EADGBe".index(track.name), 0, {}
         for message in track:
             ticks += message.time
+            now = mido.tick2second(ticks, midi.ticks_per_beat, tempo)
             if message.type == "note_on" and message.velocity > 0:
-                fret = message.note - OPEN[string]
-                at, rise = clips.attack(sound, mido.tick2second(ticks, midi.ticks_per_beat, tempo), message.note, 0.15)
+                on[message.note] = now
+            elif message.type in ("note_on", "note_off") and message.note in on:
+                since, fret = on.pop(message.note), message.note - OPEN[string]
+                at, rise = clips.attack(sound, since, message.note, 0.15)
                 if rise > 6 and 0 <= fret <= 22:
-                    notes.append((at, string, int(fret), message.note))
+                    notes.append((at, string, int(fret), message.note, max(now, at + 0.1)))
     return sound, sorted(notes)
 
 
@@ -104,7 +110,7 @@ class Techs:
         for part, name in (("singlenotes", "allsinglenotes"), ("techniques", "PalmMute")):
             sound, notes = techs_file(player, part, name)
             of = {}
-            for at, string, fret, _ in notes:
+            for at, string, fret, *_ in notes:
                 x = sound[max(int((at - 0.004) * RATE), 0):int((at + 3.4) * RATE)].copy()
                 of.setdefault((string, fret), x / (np.sqrt(np.mean(x[:6000] ** 2)) + 1e-9))
             self.takes.append(of)
@@ -196,15 +202,25 @@ def pieces(rng):
     return whole(out, rows)
 
 
-def scale(rng):
-    """A minute and a half of the scales of Guitar-TECHS, which two players play over the whole neck."""
-    player, name = str(rng.choice(["P1", "P2"])), str(rng.choice(KEYS))
-    sound, notes = techs_file(player, "scales", name)
-    first = rng.uniform(0, max(1.0, len(sound) / RATE - SECONDS))
-    starts = [n[0] for n in notes] + [notes[-1][0] + 1]
-    rows = [(at - first, min(after, at + 2.5) - first, midi, string, fret) for (at, string, fret, midi), after in zip(notes, starts[1:])
-            if at > first and after - at > 0.05]
-    return whole(sound[int(first * RATE):], rows)
+def recorded(kind, rng):
+    """A minute and a half of what the players of Guitar-TECHS play themselves, and whether a real amplifier is in it already:
+    scales over the whole neck, chords, music, or bends and vibrato. Harmonics are left out, as they don't sound as their fret."""
+    part = "techniques" if kind == "bends" else kind
+    folders = [f for f in sorted((data.FOLDER / "techs").glob(f"P?_{part}")) if kind in PLAYED]
+    player, how = folders[rng.integers(len(folders))], str(rng.choice(["directinput", "micamp"]))
+    names = sorted(f.stem[5:] for f in (player / "midi").glob("*.mid") if kind != "bends" or f.stem[5:] in ("Bendings", "Vibrato"))
+    out, rows = np.zeros(0, np.float32), []
+    while len(out) < 0.8 * SECONDS * RATE:  # the pieces of music are short
+        sound, notes = techs_file(player.name[:2], part, names[rng.integers(len(names))], how)
+        sound = sound / (np.sqrt(np.mean(sound ** 2)) + 1e-9)
+        first, since = rng.uniform(0, max(0.0, len(sound) / RATE - SECONDS)), len(out) / RATE
+        for i, (at, string, fret, midi, end) in enumerate(notes):
+            after = [n[0] for n in notes[i + 1:i + 9] if kind == "scales" or n[1] == string]  # a string stops when it is played again
+            end = min([end, at + 2.5, *after[:1]]) if kind != "scales" else min([at + 2.5, *after[:1]])
+            if at > first and end - at > 0.05:
+                rows.append((at - first + since, end - first + since, midi, string, fret))
+        out = np.r_[out, sound[int(first * RATE):int((first + SECONDS) * RATE)]]
+    return *whole(out, rows), how == "micamp"
 
 
 def whole(sound, rows):
@@ -213,10 +229,10 @@ def whole(sound, rows):
     return sound / (np.sqrt(np.mean(sound ** 2)) + 1e-9), np.array([r for r in rows if r[1] < SECONDS - 0.3])
 
 
-def amplified(y, acoustic, rng):
-    """Through an amplifier, a microphone and a room."""
+def amplified(y, clean, rng):
+    """Through an amplifier, unless `clean` (an acoustic guitar, or a real amplifier has been there), a microphone and a room."""
     y = y / (np.quantile(np.abs(y[::20]), 0.97) + 1e-9)
-    if not acoustic:
+    if not clean:
         drive = int(rng.choice(4, p=[0.35, 0.25, 0.2, 0.2]))
         gain = [0, rng.uniform(0.3, 1.2), rng.uniform(1.5, 6), rng.uniform(6, 40)][drive]
         if drive:
@@ -246,9 +262,12 @@ def practice(seed, tabs, techs, keep):
     rng, began = np.random.default_rng([77, seed]), time.time()
 
     def guitar(kind):
-        if kind in ("guitarset", "scales"):
-            y, rows = pieces(rng) if kind == "guitarset" else scale(rng)
-            return amplified(y, kind == "guitarset", rng), rows
+        if kind == "guitarset":
+            y, rows = pieces(rng)
+            return amplified(y, True, rng), rows
+        if kind in PLAYED:
+            y, rows, amp = recorded(kind, rng)
+            return amplified(y, amp, rng), rows
         one = techs[rng.integers(len(techs))] if kind == "techs" else Made(rng)
         one.muted = rng.uniform(0, 1) if rng.random() < 0.35 else 0.0
         y, rows = play(one, *passage(tabs, rng), rng)

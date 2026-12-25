@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -101,6 +102,50 @@ class Runs(unittest.TestCase):
         for r in rows:
             self.assertEqual(list(r), train.COLUMNS)
             self.assertTrue(r["why"] and r["shares"] and 0 < float(r["all"]) < 100, r["run"])
+
+
+
+class Recorded(unittest.TestCase):
+    """A made-up recording laid out as Guitar-TECHS is: a track for each string, and one named after the scale."""
+
+    def setUp(self):
+        import mido
+        import soundfile as sf
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        at = Path(self.folder.name) / "techs/P1_scales"
+        (at / "midi").mkdir(parents=True)
+        self.played = [(1.0, "E", 45), (3.0, "e", 76), (5.0, "G", 60)]  # second, string, pitch
+        rate, midi = band.RATE, mido.MidiFile(ticks_per_beat=1000)
+        sound = np.random.default_rng(1).normal(0, 1e-4, 8 * rate).astype(np.float32)
+        midi.tracks.append(mido.MidiTrack([mido.MetaMessage("track_name", name="F")]))
+        for second, string, pitch in self.played:
+            late = int((second + 0.05) * rate)  # heard a little after what the file says
+            t = np.arange(rate) / rate
+            sound[late:late + rate] += sum(np.sin(2 * np.pi * k * 440 * 2 ** ((pitch - 69) / 12) * t) / k for k in range(1, 6)) * np.exp(-3 * t) * 0.2
+            track = mido.MidiTrack([mido.MetaMessage("track_name", name=string)])
+            track += [mido.Message("note_on", note=pitch, velocity=90, time=int(second * 2000)), mido.Message("note_off", note=pitch, time=1600)]
+            midi.tracks.append(track)
+        midi.save(at / "midi/midi_F.mid")
+        for how in ("directinput", "micamp"):
+            (at / "audio" / how).mkdir(parents=True)
+            sf.write(at / f"audio/{how}/{how}_F.wav", sound, rate)
+
+    def test_the_track_says_the_string(self):
+        with mock.patch.object(data, "FOLDER", Path(self.folder.name)):
+            _, notes = band.techs_file("P1", "scales", "F")
+        self.assertEqual([(string, fret, pitch) for _, string, fret, pitch, _ in notes], [(0, 5, 45), (5, 12, 76), (3, 5, 60)])
+        for (at, *_, end), (second, *_) in zip(notes, self.played):
+            self.assertAlmostEqual(at, second + 0.05, delta=0.03)
+            self.assertAlmostEqual(end, second + 0.8, delta=0.01)
+
+    def test_a_practice_song_of_it(self):
+        with mock.patch.object(data, "FOLDER", Path(self.folder.name)):
+            sound, rows, _ = band.recorded("scales", np.random.default_rng(0))
+        self.assertEqual(len(sound), band.SECONDS * band.RATE)
+        self.assertGreater(len(rows), 20)  # played over and over
+        self.assertTrue((rows[:, 2] == np.array(band.OPEN)[rows[:, 3].astype(int)] + rows[:, 4]).all())
+        self.assertTrue((rows[:, 1] > rows[:, 0]).all())
 
 
 if __name__ == "__main__":
