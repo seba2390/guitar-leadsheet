@@ -51,11 +51,19 @@ def put_aside(sid, data=catalog.DATA, to="not-admitted"):
         f.replace(aside / f.name)
 
 
+def bring_back(sid, data=catalog.DATA, aside="not-admitted"):
+    """The recording of a song that comes back, if it was put aside with it."""
+    from . import recordings
+    for f in [data / aside / f"{sid}{e}" for e in recordings.AUDIO]:
+        if (f.exists() or f.is_symlink()) and recordings.file_of(sid, data) is None:
+            f.replace(data / f.name)
+
+
 def take(songs, folder, data=catalog.DATA):
     """(the songs with what their files say, one line per file). Files keep their place in `folder`, where
     each song may have a folder of its own."""
     songs, lines = {s.id: s for s in songs}, []
-    for gp in sorted(f for f in Path(folder).expanduser().rglob("*") if f.suffix in catalog.TABS):
+    for gp in sorted(f for f in Path(folder).expanduser().rglob("*") if f.suffix in catalog.TABS and not f.name.startswith("._")):  # macOS
         info = _json_of(gp)
         if info is None:
             lines.append(f"{gp.name}: skipped, no .json next to it")
@@ -83,6 +91,7 @@ def take(songs, folder, data=catalog.DATA):
             (data / f"{sid}{f}").unlink(missing_ok=True)
         shutil.copyfile(gp, data / f"{sid}{gp.suffix}")
         shutil.copyfile(info, data / f"{sid}.json")
+        bring_back(sid, data)
         changed = [f"{k} {getattr(old, k)} -> {v}" for k, v in found.items()
                    if k != "unscored" and getattr(old, k) != v]
         doubts = ["key not sure"] * (not key_sure)

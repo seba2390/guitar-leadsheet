@@ -46,13 +46,13 @@ def hear(tab, song, video, audio, folder, separate=None):
             "in_time": match.in_time(main.notes, right), "heard": float(right.mean())}
 
 
-def better(song, tab, known, numbers, search, download, listen=hear):
-    """(video, audio file, numbers) of the best other video that passes, or None, and what was tried. The caller
-    removes the folder the file is in."""
+def better(song, tab, known, numbers, search, download, listen=hear, first=()):
+    """(video, audio file, numbers) of the best other video that passes, or None, and what was tried. `known` were
+    looked at already, `first` are tried before the search. The caller removes the folder the file is in."""
     best, tried, seen = None, [], {v["id"] for v in known}
-    for query in (f"{song.artist} {song.title} official audio", f"{song.artist} {song.title} album version",
+    for query in (None, f"{song.artist} {song.title} official audio", f"{song.artist} {song.title} album version",
                   f"{song.artist} {song.title} remastered"):
-        found = recordings.candidates(tab, song.title, song.artist, search(query))
+        found = first if query is None else recordings.candidates(tab, song.title, song.artist, search(query))
         for v in sorted(found, key=lambda v: abs(v["duration"] - tab.duration)):  # the likeliest first
             if v["id"] in seen or len(tried) >= MORE:
                 continue
@@ -93,7 +93,8 @@ def check(song, link, data=catalog.DATA, work=None, search=recordings.search, do
                        **listen(tab, song, video, audio, kept if kept and (kept / "mix.wav").exists() else Path(d)))
         if not limits.broken(row):
             return row, None, []
-    best, tried = better(song, tab, [video] if video else [], row, search, download, listen)
+    lost = [{**video, "channel": link["channel"], "duration": float(link["seconds"] or 0)}] if video and not audio else []
+    best, tried = better(song, tab, [video] if video and audio else [], row, search, download, listen, lost)
     if best is None:
         return row, None, tried
     v, found, numbers, folder = best

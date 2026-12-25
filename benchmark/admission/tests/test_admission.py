@@ -9,7 +9,7 @@ from unittest import mock
 
 import numpy as np
 
-from ... import align, catalog, recordings, tabs
+from ... import align, catalog, intake, recordings, tabs
 from .. import check, collection, limits, match, passes, recording, tab as of_tab
 
 GOOD = {"guitars": 1, "bars": 0.9, "strings": 6, "notes": 800, "unplayable": 0.0, "other_version": 0, "level": -8.0,
@@ -184,6 +184,18 @@ class Better(unittest.TestCase):
         self.assertEqual((self.data / "a-song.m4a").read_text(), "best")
         self.assertEqual((self.data / "replaced" / "a-song.m4a").read_text(), "old")
         self.assertEqual([t["why"] == "" for t in tried], [False, True, True])
+
+    def test_a_known_video_whose_file_is_gone_is_fetched_first(self):
+        (self.data / "a-song.m4a").unlink()
+        self.link.update(channel="A", seconds="121")
+        got, link, tried = self.look({"old": {"heard": 0.95}, "new": {}})
+        self.assertEqual((limits.broken(got), self.asked[0], link["url"][-3:]), ([], "old", "old"))
+
+    def test_a_recording_put_aside_comes_back_with_its_song(self):
+        intake.put_aside("a-song", self.data)
+        self.assertIsNone(recordings.file_of("a-song", self.data))
+        intake.bring_back("a-song", self.data)
+        self.assertEqual(recordings.file_of("a-song", self.data).read_text(), "old")
 
     def test_none_is_better(self):
         got, link, tried = self.look({"old": {"length": 40}, **{f"v{i}": {"heard": 0.1} for i in range(9)}})
