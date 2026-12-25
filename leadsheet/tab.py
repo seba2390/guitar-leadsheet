@@ -14,6 +14,9 @@ MAX_FRET = 19
 GROUP_S = 0.035
 REACH = 4      # frets between the lowest and the highest finger: tabs of all kinds keep to it
 STRAY = 8.0    # what it costs to take a note for another player's, as a string's cost
+MOVED = 1.0    # what it costs to play a chord on other strings than the one before, as a string's cost
+IN_A_ROW = 4.0  # seconds from one chord to the next, at most, for that
+WAYS = 14      # how many ways to play each of those chords are looked at
 
 PARAMS = {"move": 0.22, "height": 0.035, "span": 0.18, "open": 0.05, "shape": 0.8, "top": 40,
           "high_string_low_fret": 0.0,
@@ -111,11 +114,83 @@ def place(notes, costs, strings=STANDARD):
     costs = np.where((frets >= 0) & (frets <= MAX_FRET), np.asarray(costs, float)[on_neck], np.inf)
     sure = np.array([n.get("conf", 1.0) for n in notes])[:, None]
     worth = (STRAY - (costs - costs.min(1, keepdims=True))) * sure  # of having a note on a string, against leaving it out
-    out = []
+    strokes = []  # the notes of each, from its lowest, and their strings
     for stroke in groups(notes):
-        for i, s in _in_one_hand(worth[stroke], frets[stroke]):
-            out.append({**notes[stroke[i]], "string": int(s), "fret": int(frets[stroke[i], s])})
+        placed = sorted(_in_one_hand(worth[stroke], frets[stroke]), key=lambda x: (notes[stroke[x[0]]]["pitch"], x[1]))
+        if placed:
+            strokes.append(([stroke[i] for i, _ in placed], tuple(int(s) for _, s in placed)))
+    costs = np.where(np.isfinite(costs), costs, 1e3) * sure
+    starts, pitches = [n["start"] for n in notes], [n["pitch"] for n in notes]
+    strokes = _on_the_same_strings(_in_one_place(strokes, costs, pitches), costs, pitches, starts, strings)
+    out = [{**notes[i], "string": s, "fret": int(frets[i, s])} for stroke, on in strokes for i, s in zip(stroke, on)]
     return sorted(out, key=lambda n: (n["start"], n["string"]))
+
+
+def _in_one_place(strokes, costs, pitches):
+    """A chord of three notes or more that comes back in the song is played in the same place every time (in tabs, 99% of
+    the time): of the places it was given, the one that costs least over all its returns."""
+    returns = {}
+    for k, (stroke, _) in enumerate(strokes):
+        if len(stroke) >= 3:
+            returns.setdefault(tuple(pitches[i] for i in stroke), []).append(k)
+    out = list(strokes)
+    for again in returns.values():
+        total = sum(costs[strokes[k][0]] for k in again)
+        best = min({strokes[k][1] for k in again}, key=lambda on: (total[np.arange(len(on)), list(on)].sum(), on))
+        for k in again:
+            out[k] = (strokes[k][0], best)
+    return out
+
+
+def _on_the_same_strings(strokes, costs, pitches, starts, strings):
+    """Chords, or pairs of notes, that follow each other tend to stay on their strings: the hand slides along the neck.
+    Each row of strokes of two notes or more, all with as many notes, gets the ways to play it that cost least together."""
+    out, row, known = list(strokes), [], {}
+
+    def settle(row):
+        if len({tuple(pitches[i] for i in strokes[k][0]) for k in row}) < 2:
+            return
+        ways, total, back = [], None, []
+        for k in row:
+            stroke = strokes[k][0]
+            chord = tuple(pitches[i] for i in stroke)
+            if chord not in known:
+                known[chord] = _ways(chord, strings)
+            on = known[chord]
+            here = costs[stroke][np.arange(len(stroke)), on].sum(1)
+            few = np.argsort(here, kind="stable")[:WAYS]
+            on, here = on[few], here[few]
+            if total is not None:
+                change = total + MOVED * (on[:, None] != ways[-1][None]).any(2)
+                back.append(change.argmin(1))
+                here = here + change.min(1)
+            ways.append(on)
+            total = here
+        j = int(total.argmin())
+        for k, on, before in zip(row[::-1], ways[::-1], back[::-1] + [None]):
+            out[k] = (strokes[k][0], tuple(int(s) for s in on[j]))
+            j = j if before is None else int(before[j])
+
+    for k, (stroke, _) in enumerate(strokes):
+        if len(stroke) < 2:
+            continue
+        if row and (len(stroke) != len(strokes[row[-1]][0]) or starts[stroke[0]] - starts[strokes[row[-1]][0][0]] > IN_A_ROW):
+            settle(row)
+            row = []
+        row.append(k)
+    settle(row)
+    return out
+
+
+def _ways(chord, strings):
+    """All ways one hand can play these pitches, one to a string: a row of strings for each."""
+    found = [()]
+    for p in chord:
+        found = [on + (s,) for on in found for s in range(6) if s not in on and 0 <= p - strings[s] <= MAX_FRET]
+    found = np.array(found, int).reshape(-1, len(chord))
+    frets = np.array(chord) - np.asarray(strings)[found]
+    span = np.where(frets > 0, frets, 0).max(1) - np.where(frets > 0, frets, 99).min(1)
+    return found[span <= REACH]
 
 
 def _in_one_hand(worth, frets):

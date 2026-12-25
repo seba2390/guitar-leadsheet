@@ -1,8 +1,12 @@
 # New rules to try
 
-Rules for choosing the string and fret, found by comparing our choice with the tabs. None is in the engine yet.
-Measured on train songs with the tab's own notes and tuning, by models that never saw the artist. Each still has to
-be tested on recordings, and on the validation songs, before it goes in.
+Rules for choosing the string and fret, found by comparing our choice with the tabs, on train songs with the tab's own
+notes and tuning, by models that never saw the artist.
+
+**Rules 1 and 2 are in the engine** (`leadsheet/tab.py`). There they give less than on their own, as it already places
+each chord in one hand: 81.0% -> 81.5% on the tabs' notes. On the recordings of the 26 validation songs: notes on the right
+string 80.4% -> 80.7% (6 songs), right string and fret in any tuning 53.1% -> 53.3% (22 songs), exact chord shape in any
+tuning 13.6% -> 13.5%, the rest the same.
 
 ## 1. A repeated chord stays in one place
 

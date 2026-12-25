@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Tablature**: a chord that comes back in a song is now played in the same place every time, and chords that follow each other stay on the same strings when they can, as guitarists do.
+
 ## [0.1.7] - 2026-12-24
 
 - **Speed**: the engine works out a song a good deal faster on a Mac with an Apple chip, and several times faster on a large NVIDIA card, even with the extra listening described under Notes. madmom's networks for beats, chords and key are now compiled or run on the graphics card (CUDA or Apple's Metal), the guitar network hears the whole song in one go, and Demucs no longer goes back and forth between Metal and the processor.

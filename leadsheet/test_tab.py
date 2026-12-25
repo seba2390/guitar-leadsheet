@@ -35,6 +35,23 @@ class Place(unittest.TestCase):
         placed = tab.place(notes, costs(notes, [0, 1, 2, 5]))
         self.assertEqual([n["pitch"] for n in placed], [41, 48, 53])
 
+    def test_a_chord_that_comes_back_stays_in_one_place(self):
+        a_minor = [(45, 1), (52, 2), (57, 3)]
+        notes = [{**n, "start": 10.0 * k, "end": 10.0 * k + 1} for k in range(3) for n in struck(*(p for p, _ in a_minor))]
+        cost = costs(notes, [s for _, s in a_minor] * 3)
+        cost[6:] = costs(notes[6:], [0, 1, 2]) / 4  # the third time it is heard, faintly, a string lower
+        placed = tab.place(notes, cost)
+        self.assertEqual([n["string"] for n in placed], [1, 2, 3] * 3)
+
+    def test_chords_in_a_row_slide_along_the_neck(self):
+        pairs = [(57, 60), (59, 62), (60, 64), (62, 65)]
+        notes = [{**n, "start": 0.5 * k, "end": 0.5 * k + 0.4} for k, pair in enumerate(pairs) for n in struck(*pair)]
+        cost = costs(notes, [2, 3] * 4)
+        cost[4:6] = costs(notes[4:6], [3, 4]) / 5  # one of them a little rather elsewhere
+        self.assertEqual([n["string"] for n in tab.place(notes, cost)], [2, 3] * 4)
+        cost[4:6] *= 20  # or much rather
+        self.assertEqual([n["string"] for n in tab.place(notes, cost)], [2, 3] * 2 + [3, 4] + [2, 3])
+
     def test_off_the_neck(self):
         self.assertEqual(tab.place(struck(30, 100), np.zeros((2, 6))), [])
         self.assertEqual(tab.place([], np.zeros((0, 6))), [])
