@@ -10,7 +10,12 @@ heard of real ones: from one song for a whole passage, so that mistakes come tog
 The loans are blurred, as the network otherwise learns every single one by heart. It takes the place of the small weigher once it is
 better alone; until then the two are averaged.
 
-**No more practice songs for the listeners.** They hear clips better with them and whole songs no better.
+**No more practice songs for the listeners.** They hear clips better with them and whole songs no better. As lenders to the reader they do help.
+
+**Judge the app on the train songs too.** Validation has ten songs in standard tuning, too few to see two points. `benchmark.run --set train`
+with `string_model=...heard-fold{fold}.pt` gives 98 songs scored by networks that never heard the artist (`found.py NAME --export`).
+
+**The reader doesn't decide whose a note is.** The engine's own chooser is better at it.
 
 **Do not enable the first ensemble.** The app's own notes and tuning gave worse string and voicing
 averages on validation. Test the same listeners on the engine's transcriptions of the train songs.

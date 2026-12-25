@@ -47,17 +47,18 @@ class Reader(nn.Module):
         self.plain = nn.Linear(4 + 12, wide)
         self.ear = nn.Sequential(nn.Linear(each, wide), nn.GELU(), nn.Linear(wide, wide))
         self.layers = nn.ModuleList(Layer(wide, heads, drop) for _ in range(layers))
-        self.last, self.string = nn.LayerNorm(wide), nn.Linear(wide, 6)
+        self.last, self.string, self.own = nn.LayerNorm(wide), nn.Linear(wide, 6), nn.Linear(wide, 1)
         self.register_buffer("speed", 10000 ** (-torch.arange(0, wide // heads, 2) / (wide // heads)), persistent=False)
 
     def forward(self, pitch, place, count, plain, ear, can):
-        """`ear`: all noughts where nothing was heard"""
+        """How likely each string is, and that the note is the guitarist's at all. `ear`: all noughts where nothing was heard"""
         x = self.pitch(pitch) + self.place(place) + self.count(count) + self.plain(plain) + self.ear(ear)
         angle = torch.arange(x.shape[1], device=x.device)[:, None] * self.speed
         cos, sin = angle.cos(), angle.sin()
         for layer in self.layers:
             x = layer(x, cos, sin)
-        return self.string(self.last(x)).float().masked_fill(~can, -1e4)
+        x = self.last(x)
+        return self.string(x).float().masked_fill(~can, -1e4), self.own(x)[..., 0].float()
 
 
 # ---- what it is told
@@ -122,16 +123,19 @@ def in_order(d, sound, about):
 
 @torch.no_grad()
 def says(net, song, where="cpu", window=1024):
-    """notes x 6 logarithms, in the order of the song's own rows"""
+    """(notes x 6 logarithms, how likely each note is the guitarist's), in the order of the song's own rows"""
     of = [torch.from_numpy(np.asarray(song[k])).to(where)[None] for k in ("time", "pitch", "sound", "about")]
     off = torch.from_numpy(song["off"]).to(where)[None]
     inputs = told(of[0].float(), of[1], of[2], of[3], torch.ones_like(of[1], dtype=torch.bool), off)
     n = len(song["pitch"])
-    total, seen = torch.zeros(n, 6, device=where), torch.zeros(n, 1, device=where)
+    total, own, seen = (torch.zeros(n, k, device=where) for k in (6, 1, 1))
     for a in range(0, max(n - window // 2, 1), window // 2):
         with torch.autocast(where, torch.bfloat16):
-            total[a:a + window] += torch.log_softmax(net(*(x[:, a:a + window] for x in inputs)), 2)[0].clamp(min=-30)
+            string, whose = net(*(x[:, a:a + window] for x in inputs))
+        total[a:a + window] += torch.log_softmax(string, 2)[0].clamp(min=-30)
+        own[a:a + window] += torch.sigmoid(whose)[0, :, None]
         seen[a:a + window] += 1
-    out = np.empty((n, 6))
+    out, whose = np.empty((n, 6)), np.empty(n)
     out[song["order"]] = (total / seen).cpu().numpy()
-    return out
+    whose[song["order"]] = (own / seen)[:, 0].cpu().numpy()
+    return out, whose

@@ -59,9 +59,10 @@ class Reading(unittest.TestCase):
         torch.manual_seed(0)
         net, song = reader.Reader(5, wide=64, layers=1).eval(), a_song(700)
         song["sound"] = song["sound"] / 1000
-        plain = reader.says(net, song, "cpu", window=256)
-        turned = reader.says(net, {**song, "order": np.arange(700)[::-1]}, "cpu", window=256)
+        plain, whose = reader.says(net, song, "cpu", window=256)
+        turned, _ = reader.says(net, {**song, "order": np.arange(700)[::-1]}, "cpu", window=256)
         np.testing.assert_allclose(plain, turned[::-1])
+        self.assertTrue(((whose > 0) & (whose < 1)).all())
         self.assertTrue((song["pitch"] >= reader.STANDARD[plain.argmax(1)]).all())
 
     def test_learns_from_loans_and_from_our_own(self):
@@ -70,10 +71,15 @@ class Reading(unittest.TestCase):
             s["sound"] = np.eye(6, dtype=np.float32)[s["string"]][..., None].repeat(5, 2)
         torch.manual_seed(0)
         net = reader.Reader(5, wide=64, layers=1, drop=0.)
-        before = (reader.says(net.eval(), songs[0], "cpu").argmax(1) == songs[0]["string"]).mean()
+        before = (reader.says(net.eval(), songs[0], "cpu")[0].argmax(1) == songs[0]["string"]).mean()
         reader.learn(net, [reader.from_ours(songs, "cpu")], 40, 3e-3, where="cpu")
-        after = (reader.says(net, songs[0], "cpu").argmax(1) == songs[0]["string"]).mean()
+        after = (reader.says(net, songs[0], "cpu")[0].argmax(1) == songs[0]["string"]).mean()
         self.assertGreater(after, max(before, 0.9))
+
+    def test_how_often_the_guitarists_notes_come_first(self):
+        own = np.array([True, True, False, False])
+        self.assertEqual(found.sure(np.array([.9, .8, .2, .1]), own), 1)
+        self.assertEqual(found.sure(np.array([.9, .1, .8, .2]), own), .5)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
+from models.common.folds import fold
 from models.chords.train import unseen as unseen_chords
 from models.fingering.train import unseen as unseen_fingering
 from models.key.train import unseen as unseen_key
@@ -106,13 +107,18 @@ def known(tab):
     return {"tuning": "standard", "capo": "0"} if main is None or len(main.tuning) != 6 else {"guitar": (score.opens(main), main.capo)}
 
 
+def by_fold(options, artist):
+    """Options whose file is one of five, `{fold}` in its name: the one that never saw this artist."""
+    return {k: v.replace("{fold}", str(fold(artist))) for k, v in options.items()}
+
+
 def one(job):
     song, options = job
     start = time.time()
     try:
         (RUNS / song.id).mkdir(parents=True, exist_ok=True)
         tab, fit, tight = lined_up(song.id)
-        options = {**{k: str(m) for k, m in models(song).items()}, **options}
+        options = {**{k: str(m) for k, m in models(song).items()}, **by_fold(options, song.artist)}
         if options.get("tuning") == "tab":
             options = {**options, **known(tab)}
         result = score.view(analyze(song.id, dict(options)))
@@ -164,7 +170,7 @@ def main():
     ap.add_argument("--set", choices=catalog.SPLITS, help="train and validation when left out; test only when asked for")
     ap.add_argument("--only", default="", help="songs whose id has this in it, or a file of ids")
     ap.add_argument("--tag", default="last")
-    ap.add_argument("--opt", action="append", default=[], help="engine option key=value")
+    ap.add_argument("--opt", action="append", default=[], help="engine option key=value; {fold} in it is the artist's")
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--record", metavar="VERSION", help="don't run: keep the results of --tag as this version's scores")
     a = ap.parse_args()

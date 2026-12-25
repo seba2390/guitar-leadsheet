@@ -164,7 +164,7 @@ def load(path):
     readers = []
     for one in bundle.get("readers", ()):
         net = Reader(**one["size"])
-        net.load_state_dict({k: v.float() for k, v in one["state"].items()})
+        net.load_state_dict({k: v.float() for k, v in one["state"].items()}, strict=False)  # some never learned whose a note is
         readers.append(net.eval())
     return listeners, weighers, bundle["usual"].numpy(), readers
 
@@ -194,7 +194,7 @@ def costs(d, trained, share, extra=0.):
         opinions.append(np.maximum(said + (extra * evidence(d, answers[0], plain) if extra else 0), -30))
     if readers:
         song = reader.in_order(d, *reader.kinds(d, plain, answers, usual))
-        opinions.append(np.mean([reader.says(net, song) for net in readers], 0))
+        opinions.append(np.mean([reader.says(net, song)[0] for net in readers], 0))
     said = np.mean(opinions, 0)
     return (1 - share) * np.minimum(d["engine"], 60) - share * np.maximum(said, -60)
 

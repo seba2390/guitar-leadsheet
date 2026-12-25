@@ -7,6 +7,8 @@ First benchmark.run hears the train recordings and experiments.string_sound.tran
 python -m models.stringnet.found bands                            # SynthTab's songs, cut into parts
 python -m models.stringnet.found hear --runs fast48 even          # what the listeners make of those notes
 python -m models.stringnet.found NAME --fold K [--own STEPS]      # by the artists that aren't in fold K
+python -m models.stringnet.found NAME --all                       # by all of them, for the app
+python -m models.stringnet.found NAME --export FILE               # and what the engine's option string_model reads
 python -m models.stringnet.found NAME --score                     # matched notes on the tab's string, after the engine's placing"""
 import argparse
 import os
@@ -56,7 +58,7 @@ def hear(job):
     plain, *answers = map(of, ["habit", *runs])
     with np.load(stretch.USUAL) as f:
         out = in_order(d, *kinds(d, plain, answers, f["usual"]))
-    path.write_bytes(pickle.dumps({**out, "string": d["string"][out["order"]], "tuned": bool(d["tuned"])}))
+    path.write_bytes(pickle.dumps({**out, "string": d["string"][out["order"]], "own": d["match"][out["order"]], "tuned": bool(d["tuned"])}))
 
 
 class Crowds(torch.utils.data.IterableDataset):
@@ -76,32 +78,41 @@ class Crowds(torch.utils.data.IterableDataset):
             b = reader.LENGTHS[n]
             rows = []
             while len(rows) < b:
-                start, pitch, _, _, string, opens = hands.band(song(rng), rng, {})
+                start, pitch, _, _, string, opens, who = hands.band(song(rng), rng, {}, whose=True)
                 order = fingering.in_order(start, pitch)
                 while len(order) < n:  # half a minute after half a minute of what the same hand plays
                     order = np.concatenate([order, order + len(start)])
                     start = np.concatenate([start, start + start.max() - start.min() + 1])
-                    pitch, string = np.tile(pitch, 2), np.tile(string, 2)
+                    pitch, string, who = np.tile(pitch, 2), np.tile(string, 2), np.tile(who, 2)
                 at = order[rng.integers(len(order) - n + 1):][:n]
-                rows.append((start[at], pitch[at], string[at], np.subtract(opens, reader.STANDARD)))
-            time, pitch, string, off = (np.stack(x) for x in zip(*rows))
-            yield torch.from_numpy(time - time[:, :1]).float(), torch.from_numpy(pitch.astype(int)), torch.from_numpy(string.astype(int)), torch.from_numpy(off)
+                rows.append((start[at], pitch[at], string[at], np.subtract(opens, reader.STANDARD), who[at] == hands.GUITARIST))
+            time, pitch, string, off, own = (np.stack(x) for x in zip(*rows))
+            yield torch.from_numpy(time - time[:, :1]).float(), torch.from_numpy(pitch.astype(int)), torch.from_numpy(string.astype(int)), torch.from_numpy(off), torch.from_numpy(own)
 
 
 def from_crowds(lenders, workers, seed, where="cuda"):
     ready = iter(torch.utils.data.DataLoader(Crowds(seed), batch_size=None, num_workers=workers, prefetch_factor=8, multiprocessing_context="fork"))
 
     def draw(n, b):
-        time, pitch, string, off = (x.to(where, non_blocking=True) for x in next(ready))
+        time, pitch, string, off, own = (x.to(where, non_blocking=True) for x in next(ready))
         sound, about, there = lenders.lend(torch.where(string < 0, NOBODY, string), (pitch - torch.where(string < 0, 0, off.gather(1, string.clamp(min=0)))).clamp(0, 127))
         there &= torch.rand(len(pitch), 1, device=where) > 0.1
-        return time, pitch, string, sound, about, there, off
+        return time, pitch, string, sound, about, there, off, own
     return draw
 
 
+def sure(said, own):
+    """How often a note of the guitarist's gets more than one that isn't (the area under the ROC curve)."""
+    rank = np.argsort(np.argsort(said, kind="stable")) + 1.
+    n, m = own.sum(), (~own).sum()
+    return (rank[own].sum() - n * (n + 1) / 2) / max(n * m, 1)
+
+
 def placed(job):
-    song, said = job
+    song, (said, whose), use = job
     d = read(song)
+    if use:
+        d["conf"] = whose
     costs = np.minimum(d["engine"], 60)
     out = []
     for share in SHARES:
@@ -110,14 +121,30 @@ def placed(job):
     return bool(d["standard"]), bool(d["tuned"]), out
 
 
-def score(name, jobs):
+def score(name, jobs, use):
     said = pickle.loads((FOLDER / f"{name}.weighed.pkl").read_bytes())
     with get_context("spawn").Pool(jobs) as pool:
-        rows = pool.map(placed, list(said.items()), chunksize=1)
-    print(f"{name}: matched notes on the tab's string, by the network's share", *SHARES)
+        rows = pool.map(placed, [(*x, use) for x in said.items()], chunksize=1)
+    print(f"{name}: matched notes on the tab's string{', the guitarist first' if use else ''}, by the network's share", *SHARES)
     for group, which in dict(all=lambda s, t: True, standard=lambda s, t: s, tuned=lambda s, t: t, wrongly=lambda s, t: not t).items():
         x = [r for s, t, r in rows if which(s, t)]
         print(f"  {group:10s}{len(x):4d}", np.round(np.mean(x, 0), 2), flush=True)
+
+
+def export(name, runs, path):
+    """What the engine's option string_model reads. With {fold} in the name: five files, each of networks that never heard a fifth
+    of the artists, to score train songs. Without: all listeners and the reader that has seen every train artist, for validation songs
+    and the app, never for train songs."""
+    def group(run, folds):
+        states = [torch.load(train.RUNS / run / f"fold{k}.pt", map_location="cpu") for k in folds]
+        return [{k: v.half() if v.is_floating_point() else v for k, v in s.items()} for s in states]
+
+    with np.load(stretch.USUAL) as f:
+        usual = torch.from_numpy(f["usual"])
+    for k in range(data.FOLDS) if "{fold}" in path else [None]:
+        read = torch.load(train.RUNS / name / ("net.pt" if k is None else f"fold{k}.pt"), map_location="cpu")
+        listeners = [group(run, range(data.FOLDS) if k is None else [k]) for run in ("habit", *runs)]
+        torch.save(dict(listeners=listeners, readers=[read], usual=usual, runs=runs), path.replace("{fold}", str(k)))
 
 
 def main():
@@ -125,6 +152,8 @@ def main():
     ask.add_argument("name")
     ask.add_argument("--runs", nargs="+", default=["fast48", "even"])
     ask.add_argument("--fold", type=int)
+    ask.add_argument("--all", action="store_true")
+    ask.add_argument("--export")
     ask.add_argument("--before", default="before")
     ask.add_argument("--steps", type=int, default=4000)
     ask.add_argument("--own", type=int, default=0)
@@ -146,38 +175,51 @@ def main():
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
         with get_context("spawn").Pool(a.jobs) as pool:
             return pool.map(hear, [(s, artist, a.runs) for s, artist in artists.items()], chunksize=1)
+    if a.export:
+        return export(a.name, a.runs, a.export)
     if a.score:
         said = {}
         for k in range(data.FOLDS):
             said.update(pickle.loads((FOLDER / f"{a.name}.fold{k}.pkl").read_bytes()))
         (FOLDER / f"{a.name}.weighed.pkl").write_bytes(pickle.dumps(said))
-        return score(a.name, a.jobs)
+        for use in (False, True):
+            score(a.name, a.jobs, use)
+        return
+    if (a.fold is None) != a.all:
+        ask.error("one of --fold K and --all")
     torch.set_float32_matmul_precision("high")
     songs = {s: pickle.loads((FOLDER / f"{s}.heard.pkl").read_bytes()) for s in artists}
     seen, rest = ([s for s in songs if (data.fold(artists[s]) != a.fold) == other] for other in (True, False))
     lent = [{**songs[s], "string": np.where(songs[s]["string"] < 0, NOBODY, songs[s]["string"])} for s in seen if songs[s]["tuned"]]
-    crowds = from_crowds(reader.Lenders(lent, "cuda", a.blur), a.workers, a.fold)  # its processes start before the network is made
+    crowds = from_crowds(reader.Lenders(lent, "cuda", a.blur), a.workers, a.fold or 0)  # its processes start before the network is made
     before = torch.load(train.RUNS / a.before / "net.pt", map_location="cpu")["state"]
     net = reader.Reader(1 + 2 * len(a.runs), 6).cuda()
     net.load_state_dict({k: v for k, v in before.items() if not k.startswith("ear.0")}, strict=False)
 
     def right(when):
         got = {s: reader.says(net, songs[s], "cuda") for s in rest}
-        score = [(got[s][songs[s]["order"]].argmax(1) == songs[s]["string"])[songs[s]["string"] >= 0].mean() for s in rest]
-        print(f"fold {a.fold} {when}: {100 * np.mean(score):.2f}% right before the placing", flush=True)
+        if not rest:
+            return
+        score = [(got[s][0][songs[s]["order"]].argmax(1) == songs[s]["string"])[songs[s]["string"] >= 0].mean() for s in rest]
+        whose = [sure(got[s][1][songs[s]["order"]], songs[s]["own"]) for s in rest]
+        before = [sure(songs[s]["about"][:, 5], songs[s]["own"]) for s in rest]
+        print(f"fold {a.fold} {when}: {100 * np.mean(score):.2f}% right before the placing, {len(rest)} songs; whose it is "
+              f"{100 * np.mean(whose):.1f}% (the engine {100 * np.mean(before):.1f}%)", flush=True)
         return got
 
     learn = partial(reader.learn, net)
-    learn([crowds], a.steps, a.pace, seed=a.fold + 1, say=f"fold {a.fold}: ", look=right if a.look else None)
+    learn([crowds], a.steps, a.pace, seed=(a.fold or 0) + 1, say=f"fold {a.fold}: ", look=right if a.look else None)
     got = right("from the tabs")
-    (FOLDER / f"{a.name}.tabs.fold{a.fold}.pkl").write_bytes(pickle.dumps(got))
+    if not a.all:
+        (FOLDER / f"{a.name}.tabs.fold{a.fold}.pkl").write_bytes(pickle.dumps(got))
     if a.own:
-        learn([crowds, reader.from_ours([songs[s] for s in seen])], a.own, a.pace / 3, seed=a.fold + 11, say=f"fold {a.fold}, ours: ")
+        learn([crowds, reader.from_ours([songs[s] for s in seen])], a.own, a.pace / 3, seed=(a.fold or 0) + 11, say=f"fold {a.fold}, ours: ")
         got = right("from our songs too")
-    (FOLDER / f"{a.name}.fold{a.fold}.pkl").write_bytes(pickle.dumps(got))
+    if not a.all:
+        (FOLDER / f"{a.name}.fold{a.fold}.pkl").write_bytes(pickle.dumps(got))
     folder = train.RUNS / a.name
     folder.mkdir(parents=True, exist_ok=True)
-    torch.save(dict(size=net.size, state={k: v.half().cpu() for k, v in net.state_dict().items()}), folder / f"fold{a.fold}.pt")
+    torch.save(dict(size=net.size, state={k: v.half().cpu() for k, v in net.state_dict().items()}), folder / ("net.pt" if a.all else f"fold{a.fold}.pt"))
 
 
 if __name__ == "__main__":

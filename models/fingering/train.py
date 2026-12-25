@@ -93,9 +93,9 @@ def sounds(recordings):
     return out
 
 
-def band(song, rng, bank):
+def band(song, rng, bank, whose=False):
     """Practice made from a tab: (starts, pitches, lengths, ear costs, strings, open strings) of half a minute or so of one
-    guitar as a transcriber might give it, the others in between."""
+    guitar as a transcriber might give it, the others in between. `whose`: and who plays each."""
     _, guitars, others = song
     k = rng.integers(len(guitars))
     own, tuned, opens = guitars[k]
@@ -120,7 +120,7 @@ def band(song, rng, bank):
                                  false[:, 3], np.full(len(false), OTHER)]])
     x = x[(x[:, 2] >= fingering.LOWEST) & (x[:, 2] <= 86)]
     if len(x) < 20:
-        return band(song, rng, bank)
+        return band(song, rng, bank, whose)
     start, string, pitch, length, who = x.T
     start, length = start + rng.normal(0, 0.01, len(x)), length * rng.uniform(0.4, 1.1, len(x))
     pitch = pitch.astype(int)
@@ -131,7 +131,8 @@ def band(song, rng, bank):
         if songs:  # one real song lends all of a pitch's sounds: its mistakes come together
             of = donor.setdefault((p, s), songs[rng.integers(len(songs))])
             ear[i] = of[rng.integers(len(of))]
-    return start, pitch, length, ear, np.where((who > OTHER) & (string >= 0), string, NOBODY), opens
+    out = start, pitch, length, ear, np.where((who > OTHER) & (string >= 0), string, NOBODY), opens
+    return (*out, who) if whose else out
 
 
 def practice(songs, recordings, batch, seed):

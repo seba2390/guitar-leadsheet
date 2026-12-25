@@ -24,7 +24,7 @@ def unseen(artist, data=catalog.DATA):
     return data / f"voicing-fold{fold(artist)}.pt"
 
 
-def look(song):
+def look(song, options=()):
     """(the artist's fold, clues, which pitches are held, how much each counts), or None if the song says
     nothing. A chord of ours is held against the tab's chord it covers most; every song counts the same."""
     import torch
@@ -37,7 +37,7 @@ def look(song):
     main = tabs.main_guitar(tab)
     if main is None or len(main.tuning) != 6:
         return None
-    got = run.analyze(song.id, {"clues": "1", "second": "off", **others, **run.known(tab)})
+    got = run.analyze(song.id, {"clues": "1", "second": "off", **others, **run.known(tab), **run.by_fold(dict(options), song.artist)})
     x, ask = got.get("clues", (None, None))
     if x is None:
         return None
@@ -75,9 +75,10 @@ def train(found, epochs=EPOCHS, seed=0):
     return net.eval()
 
 
-def _look(song):
+def _look(job):
+    song, options = job
     try:
-        return look(song)
+        return look(song, options)
     except Exception as e:  # one song's missing file must not cost the others
         print(f"!! {song.id}: {e!r}"[:200], flush=True)
 
@@ -89,11 +90,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
+    ap.add_argument("--opt", action="append", default=[], help="engine option key=value, as for benchmark.run")
     args = ap.parse_args()
+    options = dict(o.split("=", 1) for o in args.opt)
     songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        found = [f for f in pool.map(_look, songs, chunksize=1) if f]
+        found = [f for f in pool.map(_look, [(s, options) for s in songs], chunksize=1) if f]
     print(f"{len(found)} songs, {sum(len(f[1]) for f in found)} pitches in chords", flush=True)
     write = lambda file, net: torch.save({k: v.half() if v.is_floating_point() else v for k, v in net.state_dict().items()}, file)
     if args.save:

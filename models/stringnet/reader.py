@@ -21,6 +21,7 @@ from leadsheet.guitar.reader import STANDARD, Reader, in_order, kinds, says, tol
 from . import data, stretch, train, whole
 
 LENGTHS = {128: 128, 256: 96, 512: 48, 1024: 24}  # notes in a window: windows in a batch
+WHOSE = 0.3  # what knowing whose a note is counts in training, next to its string
 TRIES = 5   # songs asked for a sound, before a note goes without
 
 
@@ -141,7 +142,7 @@ def from_tabs(tabs, lenders, size, where="cuda"):
         else:
             sound, about = torch.zeros(b, n, 6, size["kinds"], device=where), torch.zeros(b, n, size["about"], device=where)
             there = torch.zeros(b, n, dtype=torch.bool, device=where)
-        return time, pitch, torch.where(false, -100, string), sound, about, there, torch.zeros(b, 6, dtype=torch.long, device=where)
+        return time, pitch, torch.where(false, -100, string), sound, about, there, torch.zeros(b, 6, dtype=torch.long, device=where), ~false
     return draw
 
 
@@ -155,7 +156,8 @@ def from_ours(songs, where="cuda"):
         time, pitch, string, sound, about = (torch.from_numpy(np.stack([s[k][a:a + n] for s, a in zip(chosen, start)])).to(where)
                                              for k in ("time", "pitch", "string", "sound", "about"))
         there, off = torch.ones_like(pitch, dtype=torch.bool), torch.from_numpy(np.stack([s["off"] for s in chosen])).to(where)
-        return time, pitch, torch.where(string < 0, -100, string), sound, about, there, off
+        own = torch.from_numpy(np.stack([s["own"][a:a + n] for s, a in zip(chosen, start)])).to(where) if "own" in chosen[0] else string >= 0
+        return time, pitch, torch.where(string < 0, -100, string), sound, about, there, off, own
     return draw
 
 
@@ -169,11 +171,12 @@ def learn(net, draws, steps, pace, seed=0, where="cuda", say="", look=None):
     began, sizes, total = time.time(), list(LENGTHS), 0.
     for step in range(steps):
         n = sizes[int(torch.randint(len(sizes), ()))]
-        when, pitch, string, sound, about, there, off = draws[step % len(draws)](n, LENGTHS[n])
+        when, pitch, string, sound, about, there, off, own = draws[step % len(draws)](n, LENGTHS[n])
         with torch.autocast(where, torch.bfloat16):
-            said = fast(*told(when.float(), pitch, sound, about, there, off))
+            said, whose = fast(*told(when.float(), pitch, sound, about, there, off))
         possible = said.gather(2, string.clamp(min=0)[..., None])[..., 0] > -9e3
         loss = F.cross_entropy(said.flatten(0, 1), torch.where(possible, string, -100).flatten(), ignore_index=-100)
+        loss = loss + WHOSE * F.binary_cross_entropy_with_logits(whose, own.float())
         best.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(net.parameters(), 1.0)
@@ -232,7 +235,7 @@ def main():
     if a.fold is None:
         learn(net, [from_tabs(tabs, None, net.size)], a.steps, a.pace)
         return torch.save(dict(size=net.size, state=net.state_dict()), folder / "net.pt")
-    net.load_state_dict(torch.load(train.RUNS / a.before / "net.pt")["state"])
+    net.load_state_dict(torch.load(train.RUNS / a.before / "net.pt")["state"], strict=False)
     artists = whole.known()
     songs = {s: heard(s, a.runs) for s in artists}
     seen, rest = ([s for s in songs if (data.fold(artists[s]) != a.fold) == other] for other in (True, False))
@@ -240,7 +243,7 @@ def main():
     lenders = Lenders(lending, "cuda", a.blur, a.jitter)
 
     def right(when):
-        got = {s: says(net, songs[s], "cuda") for s in rest}
+        got = {s: says(net, songs[s], "cuda")[0] for s in rest}
         true = {s: whole.read(s, "notes")["string"] for s in rest}
         print(f"fold {a.fold} {when}: {100 * np.mean([(got[s].argmax(1) == true[s]).mean() for s in rest]):.2f}% right before the placing, {len(rest)} songs", flush=True)
         return got

@@ -26,6 +26,10 @@ picked on the same songs, so those numbers are a little flattering.
 | 25 Dec | `fast48`, `even` and the 32-note passage with 3,990 practice songs | 83.99 | 49 / 24 | 64.9 |
 | 25 Dec | **the reader** alone (`reader.py`) | 85.22 | 59 / 25 | 67.6 |
 | 25 Dec | **the reader** and `fast-evidence`, half and half | **86.56** | 66 / 14 | 68.1 |
+| 25 Dec | reader `lent`: blurred loans, 3,000 steps and 1,000 of our own | 85.32 | 61 / 22 | 65.9 |
+| 25 Dec | reader `lentmore`: the practice songs lend too | 85.67 | 65 / 17 | 66.7 |
+| 25 Dec | reader `ears4`: four listeners (`fast48`, `even`, `mix4k`, `mix4keven`), at 0.5 | **85.87** | 64 / 13 | 67.2 |
+| 25 Dec | `ears4`, `lentmore` and `fast-evidence`, at 1 | **86.76** | 65 / 16 | 71.4 |
 
 For `gridshort` against `repeat25`, 32 songs gained more than half a point and 26 lost that much.
 The gain of 0.24 points is uncertain. Resampling the 75 artists as groups 10,000 times gave a 95%
@@ -170,6 +174,20 @@ instead (38 million notes), and each of their notes borrows what the listeners h
 
 Its loss in training fell from 0.19 to 0.09 while real songs gained little: it seems to learn the lenders' 130,000 sounds by heart. Blurring them by 0.3
 gives 83.7 / 84.2 / 84.9 after 500 / 1,000 / 1,500 steps. A blur of 0.6 is too much (82.5 / 82.8 / 83.6).
+With the practice songs as lenders too (165,000 more sounds, many of them high ones) it gets 85.0 after 1,000 steps and 85.5 after
+2,500, without them 83.8 and 84.3. So these songs help after all, only not where we first used them. With four listeners instead of
+two: 84.9 and 85.6 after 1,000 and 1,500. **From fret 10 up it is now 65.2 before the placing** (`ears4`); it was 50.7 when this began.
+
+Different mixtures of these land between 86.0 and 86.8, which is about how far such numbers jump by chance.
+
+## What is still wrong, and how much can be right
+
+Of the 13.4 points that `reader` with `fast-evidence` gets wrong, 12.0 lie where a quarter of the notes within a second are wrong too,
+12.3 are one string off, and the 20 worst songs hold 52%.
+
+**Two people don't agree on all strings either.** SynthTab has other people's tabs of a few songs on our train list (never used to learn
+from). Where at least four strokes in a row are alike, they put 92% of the notes on the same string as our tab: 12 songs, most of them
+100%, probably as one was copied from the other, and Purple Rain 38%. Few songs, but 92 is about where the tabs themselves stop.
 
 ## More evidence from the faster listener
 
@@ -198,7 +216,26 @@ match the tab, by the share of the sound:
 So the sound helps there too once it is weighed on such notes. The first try on validation (below) was weighed on the tabs' notes.
 Not the tab's own notes but the engine's costs 11 points, as much as the way to 92%.
 
+The reader for such notes (`found.py`, run `found1`) learned from SynthTab with the whole band mixed in. On the same matched notes, by share:
+
+| Songs | 0 | 0.3 | 0.5 | 0.7 | 1 |
+|---|---|---|---|---|---|
+| all 98 | 65.4 | 67.1 | 68.2 | 68.4 | 68.0 |
+| tuning found right, 61 | 70.6 | 72.4 | 73.6 | 73.5 | 72.5 |
+| tuning found wrong, 37 | 56.9 | 58.3 | 59.3 | 60.0 | 60.5 |
+
+Only 45% of the notes the engine places are the main guitar's in the tab. Asking the reader whose a note is doesn't help: it tells the
+guitarist's notes from the rest worse (60%, area under the curve) than the engine's own chooser (70%).
+
+**Through the whole app**, 98 train songs, networks that never heard the artist, share 0.5: right string 64.5 to 67.5 (32 songs in standard
+tuning), string and fret in any tuning 53.6 to 55.8, exact shape in any tuning 17.5 to 16.9. The shape model still knew the old strings.
+
 ## Validation with the engine's own notes
+
+`found1`, trained on all train songs, against the engine: string and fret in any tuning 54.2 to 54.9 (29 songs), right string 76.7 to 76.4
+(10 songs), exact shape in any tuning 15.8 to 14.2 (22 songs), at a share of 0.5. Not good enough yet: next the shape model.
+
+The first try, before the reader:
 
 33 confirmed validation recordings, `fastmix` at 0.7 versus the unchanged engine. Right string on
 the 10 eligible standard-tuning songs **76.7 to 73.8**, exact voicing **28.2 to 24.2**. Across tunings,
