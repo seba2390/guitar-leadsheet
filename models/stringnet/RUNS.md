@@ -31,6 +31,7 @@ By place on the neck, before the placing: open to fret 7 85.0, frets 8 to 9 72.2
 | inputs prepared (stretch, colour, repeats laid open) | 75.0 | 82.1 | 74.0 | 59.5 | 45.3 | 77.2 | Better for single notes only |
 | both | 74.1 | 82.8 | 64.5 | 57.4 | 53.5 | 76.2 | The two gains don't add up |
 | no songs at all, only GuitarSet and made-up notes | 64.0 | | | | | | Worse than guessing from the pitch (66.8): clean recordings don't carry over to a separated band |
+| `today15`: `today` with 15 new songs, 7,900 clips | 75.5 | 83.3 | 74.6 | 59.8 | 45.7 | 74.7 | 0.2 more: too few songs to tell |
 | `pilot-band`: no songs, but 45 practice songs over real bands | 63.2 | 68.7 | 60.5 | 53.2 | 47.3 | 63.8 | Practice songs carry over: fret 10 and up from 35.4 to 47.3 without one real song. Low frets lose, as 42% of the practice notes are high ones |
 | only from the pitch | 66.8 | | | | | | What habit alone gives |
 | a network of its own for one note alone | | | | | | 73.4 | One shared network is better (75.5 on the same clips) |
@@ -51,6 +52,24 @@ The same training with a part of the other artists' songs:
 | all | 75.3 | 82.3 | 74.2 | 60.3 | 46.3 |
 
 Yes: the last third still gave 1.5 points, most of it above fret 4. So more recordings, and practice songs whose strings are certain (`band.py`).
+
+## Where the wrong strings are
+
+Of the 17.6% wrong before the placing (`whole.py`, today and even, 100 songs):
+
+| Fret | Notes | Right | Points of the error |
+|---|---|---|---|
+| open | 24% | 92.9 | 1.7 |
+| 1-4 | 34% | 86.4 | 4.6 |
+| 5-7 | 22% | 78.8 | 4.7 |
+| 8-9 | 9% | 77.6 | 2.0 |
+| 10-12 | 8% | 59.6 | 3.0 |
+| 13 and up | 4% | 54.7 | 1.6 |
+
+- 92% needs more than the high frets: perfect hearing from fret 10 up would give 87%.
+- Mistakes come together: 14.9 of the 17.6 points lie where at least a quarter of the notes within a second are wrong as well. The whole hand is
+  put in the wrong place, mostly one string aside (five frets off).
+- Quiet, covered notes are no worse than clear ones. 6.8 points lie where the weighing is less than 70% sure of itself.
 
 ## A layer that reads a whole passage
 

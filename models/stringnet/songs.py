@@ -147,6 +147,8 @@ def main():
         for sid, got, why in pool.imap(cut, todo):
             print(f"{sid:48s} {len(got):5d} clips; left out: {why}", flush=True)
             rows += [{"song": sid, "artist": by[sid].artist, **c} for c in got]
+    if not rows:
+        return print("no clips: none of these songs lines up with its tab")
     save(data.FOLDER / f"{a.name}.npz", rows)
 
 

@@ -2,3 +2,4 @@ date,run,commit,shares,evenly,steps,from,clips,songs,all,0-4,5-7,8-9,10+,single,
 2026-12-25,today,ec00421,songs=0.55 guitarset=0.15 made=0.3,,5000,first,279370,100,75.3,82.3,74.2,60.3,46.3,74.3,The first with up to six notes at once; everything is compared with it
 2026-12-25,even,99ba379,songs=0.55 guitarset=0.15 made=0.3,yes,5000,first,279370,100,72.9,81.8,63.4,57.3,53.9,73.0,Each pitch as often from every string: does it hear the rare places better?
 2026-12-25,pilot-band,,guitarset=0.1 made=0.3 band=0.6,,5000,nothing,231815,100,63.2,68.7,60.5,53.2,47.3,63.8,Do practice songs carry over to real ones? The first 45 of them
+2026-12-25,today15,,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,5000,first,287295,100,75.5,83.3,74.6,59.8,45.7,74.7,today with 15 new songs
