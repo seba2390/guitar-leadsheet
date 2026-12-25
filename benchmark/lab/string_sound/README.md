@@ -57,3 +57,18 @@ out), tested on artists the network never heard, right string:
 
 Teaching the fingering network itself to listen to it (`refit.py`) gave less: 80.8%. Learning each song's own strings from
 the notes already placed (`adapt.py`) gave 0.3 on 48 songs, with an earlier network.
+
+**A second round** (`pipe4.sh`, `pipe5.sh`): up to six notes at once (52,974 clips of 100 songs), 164,970 made-up notes and a
+larger network. Single notes are no better (75.4%), whole songs a little. Through the engine's own placing (`final.py`,
+`blend.py`), 100 train songs, artists never heard, notes as in the tab:
+
+| | Right string | Songs up / down | The 20 songs under 70% |
+|---|---|---|---|
+| The engine | 81.6% | | 53.4% |
+| With the two rules | 81.7% | 12 / 5 | 53.7% |
+| First round, half the mixer and half the engine | 83.5% | 50 / 13 | 60.0% |
+| Both rounds averaged, half and half | **83.8%** | 56 / 14 | 61.3% |
+| Both rounds averaged, the mixer 0.7 | 84.0% | 50 / 24 | 63.6% |
+
+The share was picked on these same songs, so it is a little flattering. Not measured yet: the engine's own notes of the
+recordings (`found.py`), which have mistakes and other players among them.

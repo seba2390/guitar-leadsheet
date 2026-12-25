@@ -24,7 +24,7 @@ def hear(a):
     import torch,many as A,st
     k,name=a; torch.set_num_threads(1); f=F/f"{k}.npz"
     if not f.exists(): return
-    d=np.load(f); w=Path(name+".pt") if name.startswith("zero") else st.OUT/(f"{name.replace(" ","_")}_{st.fold(D[k]['artist'])}.pt" if name!="gset" else "gset.pt"); net=A.Net("pitch" not in name); net.load_state_dict(torch.load(w)); net.eval(); fr=d["pitch"][:,None]-d["strings"]
+    d=np.load(f); w=Path(name+".pt") if name.startswith("zero") else st.OUT/(name.replace(" ","_")+f"_{st.fold(D[k]['artist'])}.pt" if name!="gset" else "gset.pt"); net=A.Net("pitch" not in name); net.load_state_dict(torch.load(w)); net.eval(); fr=d["pitch"][:,None]-d["strings"]
     E={q:torch.from_numpy(d[q]) for q in("P","M","O","near")}; E.update(midi=torch.from_numpy(d["pitch"]).long(),fret=torch.from_numpy(fr).long()); np.save(F/f"{k}.{TAG}{name}.npy",A.logp(net,E,np.arange(len(fr))))
 def mix(name,plain="pitch"):
     sys.path.insert(0,str(B/"repo")); 
