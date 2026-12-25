@@ -4,6 +4,12 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Leave out the backing artist too.** Even after separation, a trace of a backing track can remain.
+Pack the artist's fold with each practice clip and exclude it from the corresponding training set.
+Older mixes need the generator logs to identify their backing. Leave out any without a known train source.
+The earlier pilot predates this check and is exploratory only. Even sampling uses the clip metadata so it works
+when the pictures are on the graphics card.
+
 **A module of its own.** The scripts in `experiments/string_sound` grew in two days; what lasts is rewritten here with tests, checked to give
 the same clips, weights and answers to the last digit. Experiments still start in the lab.
 

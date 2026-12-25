@@ -21,6 +21,7 @@ every six-string guitar in standard tuning of SynthTab, as t, pitch, string and 
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -322,18 +323,45 @@ def practice(seed, tabs, techs, keep):
         got = songs.of_note(sound, loud, start, end, midi, others, crowded, certain=True)
         if not isinstance(got, str):
             seen[place] = seen.get(place, 0) + 1
-            out.append({**got, "string": string, "fret": fret, "tuning": OPEN + up, "song": seed, "kind": kind})
+            out.append({**got, "string": string, "fret": fret, "tuning": OPEN + up, "song": seed, "kind": kind,
+                        "back": name.stem})
     if out:
         songs.save(path, out)
     print(f"{seed} {kind}: {len(out)} clips of {own.sum()} notes, {sum(c['fret'] >= 10 for c in out)} at fret 10 or higher, "
           f"{level:.0f} dB against {name.stem}, {time.time() - began:.0f} s", flush=True)
 
 
-def pack():
+def backings(logs):
+    """Recover the backing of older practice songs from the generator's output."""
+    names = {}
+    for path in logs:
+        for line in path.read_text().splitlines():
+            match = re.match(r"^(\d+) \w+: .* dB against (.+), \d+ s$", line)
+            if match:
+                seed, name = int(match[1]), match[2]
+                if names.setdefault(seed, name) != name:
+                    raise ValueError(f"Different backings for practice song {seed}")
+    return names
+
+
+def pack(which=None, logs=()):
+    names = backings(logs)
+    artists = {s.id: s.artist for s in catalog.train_songs()}
     parts = []
     for f in sorted((FOLDER / "songs").glob("*.npz")):
+        seed = int(f.stem)
+        if which and seed not in range(*which):
+            continue
         with np.load(f) as z:
-            parts.append({k: z[k] for k in z.files})
+            part = {k: z[k] for k in z.files}
+        name = part.pop("back")[0] if "back" in part else names.get(seed)
+        song = re.sub(r"\.(135|230)$", "", name or "")
+        if song not in artists:
+            raise ValueError(f"Missing train backing for practice song {seed}. Supply its generator log with --logs.")
+        part["back_fold"] = np.full(len(part["song"]), data.fold(artists[song]), np.int8)
+        parts.append(part)
+    if not parts:
+        raise ValueError("No practice songs to pack")
     np.savez(data.FOLDER / "band.npz", **{k: np.concatenate([p[k] for p in parts]) for k in parts[0]})
     fret = np.concatenate([p["fret"] for p in parts])
     print(f"{len(parts)} songs, {len(fret)} clips, {100 * (fret >= 10).mean():.0f}% at fret 10 or higher")
@@ -342,16 +370,19 @@ def pack():
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("what", choices=["backs", "songs", "pack"])
-    ask.add_argument("which", type=int, nargs="*", default=[0, 240], help="the first practice song, and the one after the last")
+    ask.add_argument("which", type=int, nargs="*", help="the first practice song, and the one after the last")
+    ask.add_argument("--logs", type=Path, nargs="+", default=[], help="generator logs for practice songs saved without backing names")
     ask.add_argument("--part", type=int, nargs=2, default=[0, 1], metavar=("I", "N"), help="every Nth, to run several at once")
     ask.add_argument("--threads", type=int, default=1)
     ask.add_argument("--gpu", action="store_true", help="separate on the graphics card (CUDA)")
     a = ask.parse_args()
+    if a.which and len(a.which) != 2:
+        ask.error("give both ends of the practice song range")
     if not a.gpu:
         os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
     part, parts = a.part
     if a.what == "pack":
-        return pack()
+        return pack(a.which, a.logs)
     keep = separator(a.threads, a.gpu)
     if a.what == "backs":
         for s in catalog.train_songs():
@@ -362,7 +393,7 @@ def main():
     with np.load(data.FOLDER / "synthtab.npz") as z:
         tabs = {k: z[k] for k in ("t", "pitch", "string", "at")}
     techs = [Techs("P1"), Techs("P2")]
-    for seed in range(*a.which):
+    for seed in range(*(a.which or [0, 240])):
         if seed % parts == part:
             practice(seed, tabs, techs, keep)
 

@@ -86,6 +86,37 @@ class Drawing(unittest.TestCase):
 
 
 class Practice(unittest.TestCase):
+    def test_keep_backing_artists_out_even_with_older_clips(self):
+        rng = np.random.default_rng(42)
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            items = [mock.Mock(id=f"song{i}", artist=f"artist {i}") for i in range(10)]
+            songs.save(root / "songs.npz", some_clips(30, [s.artist for s in items], rng))
+            log = root / "songs.txt"
+            log.write_text("0 made: 3 clips of 12 notes, 2 at fret 10 or higher, -4 dB against song0.135, 9 s\n")
+            for i, song in enumerate(items):
+                rows = some_clips(3, [song.artist], rng)
+                for row in rows:
+                    del row["artist"]
+                    row["song"] = i
+                    if i:
+                        row["back"] = song.id
+                songs.save(root / f"band/songs/{i}.npz", rows)
+            with mock.patch.object(data, "FOLDER", root), mock.patch.object(band, "FOLDER", root / "band"), \
+                    mock.patch.object(band.catalog, "train_songs", return_value=items):
+                with self.assertRaisesRegex(ValueError, "Missing train backing"):
+                    band.pack()
+                band.pack([0, 10], [log])
+            mix = data.Mixture({"songs": 0.6, "band": 0.4}, evenly=True, folder=root)
+        mix.notes = {}  # sampling must work independently of where the tensors live
+        with self.assertRaises(ValueError):
+            mix.weights(-1)
+        for k in range(data.FOLDS):
+            weight = mix.weights(k)[mix.at["band"]]
+            folds = np.repeat([data.fold(s.artist) for s in items], 3)
+            np.testing.assert_array_equal(weight > 0, folds != k)
+            self.assertAlmostEqual(weight.sum(), 0.4)
+
     def test_notes_stand_where_they_say(self):
         rng = np.random.default_rng(1)
         sound, notes = band.play(band.Made(rng), np.array([0.0, 1.0, 1.0]), np.array([1, 1, 3]), np.array([3, 5, 5]), rng)

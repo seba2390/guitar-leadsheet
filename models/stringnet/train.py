@@ -117,7 +117,7 @@ def main():
     from . import model
     torch.set_num_threads(a.threads)
     shares = {k: float(v) for k, v in (s.split("=") for s in a.share)}
-    if a.first and any("songs" == k or k == "new" for k in shares):
+    if a.first and any(k in ("songs", "new") or k.startswith("band") for k in shares):
         ask.error("--first learns from no songs, or the five networks would have heard the artists they are tested on")
     mix, into = data.Mixture(shares, a.evenly), RUNS / a.name
     into.mkdir(parents=True, exist_ok=True)

@@ -29,7 +29,7 @@ and fades differently. It is not in the engine yet. **The goal is 92% of the not
 All clips lie in `models/stringnet/data/`, which is local and never committed: they are cut from recordings.
 
 The **trained networks** are in `weights/`, a folder for each run with its settings: `fold0.pt` to `fold4.pt` never heard a fifth of the
-artists, `net.pt` is a single one that heard no songs. `first` is what the others start from, `today` and `even` are the best so far, and
+artists, `net.pt` is a single one that heard no songs. `first` is what the others start from, `today` and `even` are the reference pair, and
 `habit` only knows the pitches. Commit the runs that are the best, or that others start from; not every try.
 
 ## Training
@@ -41,6 +41,8 @@ python -m models.stringnet.made 9000                        # made-up notes
 python -m models.stringnet.band backs                       # and practice songs (--part I N runs several at once)
 python -m models.stringnet.band songs 0 240
 python -m models.stringnet.band pack
+# Older practice songs need the generator logs to identify the backing artist
+python -m models.stringnet.band pack 4000 8000 --logs logs/song*.txt
 
 python -m models.stringnet.train first --first --share guitarset=.3 made=.7 --steps 8000
 python -m models.stringnet.train NAME --share songs=.55 guitarset=.15 made=.3 --why "what this should show"

@@ -93,12 +93,18 @@ class Mixture:
                 rows = rows[np.array([fold(a) for a in d["artist"]]) != k]
                 w = fair(d, rows - self.at[name][0])
             elif name.startswith("band"):
-                _, which, count = np.unique(d["song"], return_inverse=True, return_counts=True)
+                if k < 0 or "back_fold" not in d:
+                    raise ValueError("Practice songs need five folds and a backing per song. Run band pack first.")
+                rows = rows[d["back_fold"] != k]
+                _, which, count = np.unique(d["song"][rows - self.at[name][0]], return_inverse=True, return_counts=True)
                 w = 1 / np.sqrt(count[which])
             else:
                 w = np.ones(len(rows))
+            if not len(rows):
+                raise ValueError(f"No {name} clips left without fold {k}")
             w = w / w.sum() * share
-            out[rows] = even(w, self.notes["midi"].numpy()[rows], self.notes["string"].numpy()[rows]) if self.evenly else w
+            local = rows - self.at[name][0]
+            out[rows] = even(w, d["pitch"][local], d["string"][local]) if self.evenly else w
         return out / out.sum()
 
 
