@@ -24,11 +24,11 @@ def hear(a):
     import torch,many as A,st
     k,name=a; torch.set_num_threads(1); f=F/f"{k}.npz"
     if not f.exists(): return
-    d=np.load(f); w=st.OUT/(f"{name}_{st.fold(D[k]['artist'])}.pt" if name!="gset" else "gset.pt"); net=A.Net(name!="pitch"); net.load_state_dict(torch.load(w)); net.eval(); fr=d["pitch"][:,None]-d["strings"]
+    d=np.load(f); w=Path(name+".pt") if name.startswith("zero") else st.OUT/(f"{name}_{st.fold(D[k]['artist'])}.pt" if name!="gset" else "gset.pt"); net=A.Net("pitch" not in name); net.load_state_dict(torch.load(w)); net.eval(); fr=d["pitch"][:,None]-d["strings"]
     E={q:torch.from_numpy(d[q]) for q in("P","M","O","near")}; E.update(midi=torch.from_numpy(d["pitch"]).long(),fret=torch.from_numpy(fr).long()); np.save(F/f"{k}.{name}.npy",A.logp(net,E,np.arange(len(fr))))
-def mix(name):
-    sys.path.insert(0,str(B/"repo")); R=[]
-    H={k:(np.load(F/f"{k}.{name}.npy"),np.load(F/f"{k}.pitch.npy"),{q:v for q,v in np.load(F/f"{k}.npz").items() if q in("n","rise","rel","share","level")}) for k in D if (F/f"{k}.{name}.npy").exists() and (F/f"{k}.pitch.npy").exists()}
+def mix(name,plain="pitch"):
+    sys.path.insert(0,str(B/"repo")); 
+    H={k:(np.load(F/f"{k}.{name}.npy"),np.load(F/f"{k}.{plain}.npy"),{q:v for q,v in np.load(F/f"{k}.npz").items() if q in("n","rise","rel","share","level")}) for k in D if (F/f"{k}.{name}.npy").exists() and (F/f"{k}.{plain}.npy").exists()}
     from leadsheet.fingering import over_song
     def score(use):
         v=[]
@@ -37,6 +37,7 @@ def mix(name):
     bad=lambda d:np.where((d["pitch"][:,None]-np.array(d["strings"])<0)|(d["pitch"][:,None]-np.array(d["strings"])>19),99,0)
     sure=lambda q:((q["rel"]>.8)&(q["rise"]>2))[:,None]
     base=score(lambda d,h,p,q:d["cost"]+bad(d)); print(len(H),"songs; the engine's fingering alone %.1f; the sound alone %.1f; pitch alone %.1f"%(base.mean(),score(lambda d,h,p,q:-h+bad(d)).mean(),score(lambda d,h,p,q:-p+bad(d)).mean()))
+    a=score(lambda d,h,p,q:d["cost"]+(h.max(1,keepdims=True)*0+p-h)+bad(d)); print("  by song, fingering -> with the sound: "+", ".join(f"{k} {x:.0f}->{y:.0f}" for k,x,y in zip(H,base,a)))
     print("the sound, averaged over the song for each pitch: %.1f"%score(lambda d,h,p,q:-h-over_song(d["pitch"],h)+bad(d)).mean())
     for nm,f in(("sound",lambda h,p:-h),("sound against pitch",lambda h,p:p-h)):
         for only in(False,True):
@@ -48,6 +49,6 @@ def mix(name):
                     s=score(use); r.append("%.1f (%d up %d down)"%(s.mean(),(s>base+.5).sum(),(s<base-.5).sum()))
                 print(f"{nm}{', clear notes only' if only else ''}, song x{song}: "+"  ".join(r))
 if __name__=="__main__":
-    if sys.argv[1]=="mix": mix(sys.argv[2])
+    if sys.argv[1]=="mix": mix(*sys.argv[2:])
     else:
         with Pool(12) as p: p.map(cut,sorted(D),chunksize=1) if sys.argv[1]=="cut" else p.map(hear,[(k,sys.argv[2]) for k in sorted(D)])

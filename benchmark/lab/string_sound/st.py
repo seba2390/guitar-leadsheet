@@ -15,7 +15,7 @@ def fair(d,ix):
     w=np.ones(len(ix)); key=[np.char.add(d["song"][ix].astype(str),d["string"][ix].astype(str)),d["string"][ix],d["artist"][ix],kind(d["program"][ix]),d["n"][ix]]
     for k,e in zip(key,(.5,.5,.4,.3,.3)): u,j,c=np.unique(k,return_inverse=True,return_counts=True); w*=(1/c[j])**e
     return w/w.sum()
-JOBS=[(k,f) for k in("pitch","songs","both","shared one","one only","two only","three only") for f in range(5)]
+JOBS=[(k,f) for k in("pitch","songs","both","all") for f in range(5)]
 def job(j,J):
     torch.set_num_threads(1); D,d=songs(); G,g=A.load(); fo=np.array([fold(a) for a in d["artist"]]); n=d["n"]; gn=np.flatnonzero(g["n"]<=3)
     if not (OUT/"gset.npy").exists() and j==0:
@@ -23,15 +23,21 @@ def job(j,J):
     for k,f in JOBS[j::J]:
         o=OUT/f"{k.replace(' ','_')}_{f}.npy"
         if o.exists(): continue
-        t=time.time(); sel={"one only":n==1,"two only":n==2,"three only":n==3}.get(k,n<=3); tr=np.flatnonzero((fo!=f)&sel); te=np.flatnonzero(fo==f)
-        if k in("both","shared one","one only","two only","three only"):
-            gs=gn if k in("both","shared one") else gn[g["n"][gn]=={"one only":1,"two only":2,"three only":3}[k]]
+        t=time.time(); sel=n<=3; tr=np.flatnonzero((fo!=f)&sel); te=np.flatnonzero(fo==f)
+        if k=="both":
+            gs=gn
             E={q:torch.cat([D[q][tr],G[q][gs]]) for q in D}; w=np.r_[fair(d,tr)*.65,np.ones(len(gs))/len(gs)*.35]; ix=np.arange(len(tr)+len(gs))
+        elif k=="all":  # made-up notes, GuitarSet and songs, from a network that knows the first two
+            import glob,zero
+            S,_s=zero.made(sorted(glob.glob("synth_*.npz"))); E={q:torch.cat([D[q][tr],G[q][gn],S[q]]) for q in D}; a,b,c=len(tr),len(gn),len(S["midi"]); w=np.r_[fair(d,tr)*.55,np.ones(b)/b*.15,np.ones(c)/c*.3]; ix=np.arange(a+b+c)
         else: E,ix,w=D,tr,fair(d,tr)
-        net=A.fit(E,ix,k!="pitch",{"pitch":1200,"songs":3000,"both":3500,"shared one":3500}.get(k,2000),w=w,smooth=.1,seed={"shared one":1}.get(k,0)); np.save(o,A.logp(net,D,te)); torch.save(net.state_dict(),o.with_suffix(".pt")); print(k,f,len(tr),round(time.time()-t),"s",flush=True)
+        start=None
+        if k=="all": start=A.Net(True); start.load_state_dict(torch.load("zero_made_up_+_GuitarSet.pt"))
+        net=A.fit(E,ix,k!="pitch",{"pitch":1200,"songs":3000,"both":3500,"all":3500}.get(k,2000),w=w,smooth=.1,net=start,lr=1e-3 if start else 2e-3); np.save(o,A.logp(net,D,te)); torch.save(net.state_dict(),o.with_suffix(".pt")); print(k,f,len(tr),round(time.time()-t),"s",flush=True)
 def show():
     D,d=songs(); y=d["string"]; fo=np.array([fold(a) for a in d["artist"]]); n=d["n"]; L={}
     if (OUT/"gset.npy").exists(): L["GuitarSet only"]=np.load(OUT/"gset.npy")
+    if Path("zero_made_up_+_GuitarSet.pt").exists(): z=A.Net(True); z.load_state_dict(torch.load("zero_made_up_+_GuitarSet.pt")); L["no songs"]=A.logp(z.eval(),D,np.arange(len(y)))
     for k in dict.fromkeys(k for k,_ in JOBS):
         F=[OUT/f"{k.replace(' ','_')}_{f}.npy" for f in range(5)]
         if all(f.exists() for f in F):
