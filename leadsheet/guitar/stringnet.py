@@ -163,8 +163,18 @@ def load(path):
     return listeners, weighers, bundle["usual"].numpy()
 
 
+def evidence(d, heard, plain):
+    """Log likelihood ratio of the first listener against the one given only pitches."""
+    fret = d["pitch"][:, None] - d["opens"]
+    can = (fret >= 0) & (fret <= MAX_FRET)
+
+    def playable(x):
+        return logs(np.where(can, x, -60)).clip(-8, 0)
+    return playable(heard) - playable(plain)
+
+
 @torch.no_grad()
-def costs(d, trained, share):
+def costs(d, trained, share, extra=0.):
     """Blend the engine's costs with the evidence in a recording, before the final hand placement."""
     listeners, weighers, usual = trained
     x, rows = inputs(d), np.arange(len(d["pitch"]))
@@ -172,10 +182,12 @@ def costs(d, trained, share):
     fits, sharp = stretch.fits(d, np.exp(answers[0]), usual)
     args = [torch.from_numpy(a) for a in views(d, answers, plain, dict(fits=fits, sharp=sharp))]
     said = np.mean([torch.log_softmax(net(*args), 1).numpy() for net in weighers], 0)
+    if extra:
+        said += extra * evidence(d, answers[0], plain)
     return (1 - share) * np.minimum(d["engine"], 60) - share * np.maximum(said, -60)
 
 
-def listen(notes, engine, guitar, recording, path, share=.7):
+def listen(notes, engine, guitar, recording, path, share=.7, extra=0.):
     """Use sounding pitches, including the capo. Keep the engine's row order and any notes outside the neck."""
     import soundfile as sf
 
@@ -192,5 +204,5 @@ def listen(notes, engine, guitar, recording, path, share=.7):
     d = pictures(sound.mean(1), start[i], end[i], pitch[i])
     d.update(pitch=pitch[i], start=start[i], opens=np.asarray(guitar.open), engine=engine[i])
     result = engine.copy()
-    result[i] = costs(d, load(path), share)
+    result[i] = costs(d, load(path), share, extra)
     return result

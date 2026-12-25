@@ -29,6 +29,16 @@ class Hearing(unittest.TestCase):
         self.assertEqual(result[:, 0].tolist(), [2., 1., 0.])
         self.assertFalse(base.any())
 
+    def test_extra_evidence_is_relative_and_only_on_playable_strings(self):
+        d = dict(pitch=np.array([50]), opens=np.array(Guitar().open))
+        a = np.array([[1., 2., 3., 40., 50., 60.]])
+        plain = np.array([[0., 0., 0., 0., 0., 0.]])
+        np.testing.assert_allclose(stringnet.evidence(d, a, a + 1), 0)
+        delta = stringnet.evidence(d, a, plain)
+        self.assertGreater(delta[0, 2], 0)
+        self.assertLess(delta[0, 0], 0)
+        self.assertFalse(delta[0, 3:].any())
+
     def test_bundle_runs_without_training_code(self):
         torch.manual_seed(0)
         nets = [stringnet.StringNet(sound=s).eval() for s in (False, True)]

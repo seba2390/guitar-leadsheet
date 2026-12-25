@@ -135,14 +135,22 @@ def weigh(job):
         return {s: torch.log_softmax(net(*(torch.from_numpy(z) for z in seen[s][:3])), 1).numpy() for s in rest}
 
 
-def placed(job):
-    """The share of the notes the engine's placing puts on the tab's string, for these costs."""
+def strings(d, costs):
+    """The string of each input note, or -1 if the hand could not play it."""
     from leadsheet.guitar import tab
+    nodes = [{"start": float(a), "end": float(b), "pitch": int(p), "i": i}
+             for i, (a, b, p) in enumerate(zip(d["start"], d["end"], d["pitch"]))]
+    found = np.full(len(nodes), -1)
+    for n in tab.place(nodes, costs, d["opens"]):
+        found[n["i"]] = n["string"]
+    return found
+
+
+def placed(job):
+    """The share of notes placed on the tab's string."""
     song, costs = job
     d = read(song, "notes")
-    found = [{"start": float(a), "end": float(b), "pitch": int(p), "i": i} for i, (a, b, p) in enumerate(zip(d["start"], d["end"], d["pitch"]))]
-    on = {n["i"]: n["string"] for n in tab.place(found, costs, d["opens"])}
-    return 100 * float(np.mean([on.get(i, -1) == s for i, s in enumerate(d["string"])]))
+    return 100 * float(np.mean(strings(d, costs) == d["string"]))
 
 
 def report(name, said, pool):
@@ -198,9 +206,12 @@ def main():
     ask.add_argument("name", nargs="?", help="the run to hear with, or the name of what is weighed together")
     ask.add_argument("--runs", nargs="+", default=[])
     ask.add_argument("--habit", default="habit", help="the run that only knows the pitches")
+    ask.add_argument("--evidence", type=float, default=0, help="extra weight of the first listener beyond pitch alone")
     ask.add_argument("--export", type=Path, help="write the ensemble for validation instead of scoring train songs")
     ask.add_argument("--jobs", type=int, default=5)
     a = ask.parse_args()
+    if a.export and a.evidence:
+        ask.error("set string_evidence at inference time for an exported model")
     if a.what == "weigh" and not a.runs:
         ask.error("weigh needs --runs")
     os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
@@ -224,6 +235,10 @@ def main():
         for part in pool.map(weigh, [(k, seed, seen, artists, 1500) for seed in range(2) for k in range(data.FOLDS)], chunksize=1):
             for s, x in part.items():
                 said[s] = said.get(s, 0) + x / 2
+        if a.evidence:
+            for song in said:
+                first, plain = (np.load(FOLDER / f"{song}.{name}.npy") for name in (a.runs[0], a.habit))
+                said[song] += a.evidence * stringnet.evidence(read(song, "notes"), first, plain)
         with open(FOLDER / f"{a.name}.weighed.pkl", "wb") as f:
             pickle.dump(said, f)
         report(a.name, said, pool)

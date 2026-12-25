@@ -46,11 +46,13 @@ python -m models.stringnet.band pack 4000 8000 --logs logs/song*.txt
 
 python -m models.stringnet.train first --first --share guitarset=.3 made=.7 --steps 8000
 python -m models.stringnet.train NAME --share songs=.55 guitarset=.15 made=.3 --why "what this should show"
+# --gpu --fast pre-draws the samples and captures the CUDA training loop
 python -m models.stringnet.train --show                     # every run so far
 
 python -m models.stringnet.whole notes                      # all notes of whole songs
 python -m models.stringnet.whole hear NAME
 python -m models.stringnet.whole weigh ALL --runs NAME ...  # the score that counts
+python -m models.stringnet.compare OLD NEW                 # after placement, by fret and by artist
 ```
 
 To compare with the current app on the validation split, fit the final weighers on out-of-fold train

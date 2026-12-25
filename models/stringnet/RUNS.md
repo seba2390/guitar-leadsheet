@@ -102,3 +102,41 @@ completed parts of seeds 4000–7199. The single-note features of `first` stayed
 The 32-note network got 76.7 on clips (82.5 / 73.9 / 66.2 / 52.6 by fret, 78.8 alone).
 Adding it to `gridshort` gave 83.88 / **84.27** / 83.52 on whole songs at shares 0.5 / 0.7 / 1.
 The hardest 20 songs rose from 65.1 to 65.7 at 0.7, but the overall score fell 0.22.
+
+Substituting the passage for one listener gave 84.15 with `even` and 84.16 with `g48-5k`.
+Of all 170,087 notes, 31,212 also appeared among the clear main-guitar clips. On those notes
+the single-note and passage networks got 75.09 and 77.53 when run in the full song, compared
+with 76.15 and 77.27 on clips. After placement the third listener fixed 1.65 points but lost 1.87.
+It helped frets 5–7 (76.51 to 77.25) but hurt chords (88.50 to 88.13) and the 24 songs with
+less than 2% open strings (77.20 to 75.99). At frets 1–4 the result was flat (86.57 to 86.56).
+
+## How much weight to give the sound
+
+At share 0.7, average the two weighers of `gridshort` and `passage-pilot-mix` and get 84.61.
+Instead, add 0.35 times the passage listener's log probabilities minus those from the pitch
+alone, before taking the 0.7 share. This gave 84.80 (0.25, 0.5, 0.75, 1 gave 84.81, 84.78,
+84.62, 84.35). The same extra vote for `g48-5k` gave 84.78 and for `even` 84.47.
+The simpler listener explains almost all of the gain. All shares were tried on the train set.
+
+Passing the sound to the existing fingering network in place of its usual clues gave 82.49,
+83.01 with a sharper distribution, 82.53 with the passage. Adding half of the change in
+its costs to `gridshort` gave 84.74, 84.77, 84.86 respectively. Combining the first change
+at 0.3 with an extra 0.25 vote from the single-note listener gave 84.80.
+
+## Speed and width
+
+400 updates, batch 512, one training process at a time, fold 0 only. The last three used the
+same pre-drawn batches. The timings include starting the optimizer and graph capture, excluding
+loading and sampling in advance. These are timings, not five-fold accuracy estimates.
+
+| Loop | Steps/s | Peak allocated MiB | Fold 0, pooled clips |
+|---|---:|---:|---:|
+| Original | 61.5 | 2829 | 75.86 |
+| Pre-drawn | 56.6 | 2830 | 74.99 |
+| CUDA graph, channels last, fused AdamW | 603.1 | 2894 | 74.97 |
+| Same with bfloat16 | 675.6 | 2834 | 75.31 |
+
+The full-precision graph run `fast48` got 75.7 on clips (82.5 / 74.8 / 60.4 / 46.7, alone 75.9).
+With `even` on whole songs it got **84.80** at 0.7, 54 songs up, 20 down against the engine
+(9 by over three points), the lowest 20 from 53.7 to 66.4. At 0.5 and 1 it got 83.95 and 83.81.
+`g96-15k` got 75.0 (81.1 / 74.4 / 60.7 / 46.7, alone 74.7), below the smaller network.

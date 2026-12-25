@@ -7,7 +7,7 @@ import numpy as np
 import torch
 
 from ...fingering.train import unseen
-from .. import band, clips, data, made, model, songs, train
+from .. import band, clips, compare, data, made, model, songs, train
 
 
 def a_note(string=1, fret=3, at=0.5, seconds=1.5, seed=0):
@@ -135,6 +135,11 @@ class Practice(unittest.TestCase):
 
 
 class Runs(unittest.TestCase):
+    def test_paired_comparisons(self):
+        self.assertEqual(list(compare.interval({"a": [2, 2], "b": [2]})), [2, 2])
+        with self.assertRaises(ValueError):
+            compare.compare({"a": None}, {})
+
     def test_every_run_says_what_it_was_for(self):
         rows = train.read()
         self.assertEqual(len({r["run"] for r in rows}), len(rows))

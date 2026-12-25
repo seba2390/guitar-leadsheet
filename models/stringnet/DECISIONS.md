@@ -4,6 +4,15 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Use the full-precision graph for the next comparisons.** The short timing was 9.8 times faster in
+isolation and five folds kept the clip score. This is not a forecast of the time on a busy card.
+Keep 48 channels, 256 hidden units and 5,000 steps for the controlled data comparison.
+
+**Keep the passage as an experiment.** It helped single clips but the gain as a separate vote also
+appears with a simpler listener. Test the latter against the same validation recordings. The extra
+evidence is the difference of the two log probabilities after ruling out unplayable strings.
+Use `compare.py` to report gains and losses after hand placement, with uncertainty by artist.
+
 **Time the training loop in isolation.** Compare per-step sampling with a pre-drawn list. Use the same
 list for CUDA graphs, channels-last convolutions and fused AdamW, with and without bfloat16.
 Leave AdamW outside capture so the learning rate and momentum still change each step. The ordinary

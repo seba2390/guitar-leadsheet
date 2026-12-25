@@ -199,7 +199,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         costs = _string_costs(fretted, frets, options, strings) if notes else None
         if notes and options.get("string_model") and (alone is not None or not separated):
             from .guitar import stringnet
-            costs = stringnet.listen(notes, costs, held, alone or guitar, options["string_model"], float(options.get("string_share", .7)))
+            costs = stringnet.listen(notes, costs, held, alone or guitar, options["string_model"],
+                                     float(options.get("string_share", .7)), float(options.get("string_evidence", 0)))
         tab_notes = tab.place(fretted, costs, strings) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)
     allowed = chords._allowed(params["detail"])
