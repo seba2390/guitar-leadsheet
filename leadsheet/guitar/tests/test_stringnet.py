@@ -13,6 +13,23 @@ from ..tuning import Guitar
 
 
 class Hearing(unittest.TestCase):
+    def test_picture_cache_depends_on_sound_and_ordered_notes(self):
+        sound = np.zeros(44100, np.float32)
+        start, end, pitch = np.array([.2, .4]), np.array([.4, .6]), np.array([50, 55])
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "pictures.npz"
+            with mock.patch.object(stringnet, "_pictures", wraps=stringnet._pictures) as make:
+                first = stringnet.pictures(sound, start, end, pitch, path)
+                again = stringnet.pictures(sound, start, end, pitch, path)
+                self.assertEqual(make.call_count, 1)
+                self.assertEqual(first.keys(), again.keys())
+                for k, v in first.items():
+                    np.testing.assert_array_equal(v, again[k])
+                for a in (sound, start, end, pitch):
+                    a[0] += 1 if a is pitch else .01
+                    stringnet.pictures(sound, start, end, pitch, path)
+                self.assertEqual(make.call_count, 5)
+
     def test_sounding_pitch_and_capo_in_time_order(self):
         # The hand model sees pitches shifted down by two. The ear needs the recording's pitches.
         notes = [dict(pitch=p, start=t, end=t + .25) for t, p in ((.6, 62), (.3, 42), (1., 95))]

@@ -323,7 +323,7 @@ def guitar(k):
     return Guitar(tuple(int(p) for p in WAYS[k]), max(PLACES[(k - KNOWN) % len(PLACES)], 0))
 
 
-def find(notes, low, alone, sound, path=None, finder_path=None, tuned=None, capo=None, device=None):
+def find(notes, low, alone, sound, path=None, finder_path=None, tuned=None, capo=None, device=None, cache=None):
     """The Guitar, as `tuningfinder.find`, by listening. `alone`: the guitar's own recording as it was separated; `sound`: the
     same at concert pitch. Without a band around the guitar, or with few notes, `tuningfinder` decides."""
     import soundfile as sf
@@ -342,7 +342,7 @@ def find(notes, low, alone, sound, path=None, finder_path=None, tuned=None, capo
     own, rate = sf.read(sound, dtype="float32", always_2d=True)
     if rate != overtones.RATE:
         raise ValueError(f"Expected {overtones.RATE} Hz, got {rate}")
-    heard = stringnet.pictures(own.mean(1), rows[:, 0], rows[:, 1], rows[:, 2].astype(int))
+    heard = stringnet.pictures(own.mean(1), rows[:, 0], rows[:, 1], rows[:, 2].astype(int), cache)
     says = anywhere(lambda where: judge(rows, signs, heard, x, faster, base, load(path or WEIGHTS), where), device)
     if tuned is not None or capo is not None:  # among what the player's answer leaves
         which, usual, guitars = zip(*some)

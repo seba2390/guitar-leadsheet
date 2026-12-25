@@ -18,7 +18,6 @@ import audioread
 import numpy as np
 
 from . import device
-from . import device
 from .guitar import fingering, fretnet, shapes, tab, tuning, tuningfinder, voicing
 from .harmony import chordnamer, chords, keyfinder, spelling, symbols
 from .notes import notechooser
@@ -189,11 +188,13 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
     deep, asked = low and (*low, slower), tuning.asked(options)
+    cache = _opt(options, "cache_pictures", False, bool) and not fresh
     if options.get("tuning_ear") == "off":
         held = tuningfinder.find(for_tuning, deep, options.get("tuning_model"), *asked)
     else:
         from .guitar import tuningnet
-        held = tuningnet.find(for_tuning, deep, apart, alone or guitar, options.get("tuning_ear"), options.get("tuning_model"), *asked, options.get("nn_device"))
+        held = tuningnet.find(for_tuning, deep, apart, alone or guitar, options.get("tuning_ear"), options.get("tuning_model"),
+                              *asked, options.get("nn_device"), out / "tuning_pictures.npz" if cache else None)
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}
@@ -206,7 +207,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         if notes and options.get("string_model") != "off" and (alone is not None or not separated):
             from .guitar import stringnet
             heard = stringnet.listen(notes, costs, held, alone or guitar, options.get("string_model") or stringnet.WEIGHTS,
-                                     float(options.get("string_share", .5)), float(options.get("string_evidence", 0)), options.get("nn_device"))
+                                     float(options.get("string_share", .5)), float(options.get("string_evidence", 0)),
+                                     options.get("nn_device"), out / "string_pictures.npz" if cache else None)
             by_ear = tab.place(fretted, heard, strings)  # for the tab; the shapes were learned from the others
         tab_notes = tab.place(fretted, costs, strings) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)

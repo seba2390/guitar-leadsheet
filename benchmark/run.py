@@ -181,8 +181,8 @@ def main():
         return record(a.tag, a.record)
     rows, listed = recordings.links(), Path(a.only).read_text().split() if a.only and Path(a.only).is_file() else None
     wanted = lambda sid: sid in listed if listed is not None else a.only in sid
-    songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
-             and recordings.audio_of(s.id) and wanted(s.id) and s.split in ([a.set] if a.set else ["train", "validation"])]
+    songs = [s for s in catalog.load() if s.split in ([a.set] if a.set else ["train", "validation"]) and wanted(s.id)
+             and rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file" and recordings.audio_of(s.id)]
     if any(not m.exists() for s in songs for m in models(s).values()):
         return print("first run python -m models.notes.train, then models.fingering, .chords, "
                      ".key, .tuning and .voicing: "

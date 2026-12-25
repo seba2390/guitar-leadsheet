@@ -132,8 +132,33 @@ class Weigher(nn.Module):
         return (self.plain(x) + self.deep(both))[..., 0].masked_fill(~can, -1e4)
 
 
-def pictures(sound, start, end, pitch):
+def pictures(sound, start, end, pitch, cache=None):
     """The sound near each note and how much the other pitches may cover it."""
+    if cache is None:
+        return _pictures(sound, start, end, pitch)
+    # One entry per listener, even during sweeps over many note thresholds.
+    # Changes to the extractor invalidate it even with identical inputs.
+    import hashlib
+    import tempfile
+    digest = hashlib.sha256(Path(clips.__file__).read_bytes())
+    digest.update(Path(__file__).read_bytes())
+    for array in (sound, start, end, pitch):
+        digest.update(str((array.shape, array.dtype)).encode())
+        digest.update(np.ascontiguousarray(array))
+    key = digest.hexdigest()
+    if cache.exists():
+        with np.load(cache, allow_pickle=False) as saved:
+            if saved["key"].item() == key:
+                return {k: saved[k] for k in saved.files if k != "key"}
+    made = _pictures(sound, start, end, pitch)
+    with tempfile.TemporaryDirectory(dir=cache.parent) as folder:
+        tmp = Path(folder) / "pictures.npz"
+        np.savez(tmp, key=key, **made)
+        tmp.replace(cache)
+    return made
+
+
+def _pictures(sound, start, end, pitch):
     at, rise = clips.attacks(sound, start, pitch)
     made, out = clips.clips(sound, at, pitch), []
     for i, p in enumerate(pitch):
@@ -203,7 +228,7 @@ def costs(d, trained, share, extra=0., where="cpu"):
     return (1 - share) * np.minimum(d["engine"], 60) - share * np.maximum(said, -60)
 
 
-def listen(notes, engine, guitar, recording, path, share=.5, extra=0., device=None):
+def listen(notes, engine, guitar, recording, path, share=.5, extra=0., device=None, cache=None):
     """Use sounding pitches, including the capo. Keep the engine's row order and any notes outside the neck."""
     import soundfile as sf
 
@@ -217,7 +242,7 @@ def listen(notes, engine, guitar, recording, path, share=.5, extra=0., device=No
     sound, rate = sf.read(recording, dtype="float32", always_2d=True)
     if rate != clips.RATE:
         raise ValueError(f"Expected {clips.RATE} Hz, got {rate}")
-    d = pictures(sound.mean(1), start[i], end[i], pitch[i])
+    d = pictures(sound.mean(1), start[i], end[i], pitch[i], cache)
     d.update(pitch=pitch[i], start=start[i], opens=np.asarray(guitar.open), engine=engine[i], conf=np.array([n.get("conf", 1.) for n in notes])[i])
     result = engine.copy()
     result[i] = anywhere(lambda where: costs(d, load(path), share, extra, where), device)
