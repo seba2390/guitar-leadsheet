@@ -6,3 +6,4 @@ date,run,commit,shares,evenly,steps,from,clips,songs,all,0-4,5-7,8-9,10+,single,
 2026-12-25,g48-5k,661699a,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,5000,nothing,287295,100,75.7,82.2,75.0,61.7,47.4,75.5,"larger steps, from nothing"
 2026-12-25,all,,songs=0.4 new=0.07 band=0.25 guitarset=0.08 made=0.2,,5000,first,300804,100,75.3,82.7,73.6,59.6,46.1,75.9,"songs, new songs and practice songs"
 2026-12-25,allevenly,,songs=0.4 new=0.07 band=0.25 guitarset=0.08 made=0.2,yes,5000,first,300804,100,72.9,81.8,62.5,56.7,54.5,70.3,"songs, new songs and practice songs, evenly"
+2026-12-25,passage-pilot,520bb22,songs=0.32 new=0.06 band=0.54 guitarset=0.08,,1200,first,295748,100,76.7,82.5,73.9,66.2,52.6,78.8,32-note tone and attack over 1596 practice songs

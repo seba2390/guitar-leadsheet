@@ -35,7 +35,8 @@ class StringNet(nn.Module):
     def forward(self, picture, envelope, overlap, near, midi, fret):
         """`fret`: notes x 6, the fret this pitch has on each string (below 0: it is lower than the open string)"""
         can = (fret >= 0) & (fret <= FRETS)
-        pitch = nn.functional.one_hot((midi - LOWEST).clamp(0, PITCHES - 1), PITCHES).float()
+        index = (midi - LOWEST).clamp(0, PITCHES - 1)
+        pitch = torch.zeros(len(midi), PITCHES, device=midi.device).scatter_(1, index[:, None], 1.)
         x = self.p(torch.cat([pitch, fret.float().clamp(-12, 24) / 12, can.float(), near], 1))
         if self.sound:
             x = torch.cat([x, self.a(self.conv(torch.cat([picture, overlap[:, None]], 1))), self.m(envelope)], 1)

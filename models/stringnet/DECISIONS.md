@@ -4,6 +4,11 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Time the training loop in isolation.** Compare per-step sampling with a pre-drawn list. Use the same
+list for CUDA graphs, channels-last convolutions and fused AdamW, with and without bfloat16.
+Leave AdamW outside capture so the learning rate and momentum still change each step. The ordinary
+training path stays available. A faster fold still needs the full five-fold comparison.
+
 **Use the separated guitar in the engine.** Only enable it with an explicit model file until validation.
 The experiment uses the six-source guitar stem and the sounding pitches, with capo and tuning included.
 Average the five listeners of each kind. Fit the final two weighers on predictions from held-out train

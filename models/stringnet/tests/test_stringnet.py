@@ -62,6 +62,14 @@ class Net(unittest.TestCase):
 
 
 class Drawing(unittest.TestCase):
+    def test_pre_drawn_batches_never_include_zero_weight_rows(self):
+        weight = np.array([0., .2, 0., .8])
+        rows = model.draw(weight, 10, 512, seed=3)
+        self.assertEqual(rows.shape, (10, 512))
+        self.assertTrue(torch.equal(rows, model.draw(weight, 10, 512, seed=3)))
+        self.assertTrue((weight[rows.numpy()] > 0).all())
+        self.assertAlmostEqual(float((rows == 1).float().mean()), .2, delta=.03)
+
     def test_evenly(self):
         pitch, string = np.array([60] * 9 + [60] + [50]), np.array([3] * 9 + [2] + [1])
         weight = data.even(np.full(11, 1 / 11), pitch, string)

@@ -104,6 +104,8 @@ def main():
     ask.add_argument("--folds", type=int, nargs="+", default=list(range(data.FOLDS)))
     ask.add_argument("--threads", type=int, default=4)
     ask.add_argument("--gpu", action="store_true", help="train on the graphics card (CUDA)")
+    ask.add_argument("--fast", action="store_true", help="CUDA graph and fused AdamW with pre-drawn batches")
+    ask.add_argument("--bf16", action="store_true", help="CUDA mixed precision, keeping the loss and weights in float32")
     ask.add_argument("--size", type=int, nargs=2, default=[48, 256], metavar=("CHANNELS", "HIDDEN"), help="of the network")
     ask.add_argument("--batch", type=int, default=128, help="clips in a step")
     ask.add_argument("--why", default="")
@@ -111,6 +113,8 @@ def main():
     a = ask.parse_args()
     if a.show or not a.name:
         return show()
+    if (a.fast or a.bf16) and not a.gpu:
+        ask.error("--fast and --bf16 need --gpu")
     if not a.gpu:
         os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
     import torch
@@ -123,7 +127,7 @@ def main():
     into.mkdir(parents=True, exist_ok=True)
     where = "cuda" if a.gpu else "cpu"
     mix.notes = {k: v.to(where) for k, v in mix.notes.items()}
-    setup = {"shares": shares, "evenly": a.evenly, "steps": a.steps, "size": a.size, "batch": a.batch, "from": "nothing" if a.first else a.start, "why": a.why, "commit": commit(),
+    setup = {"fast": a.fast, "bf16": a.bf16, "shares": shares, "evenly": a.evenly, "steps": a.steps, "size": a.size, "batch": a.batch, "from": "nothing" if a.first else a.start, "why": a.why, "commit": commit(),
              "clips": int(sum(len(mix.at[k]) for k in shares))}
     (into / "setup.json").write_text(json.dumps(setup, indent=1) + "\n")
     for k in [None] if a.first else a.folds:
@@ -134,7 +138,8 @@ def main():
         net = model.StringNet(channels=a.size[0], hidden=a.size[1])
         if setup["from"] != "nothing":
             net.load_state_dict(torch.load(RUNS / a.start / "net.pt"))
-        net = model.fit(mix.notes, mix.weights(-1 if a.first else k), net, a.steps, size=a.batch, seed=k or 0, where=where)
+        net = model.fit(mix.notes, mix.weights(-1 if a.first else k), net, a.steps, size=a.batch, seed=k or 0, where=where,
+                        fast=a.fast, bf16=a.bf16)
         torch.save({n: v.cpu() for n, v in net.state_dict().items()}, out.with_suffix(".pt"))
         rows = mix.at["songs"] if a.first else mix.heard_later(k)
         said = model.says(net, mix.notes, rows)

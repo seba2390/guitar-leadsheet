@@ -19,6 +19,11 @@ picked on the same songs, so those numbers are a little flattering.
 | 25 Dec | `repeat25`, same pair at 0.7 on the new setup | 84.25 | 55 / 20 | 64.2 |
 | 25 Dec | `gridshort`, `g48-5k` and `even` at 0.7 | 84.49 | 51 / 25 | 65.1 |
 
+For `gridshort` against `repeat25`, 32 songs gained more than half a point and 26 lost that much.
+The gain of 0.24 points is uncertain. Resampling the 75 artists as groups 10,000 times gave a 95%
+interval of −0.28 to +0.74 points. After placement the scores at open, 1–4, 5–7, 8–9 and 10+ were
+93.16, 86.57, 76.51, 74.96 and 53.35, counting songs with at least 15 notes in each range.
+
 The rows above the first `whole.py` result were weighed by the scripts in `experiments/string_sound`. New runs are compared with the **84.3** of `whole.py`.
 Telling the weighing how unsure each network is over the whole song cost about half a point, so it no longer gets that.
 
@@ -89,3 +94,11 @@ Of the 17.6% wrong before the placing (`whole.py`, today and even, 100 songs):
 | Only what the hand can reach, some 40 numbers | 84.1 |
 
 It learns our songs by heart, and SynthTab's tabs teach it habits the engine's network already has.
+
+## Listening to 32 clips together
+
+`passage-pilot` used 1,596 practice songs (173,423 clips, 38% at fret 10 or above) from the first
+completed parts of seeds 4000–7199. The single-note features of `first` stayed frozen.
+The 32-note network got 76.7 on clips (82.5 / 73.9 / 66.2 / 52.6 by fret, 78.8 alone).
+Adding it to `gridshort` gave 83.88 / **84.27** / 83.52 on whole songs at shares 0.5 / 0.7 / 1.
+The hardest 20 songs rose from 65.1 to 65.7 at 0.7, but the overall score fell 0.22.
