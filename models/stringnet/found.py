@@ -8,7 +8,7 @@ python -m models.stringnet.found bands                            # SynthTab's s
 python -m models.stringnet.found hear --runs fast48 even          # what the listeners make of those notes
 python -m models.stringnet.found NAME --fold K [--own STEPS]      # by the artists that aren't in fold K
 python -m models.stringnet.found NAME --all                       # by all of them, for the app
-python -m models.stringnet.found NAME --export FILE               # and what the engine's option string_model reads
+python -m models.stringnet.found NAME --save                      # the app's model, and the five that score the train songs
 python -m models.stringnet.found NAME --score                     # matched notes on the tab's string, after the engine's placing"""
 import argparse
 import os
@@ -35,6 +35,11 @@ def known():
     return {s.id: s.artist for s in catalog.train_songs() if (FOLDER / f"{s.id}.npz").exists()}
 
 
+def unseen(artist, folder=catalog.DATA):
+    """The networks that never heard this artist, as `--export` without a file writes them."""
+    return folder / f"stringnet-fold{data.fold(artist)}.pt"
+
+
 def read(song):
     with np.load(FOLDER / f"{song}.npz") as f:
         d = {k: f[k] for k in f.files}
@@ -47,7 +52,7 @@ def read(song):
 def hear(job):
     song, artist, runs = job
     torch.set_num_threads(1)
-    path = FOLDER / f"{song}.heard.pkl"
+    path = FOLDER / f"{song}.{'.'.join(runs)}.pkl"
     d = read(song)
     x, rows = stringnet.inputs(d), np.arange(len(d["pitch"]))
 
@@ -131,20 +136,22 @@ def score(name, jobs, use):
         print(f"  {group:10s}{len(x):4d}", np.round(np.mean(x, 0), 2), flush=True)
 
 
-def export(name, runs, path):
-    """What the engine's option string_model reads. With {fold} in the name: five files, each of networks that never heard a fifth
-    of the artists, to score train songs. Without: all listeners and the reader that has seen every train artist, for validation songs
-    and the app, never for train songs."""
+def save(name, runs):
+    """The app's model, with all listeners and the reader that has seen every train artist, and the five that score the train songs,
+    each with the networks that never heard a fifth of the artists."""
     def group(run, folds):
         states = [torch.load(train.RUNS / run / f"fold{k}.pt", map_location="cpu") for k in folds]
         return [{k: v.half() if v.is_floating_point() else v for k, v in s.items()} for s in states]
 
     with np.load(stretch.USUAL) as f:
         usual = torch.from_numpy(f["usual"])
-    for k in range(data.FOLDS) if "{fold}" in path else [None]:
+    for k in (None, *range(data.FOLDS)):
         read = torch.load(train.RUNS / name / ("net.pt" if k is None else f"fold{k}.pt"), map_location="cpu")
         listeners = [group(run, range(data.FOLDS) if k is None else [k]) for run in ("habit", *runs)]
-        torch.save(dict(listeners=listeners, readers=[read], usual=usual, runs=runs), path.replace("{fold}", str(k)))
+        torch.save(dict(listeners=listeners, readers=[read], usual=usual, runs=runs),
+                   stringnet.WEIGHTS if k is None else catalog.DATA / f"stringnet-fold{k}.pt")
+    clips = {str(s) for part in ("songs", "new") for s in data.load(part)[1]["song"]}
+    catalog.keep_learned("string_model", [s for s in catalog.load() if s.id in clips | set(known())])
 
 
 def main():
@@ -153,12 +160,13 @@ def main():
     ask.add_argument("--runs", nargs="+", default=["fast48", "even"])
     ask.add_argument("--fold", type=int)
     ask.add_argument("--all", action="store_true")
-    ask.add_argument("--export")
+    ask.add_argument("--save", action="store_true")
     ask.add_argument("--before", default="before")
     ask.add_argument("--steps", type=int, default=4000)
     ask.add_argument("--own", type=int, default=0)
     ask.add_argument("--pace", type=float, default=3e-4)
     ask.add_argument("--blur", type=float, default=0.3)
+    ask.add_argument("--practice", action="store_true", help="the practice songs lend their sounds too")
     ask.add_argument("--look", action="store_true", help="test it every 500 steps")
     ask.add_argument("--workers", type=int, default=12)
     ask.add_argument("--score", action="store_true")
@@ -175,8 +183,8 @@ def main():
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
         with get_context("spawn").Pool(a.jobs) as pool:
             return pool.map(hear, [(s, artist, a.runs) for s, artist in artists.items()], chunksize=1)
-    if a.export:
-        return export(a.name, a.runs, a.export)
+    if a.save:
+        return save(a.name, a.runs)
     if a.score:
         said = {}
         for k in range(data.FOLDS):
@@ -188,9 +196,14 @@ def main():
     if (a.fold is None) != a.all:
         ask.error("one of --fold K and --all")
     torch.set_float32_matmul_precision("high")
-    songs = {s: pickle.loads((FOLDER / f"{s}.heard.pkl").read_bytes()) for s in artists}
+    songs = {s: pickle.loads((FOLDER / f"{s}.{'.'.join(a.runs)}.pkl").read_bytes()) for s in artists}
     seen, rest = ([s for s in songs if (data.fold(artists[s]) != a.fold) == other] for other in (True, False))
     lent = [{**songs[s], "string": np.where(songs[s]["string"] < 0, NOBODY, songs[s]["string"])} for s in seen if songs[s]["tuned"]]
+    if a.practice:  # their notes are the guitarist's, and get the chances of being so that such notes got
+        rng, chance = np.random.default_rng(0), np.concatenate([songs[s]["about"][songs[s]["own"], 5] for s in seen])
+        for s in reader.practice(a.runs):
+            if a.all or s["fold"] != a.fold:
+                lent.append({**s, "about": np.c_[s["about"], rng.choice(chance, len(s["pitch"]))].astype(np.float32)})
     crowds = from_crowds(reader.Lenders(lent, "cuda", a.blur), a.workers, a.fold or 0)  # its processes start before the network is made
     before = torch.load(train.RUNS / a.before / "net.pt", map_location="cpu")["state"]
     net = reader.Reader(1 + 2 * len(a.runs), 6).cuda()

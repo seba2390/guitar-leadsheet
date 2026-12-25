@@ -4,6 +4,14 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**In the app from now on, for the tab only.** `found1` at a share of 0.5. On 98 train songs, scored by networks that never heard the
+artist, 2.2 points more notes are on the right string and fret, on 29 validation songs 0.7. The trade: right strings on the ten
+validation songs in standard tuning fell 0.3, against 3.0 more on 32 train songs. The chord shapes still come from the old strings: with
+the new ones they got worse (exact shape on validation 28.2 to 24.6, and 24.8 with a shape model trained on the new strings).
+
+**Leave out the song's own tone.** A small classifier trained on the sure notes of a recording judges its other notes
+(`experiments/string_sound/own_tone.py`): 86.76 to 87.03 on whole songs, 0.2 on the app's own notes. Too little for one more part.
+
 **Read whole songs, learned from other people's tabs with borrowed sounds.** Most of what is wrong is wrong for a whole passage, so
 something must weigh a passage as one. Our songs are too few for that and SynthTab has no sound, so its notes borrow what the listeners
 heard of real ones: from one song for a whole passage, so that mistakes come together. A lender is never of the fold that is tested.
@@ -13,7 +21,7 @@ better alone; until then the two are averaged.
 **No more practice songs for the listeners.** They hear clips better with them and whole songs no better. As lenders to the reader they do help.
 
 **Judge the app on the train songs too.** Validation has ten songs in standard tuning, too few to see two points. `benchmark.run --set train`
-with `string_model=...heard-fold{fold}.pt` gives 98 songs scored by networks that never heard the artist (`found.py NAME --export`).
+gives 98, scored by the five networks that `found.py NAME --save` writes, each without a fifth of the artists.
 
 **The reader doesn't decide whose a note is.** The engine's own chooser is better at it.
 

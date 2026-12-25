@@ -2,7 +2,7 @@
 
 The same note can be played at up to six places on a guitar. The engine picks one from the notes alone (`leadsheet/guitar/fingering.py`)
 and is right for 82% of them. This network **listens**: a thick string stretches its overtones more than a thin one, and rings
-and fades differently. The engine can use it with an explicit model file during validation. **The goal is 92% of the notes on the right string, over the whole neck.**
+and fades differently. The app places the notes of the tab with it; the chord shapes don't use it. **The goal is 92% of the notes on the right string, over the whole neck.**
 
 - [RUNS.md](RUNS.md): what every training run gave. `runs.csv` has the numbers, written by `train.py`.
 - [DECISIONS.md](DECISIONS.md): what was decided and why, and what didn't work.
@@ -61,14 +61,15 @@ python -m models.stringnet.reader NAME --score --also OTHER
 python -m models.stringnet.compare OLD NEW                 # after placement, by fret and by artist
 ```
 
-To compare with the current app on the validation split, fit the final weighers on out-of-fold train
-predictions. The exported ensemble has seen train artists, so never use this file to score train songs.
+The app's own model learns from the notes the engine finds, among them other players':
 
 ```bash
-python -m models.stringnet.whole weigh --runs g48-5k even --export models/stringnet/data/trial.pt
-python -m benchmark.run --set validation --tag before
-python -m benchmark.run --set validation --tag after --opt string_model=models/stringnet/data/trial.pt
-python -m benchmark.compare before after --set validation
+python -m models.stringnet.found bands
+python -m models.stringnet.found hear --runs fast48 even
+python -m models.stringnet.found NAME --fold K             # K from 0 to 4, then --score
+python -m models.stringnet.found NAME --all
+python -m models.stringnet.found NAME --save               # leadsheet/data/stringnet.pt, and the five that score the train songs
+python -m benchmark.run --set train --tag before --opt string_model=off
 ```
 
 A run is five networks, each without a fifth of the artists, some 15 minutes each on four threads. **Every number is of artists

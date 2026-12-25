@@ -40,7 +40,7 @@ A new folder must also be listed for the Linux packages in `app/Cargo.toml` (a t
 - finds the guitar's tuning and capo with a network that learned from thousands of tabs which notes lie well under the hand in each tuning, and from the lowest notes: nothing sounds below the lowest string, so a low D that is the guitar's and not the bass's means a string is tuned down (a song often doesn't give it away, so what is usual counts too, and you can set it yourself). Strings, frets and shapes are then chosen as that guitar has them;
 - finds the whole shape held in each chord with a network that read thousands of tabs: from the notes heard, their strings, the same chord elsewhere in the song and the chords around it, weighed against what a second small network thinks of each pitch;
 - finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
-- puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes (learned from thousands of tabs), and always within reach of one hand.
+- puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes (learned from thousands of tabs), and always within reach of one hand. A network listens to each note's overtones, and another reads up to 1,024 notes at a time with what it heard ([models/stringnet](models/stringnet/README.md)).
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 

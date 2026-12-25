@@ -37,7 +37,7 @@ def look(song, options=()):
     main = tabs.main_guitar(tab)
     if main is None or len(main.tuning) != 6:
         return None
-    got = run.analyze(song.id, {"clues": "1", "second": "off", **others, **run.known(tab), **run.by_fold(dict(options), song.artist)})
+    got = run.analyze(song.id, {"clues": "1", "second": "off", **others, "string_model": "off", **run.known(tab), **run.by_fold(dict(options), song.artist)})
     x, ask = got.get("clues", (None, None))
     if x is None:
         return None

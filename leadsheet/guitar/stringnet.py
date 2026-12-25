@@ -1,5 +1,6 @@
 """The sounds of the six strings and how much to trust them when placing notes."""
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -8,6 +9,7 @@ from torch import nn
 from . import overtones as clips, stretch
 from .tab import MAX_FRET
 
+WEIGHTS = Path(__file__).parents[1] / "data" / "stringnet.pt"
 WORST = -9.0
 CLIPS = ("P", "M", "O", "near")
 LOWEST, PITCHES = 36, 53  # of the pitches it knows
@@ -199,7 +201,7 @@ def costs(d, trained, share, extra=0.):
     return (1 - share) * np.minimum(d["engine"], 60) - share * np.maximum(said, -60)
 
 
-def listen(notes, engine, guitar, recording, path, share=.7, extra=0.):
+def listen(notes, engine, guitar, recording, path, share=.5, extra=0.):
     """Use sounding pitches, including the capo. Keep the engine's row order and any notes outside the neck."""
     import soundfile as sf
 

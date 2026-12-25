@@ -12,7 +12,7 @@ Everything that is learned: each folder here makes one of the app's models and t
 | [`fingering/`](fingering/README.md) | the string of each note, from the notes alone | `leadsheet/guitar/fingering.py` | `fingering.pt` |
 | [`shapes/`](shapes/README.md) | the shapes guitarists hold | `leadsheet/guitar/shapenet.py` | `shapes.pt` |
 | [`voicing/`](voicing/README.md) | which of those is held in each chord | `leadsheet/guitar/voicing.py` | `voicing.pt` |
-| [`stringnet/`](stringnet/README.md) | the string of each note, **by listening** | not in the app yet | |
+| [`stringnet/`](stringnet/README.md) | the string of each note, **by listening** | `leadsheet/guitar/stringnet.py`, `reader.py` | `stringnet.pt` |
 
 `common/synthtab.py` reads the 20,000 tabs of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m models.common.synthtab all_jams.zip`), without the
 songs on our list. `common/folds.py` parts the artists in five.
@@ -30,6 +30,7 @@ python -m models.tuning.train        # --net: first its network anew, from Synth
 python -m models.fingering.train
 python -m models.shapes.train
 python -m models.voicing.train
+# models.stringnet: see its README
 ```
 
 Without `--save` each makes five models, each without a fifth of the artists, and those score the train songs: nothing is

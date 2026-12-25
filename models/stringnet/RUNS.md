@@ -228,12 +228,18 @@ Only 45% of the notes the engine places are the main guitar's in the tab. Asking
 guitarist's notes from the rest worse (60%, area under the curve) than the engine's own chooser (70%).
 
 **Through the whole app**, 98 train songs, networks that never heard the artist, share 0.5: right string 64.5 to 67.5 (32 songs in standard
-tuning), string and fret in any tuning 53.6 to 55.8, exact shape in any tuning 17.5 to 16.9. The shape model still knew the old strings.
+tuning), string and fret in any tuning 53.6 to 55.8, exact shape in any tuning 17.5 to 16.9. The shape model still knew the old strings; trained on the new ones, 17.4.
+
+Other readers for such notes, at 0.5 / 0.7: `found2` (also says whose a note is) 68.1 / 68.4; `found3` (four listeners, practice songs lend
+too) 68.3 / 68.7; `found1` and `found3` together 68.6 / 68.8. All the same within chance, so the app has the smallest, `found1`.
 
 ## Validation with the engine's own notes
 
 `found1`, trained on all train songs, against the engine: string and fret in any tuning 54.2 to 54.9 (29 songs), right string 76.7 to 76.4
-(10 songs), exact shape in any tuning 15.8 to 14.2 (22 songs), at a share of 0.5. Not good enough yet: next the shape model.
+(10 songs), exact shape in any tuning 15.8 to 14.2 (22 songs), at a share of 0.5. With a shape model trained on the new strings 13.8. With the old strings for the shapes and the new ones for
+the tab only, the shapes stay as they were and the strings keep their gain: that is in the app.
+
+On a ThinkPad's processor (8 threads) it takes 18 seconds for 2,000 notes, 14 of them for the pictures of the notes.
 
 The first try, before the reader:
 
