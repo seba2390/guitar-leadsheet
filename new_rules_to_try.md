@@ -33,3 +33,6 @@ network's own costs).
 - One finger shape for a riff that comes back at another pitch: breaks even.
 - The hand moves as little as possible, or starts from where it was before: no change.
 - Guessing from the notes that a whole song is played high, and moving it there: no change on artists it wasn't picked on (-0.02).
+- A riff that comes back stays in one place: breaks even (tabs do it 99.6% of the time, we already do it 98.0%).
+- Picked chords, one string for each note: no change. We already leap to another string about as often as the tabs.
+- Single notes no more than three frets from the one before: +0.1, too little for a rule of its own.
