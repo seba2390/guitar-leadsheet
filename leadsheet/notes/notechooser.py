@@ -247,10 +247,13 @@ def heard_by_all(net, heard, second):
 
 def choose(net, heard, second, beats, places, alone=None, path=None, keep=KEEP):
     """The notes of the tab: [{"start", "end", "pitch", "amp", "conf"}], by start."""
+    trees = load(path or WEIGHTS)
+    if second and WITH + "roots" not in trees:
+        second = None
     notes, band = heard_by_all(net, heard, second)
     if not notes or len(beats) < 3:
         return notes
-    x, trees = clues(notes, net, heard, second, band, beats, places, alone), load(path or WEIGHTS)
+    x = clues(notes, net, heard, second, band, beats, places, alone)
     kind = PLAIN if alone is None else WITH if second else ""
     p = chances(x, trees, kind)
     if alone is not None:

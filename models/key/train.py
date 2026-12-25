@@ -29,7 +29,8 @@ def look(song):
     seen, real = [], keyfinder.find
     keyfinder.find = lambda segments, key_probs, notes, _=None: seen.append(keyfinder.clues(segments, key_probs, notes))
     try:
-        run.analyze(song.id, {"chord_names": "rules", "tuning_ear": "off", "notes": "merged"})
+        run.analyze(song.id, {"chord_names": "rules", "tuning_ear": "off", "notes": "merged", "tempo_choice": "off",
+                              "tuning": "standard", "capo": "0", "fretnet": "off"})
     finally:
         keyfinder.find = real
     tonic = catalog.PITCHES.index(catalog.pitch(song.key))
@@ -62,7 +63,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
     songs = [s for s in catalog.train_songs() if "key" not in s.unscored.split()
-             and (run.RUNS / s.id / "feat_key.npz").exists()]
+             and (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         found = pool.map(look, songs, chunksize=1)

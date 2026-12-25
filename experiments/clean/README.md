@@ -52,3 +52,43 @@ models predate the split. No test songs were scored.
 
 Only one validation song contributes to string accuracy. Use the train
 artist folds for evidence of variation and report that limitation.
+
+The tuning and capo gains are on train only. On validation both versions got
+5/6 tunings and 6/6 capos. Key went from 5/6 to 3/6. String and fret went
+from 73.5 to 69.0 on four songs (paired change -4.4 points, sample SD 14.9).
+These are not results of retraining.
+
+## First clean fit
+
+Start in an empty training workspace. Keep the checked tabs, recordings and
+new benchmark features, but no old folds, song clips or learned weights.
+`python -m experiments.clean.prepare ARCHIVE` takes a local SynthTab pickle,
+not audio. It also converts the freshly separated train stems and alignments
+for `models.stringnet.songs`. Use the same exclusion list for all listeners.
+Reject ambiguous names and title variants even at the cost of false matches.
+Of 22,388 local entries, 22,192 remained, including 29,716 standard guitar
+parts for reader practice. This is a name check, not audio identification.
+
+Fresh inputs: 9,166 clips from 34 of 37 train songs, 62,471 GuitarSet clips
+before filtering and 55,143 computed clips from 3,000 instruments. Outside
+sources: [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0)
+and [SynthTab](https://github.com/yongyizang/SynthTab) (CC BY-NC 4.0).
+No old band mixtures or extra song pools. The existing FretNet and shape
+counts come from GuitarSet (historical trainers `bench/train_fretnet.py`
+and `bench/learn_shapes.py`). Exclude the old solo tempo chooser: it also
+learned from pop songs. The fixed audio front end is listed in
+[DEVELOPING.md](../../DEVELOPING.md).
+
+Trainer diagnostics, **not** benchmark scores:
+
+| Model | Input | Artist folds | Time including app fit |
+|---|---|---|---:|
+| Notes | 32 aligned songs, 181,603 candidates; no MuScriptor | F at 0.28: 66.6 first pass, 66.8 second | 78 s |
+| Chords | 25 songs with chord labels | root 79.2%, name 51.2% | 69 s |
+| Key | 37 songs, including retuned audio | 86.5% | 16 s |
+
+The note chooser's second pass used to learn from predictions of models
+that could have seen the outer fold. Fit ten first-pass models that each
+omit two folds to prevent this. No gain attributed to the change. In the
+same run, thresholds 0.24 and 0.32 gave second-pass F of 66.9 and 66.6;
+leave the threshold unchanged pending end-to-end comparison.

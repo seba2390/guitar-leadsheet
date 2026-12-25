@@ -9,6 +9,7 @@ made of the other notes. Plainer ones do without the guitar by itself, for a rec
 the tuning finder. Run it after benchmark.run has heard the songs; validation and test songs are never opened.
 """
 import argparse
+from itertools import combinations
 import multiprocessing
 import re
 from types import SimpleNamespace
@@ -41,7 +42,8 @@ def look(song):
         seen, real = [], notechooser.choose
         notechooser.choose = lambda *heard, **_: seen.append(heard) or []
         try:
-            run.analyze(song.id, {"key": "rules", "tuning_ear": "off", "second": second, "hand_model": "none", "voicing": "library"})
+            run.analyze(song.id, {"key": "rules", "tuning_ear": "off", "second": second, "fretnet": "off",
+                                  "tuning": "standard", "capo": "0", "chord_names": "rules", "tempo_choice": "off"})
         finally:
             notechooser.choose = real
         net, heard, others, beats, places, alone, *_ = seen[0]
@@ -80,23 +82,26 @@ def f_score(song, p, keep):
     return 2 * right * found / (right + found) if right + found else 0.0
 
 
-def _look(song):
-    try:
-        return look(song)
-    except Exception as e:  # one song's missing file must not cost the others
-        print(f"!! {song.id}: {e!r}"[:200], flush=True)
-        return []
+def second_rows(song, p):
+    return np.hstack([song.x, notechooser.again(song.notes, p, song.beats, song.places)])
 
 
 def teach(found, pool):
     """(for each fold the trees that never saw its artists, and last those that saw all; [(song, first look, second look)])"""
     others = [[s for s in found if s.fold != k] for k in range(FOLDS)] + [found]
     first = pool.map(_learn, [([s.x for s in songs], songs) for songs in others], chunksize=1)
-    # the second look learns from what the first one says of songs it hasn't learned from
+    # For the app, leave out the example's fold. For a fold model, also leave out
+    # the artist being scored, even from the trees making its training features.
     looks = [notechooser.chances(s.x, first[s.fold]) for s in found]
-    rows = [np.hstack([s.x, notechooser.again(s.notes, p, s.beats, s.places)]) for s, p in zip(found, looks)]
-    again = pool.map(_learn, [([r for r, s in zip(rows, found) if k == FOLDS or s.fold != k], songs)
-                              for k, songs in enumerate(others)], chunksize=1)
+    rows = [second_rows(s, p) for s, p in zip(found, looks)]
+    pairs = list(combinations(range(FOLDS), 2))
+    subsets = [[s for s in found if s.fold not in pair] for pair in pairs]
+    inner = dict(zip(pairs, pool.map(_learn, [([s.x for s in group], group) for group in subsets], chunksize=1)))
+    jobs = []
+    for k, songs in enumerate(others[:-1]):
+        features = [second_rows(s, notechooser.chances(s.x, inner[min(k, s.fold), max(k, s.fold)])) for s in songs]
+        jobs.append((features, songs))
+    again = pool.map(_learn, jobs + [(rows, found)], chunksize=1)
     models = [{**a, **{notechooser.SECOND + k: v for k, v in b.items()}} for a, b in zip(first, again)]
     return models, [(s, p, notechooser.chances(r, again[s.fold])) for s, p, r in zip(found, looks, rows)]
 
@@ -110,18 +115,20 @@ def main():
     songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        found = sum(pool.map(_look, songs, chunksize=1), [])
+        examples = pool.map(look, songs, chunksize=1)
+    songs = [s for s, rows in zip(songs, examples) if rows]
+    found = sum(examples, [])
     if not found:
-        return print("no song to learn from")
+        raise ValueError("no song to learn from")
     # with MuScriptor there are more notes to choose from, and more to know of each: other trees
     models = [{} for _ in range(FOLDS + 1)]
     with spawn.Pool(FOLDS + 1) as pool:
         for kind, name in (("", "without MuScriptor"), (notechooser.WITH, "with MuScriptor")):
             some = [s for s in found if s.second == bool(kind)]
             if not some:
-                print(f"no song's notes {name}: those trees stay as they are", flush=True)
-                kept = {k: v for k, v in notechooser.load().items() if k.startswith(kind)}
-                models = [{**m, **kept} for m in models]
+                if not kind:
+                    raise ValueError("Missing training examples without MuScriptor")
+                print(f"no song's notes {name}, omitting those trees", flush=True)
                 continue
             print(f"{name}: {len(some)} songs, {sum(len(s.notes) for s in some)} notes heard", flush=True)
             made, done = teach(some, pool)
