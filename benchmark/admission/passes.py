@@ -1,4 +1,4 @@
-"""passes.csv: what was measured of every song that was ever checked, and whether it may be used.
+"""passes.csv: what was measured of every song that passed. Those that failed are in data/failed.csv, which is never committed.
 
 No file says "passed". That is worked out from the numbers each time, so a pass can't be written by hand, and one
 that was given under other limits doesn't count."""
@@ -11,6 +11,7 @@ from . import limits
 
 HERE = Path(__file__).resolve().parent
 FILE = HERE.parent / "passes.csv"
+FAILED = HERE.parent / "data" / "failed.csv"
 MEASURING = ("tab.py", "recording.py", "match.py")  # the code that the numbers come from
 COLUMNS = ["id", "tab", "audio", "measured_by", *limits.NUMBERS]
 
@@ -37,10 +38,9 @@ def fingerprint(path):
 
 
 def load(path=FILE):
-    """{song id: its row}"""
-    if not Path(path).exists():
-        return {}
-    return dict(_read(str(path), Path(path).stat().st_mtime_ns))
+    """{song id: its row}, of the songs that failed too where this machine knows them."""
+    files = [Path(p) for p in ((FAILED, path) if path == FILE else (path,)) if Path(p).exists()]
+    return {i: r for p in files for i, r in _read(str(p), p.stat().st_mtime_ns).items()}
 
 
 @functools.lru_cache(maxsize=4)
@@ -49,7 +49,16 @@ def _read(path, changed):
         return {r["id"]: r for r in csv.DictReader(f)}
 
 
-def save(rows, path=FILE):
+def save(rows, path=FILE, failed=FAILED):
+    """The songs that pass to `path`, the others to `failed`."""
+    fine = {i: r for i, r in rows.items() if not limits.broken(r)}
+    _write(fine, path)
+    if len(fine) < len(rows) or Path(failed).exists():
+        Path(failed).parent.mkdir(exist_ok=True)
+        _write({i: r for i, r in rows.items() if i not in fine}, failed)
+
+
+def _write(rows, path):
     def text(v):
         return "" if v is None else f"{v:.4g}" if isinstance(v, float) else v
     with open(path, "w", newline="", encoding="utf-8") as f:

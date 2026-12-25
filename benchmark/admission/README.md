@@ -33,7 +33,8 @@ python -m benchmark prune           # take the songs without a pass off songs.cs
 **When only the recording fails** (rules 6 to 12), the check looks for a better video itself: it tries up to six others by the
 same rules and keeps the best that passes them all. `data/videos-tried.csv` has what was tried and why it failed.
 
-**A song that fails** moves from `songs.csv` to `waiting.csv`, and its files to `data/not-admitted/`. A better tab or recording
+**A song that fails** leaves the repository: its row goes from `songs.csv` to `data/waiting.csv`, its numbers to `data/failed.csv` and its files to
+`data/not-admitted/`, all local. A better tab or recording
 brings it back: `import` checks it again.
 
 | File | What is in it |
@@ -41,7 +42,7 @@ brings it back: `import` checks it again.
 | `limits.py` | Every limit, and nothing else decides |
 | `tab.py`, `recording.py`, `match.py` | What is measured: the tab, the recording, the two together |
 | `collection.py` | The rules about the songs together |
-| `passes.py` | `../passes.csv`, and the gate |
+| `passes.py` | `../passes.csv`, which has the songs that passed, and the gate |
 | `check.py` | Runs it all, and looks for better videos |
 
 `passes.csv` has the numbers, not a verdict: whether a song passes is worked out from them each time. When the measuring code

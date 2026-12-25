@@ -157,7 +157,7 @@ def _note(tried, data=catalog.DATA):
 
 def prune(songs, data=catalog.DATA, waiting=catalog.WAITING):
     """(the songs that have a valid pass, a line for each of the others). Those go to waiting.csv, what data/ has of
-    them to data/not-admitted/, and their numbers stay in passes.csv. A better tab brings them back."""
+    them to data/not-admitted/, and their numbers in data/failed.csv. A better tab brings them back."""
     rows, kept, out, lines = passes.load(), [], [], []
     twins = collection.twins([s for s in songs if not passes.why_not(s.id, rows)], rows)
     for s in songs:

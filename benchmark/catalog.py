@@ -13,9 +13,9 @@ from .admission import passes
 
 HERE = Path(__file__).resolve().parent
 SONGS = HERE / "songs.csv"
-WAITING = HERE / "waiting.csv"  # songs that didn't pass the checklist, as in songs.csv: a better file brings them back
 LEARNED = HERE / "learned.json"  # which songs each of the app's models learned from, since there is a train split
 DATA = HERE / "data"  # the tab, .json and audio of each song; local, never committed
+WAITING = DATA / "waiting.csv"  # songs that didn't pass the checklist, as in songs.csv: a better file brings them back. Local too
 
 GENRES = {"rock": "Classic rock", "alt": "Alternative & indie", "metal": "Metal", "punk": "Punk & emo",
           "pop": "Pop", "folk": "Folk & singer-songwriter", "country": "Country", "blues": "Blues",
@@ -41,7 +41,7 @@ def pitch(key):
 
 @dataclass(frozen=True)
 class Song:
-    id: str           # artist-title, as in the link: jeff-buckley-hallelujah
+    id: str           # artist-title, as in the link: bob-dylan-masters-of-war
     artist: str
     title: str
     genre: str        # a key of GENRES

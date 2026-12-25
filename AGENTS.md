@@ -25,14 +25,14 @@ The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benc
 
 The maintainer hands over new songs once in a while; there is no list of songs still to get.
 
-1. Give each new song its row in `songs.csv` (benchmark/README.md, Rules, says which split). A song in `waiting.csv` has one
-   already: it failed before, and a better file brings it back.
+1. Give each new song its row in `songs.csv` (benchmark/README.md, Rules, says which split). A song in `benchmark/data/waiting.csv`
+   (local) has one already: it failed before, and a better file brings it back.
 2. `python -m benchmark import DIR` takes in a folder of `X.gp` or `X.gpx`, each with its `X.gp.meta.json`, and runs the
    checklist on every new or changed file. Where only the recording fails it looks for a better video itself. It needs
    the recordings and a graphics card, so run it on the machine that has them. If YouTube asks whether you are a person,
    stop and try another day.
 3. Read what the import prints: `!` marks doubts, `NOT ADMITTED` the songs that failed, each with the reason. Give the
-   maintainer that list. Commit `passes.csv` and `waiting.csv` with `songs.csv`.
+   maintainer that list. Commit `passes.csv` with `songs.csv`. **Only songs that passed belong in the repositories**, not even the names of the others.
 4. Update the statistics: `benchmark/train/data_statistics.md`, `benchmark/validation/data_statistics.md` and
    `benchmark/test/data_statistics.md` say how genres, time signatures, keys, tempos, tunings, capos and decades are
    spread in each split. **They must be updated whenever songs are added, removed or changed**: the import does it, and

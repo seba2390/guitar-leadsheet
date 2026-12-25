@@ -6,15 +6,14 @@ The songs the engine is measured on, what they are like, and how each version sc
 | File | What it is |
 |---|---|
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
-| `passes.csv` | What the [checklist](admission/README.md) measured of every song. A song without a valid pass can't be used. |
-| `waiting.csv` | Songs that failed it, as in `songs.csv`. A better file brings them back. |
+| `passes.csv` | What the [checklist](admission/README.md) measured of every song here. A song without a valid pass can't be used. |
 | `scores.csv` | What each version scored: date, version, metric, value. |
 | `progress.txt` | The train and validation songs that versions are scored on from now on: those that passed the checklist on 2026-12-25. **The scores up to 0.1.7 are the means of 91 other songs, 77 of which failed it, so they don't compare with later ones.** |
 | `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
-| `learned.json` | Which songs each of the app's models learned from. Written by [models/](../models/README.md). |
-| `results/` | What each version got on every song, the test songs too, one file per version. |
+| `learned.json` | Which of the songs here each of the app's models learned from. Up to 0.1.7 and until the next retraining they also learned from songs that didn't pass the checklist, which are not named. Written by [models/](../models/README.md). |
+| `results/` | What each version got on the songs here, the test songs too, one file per version. Songs that didn't pass the checklist are left out. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
 

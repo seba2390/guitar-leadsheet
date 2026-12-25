@@ -263,8 +263,15 @@ class TheGate(unittest.TestCase):
 
     def test_saving_keeps_the_numbers(self):
         with tempfile.TemporaryDirectory() as d:
-            passes.save({"a-song": row()}, Path(d) / "passes.csv")
-            self.assertEqual(passes.why_not("a-song", passes.load(Path(d) / "passes.csv")), [])
+            good, failed = Path(d) / "passes.csv", Path(d) / "failed.csv"
+            passes.save({"a-song": row(), "bad": row("bad", guitars=2)}, good, failed)
+            self.assertEqual(passes.why_not("a-song", passes.load(good)), [])
+            self.assertEqual((set(passes.load(good)), set(passes.load(failed))), ({"a-song"}, {"bad"}))  # not even its name is committed
+
+    def test_only_songs_that_passed_are_in_the_repository(self):
+        ids = {s.id for s in catalog.load()}
+        self.assertEqual(set(passes._read(str(passes.FILE), 0)), ids)
+        self.assertNotIn(REPO / "benchmark" / "waiting.csv", list((REPO / "benchmark").iterdir()))
 
     def test_nothing_goes_round_the_gate(self):
         """Only the code that takes in and checks songs may see songs that haven't passed."""

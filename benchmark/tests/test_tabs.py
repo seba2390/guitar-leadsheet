@@ -4,6 +4,7 @@ import struct
 import tempfile
 import unittest
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 from .. import catalog, intake, recordings, tabs
@@ -217,14 +218,14 @@ class Tabs(unittest.TestCase):
             self.assertEqual(timing.exists(), there)
 
     def test_recordings(self):
-        song = next(s for s in catalog.waiting() + catalog.load() if s.id == "eagles-hotel-california")
+        song = replace(catalog.load()[0], id="bob-dylan-masters-of-war", artist="Bob Dylan", title="Masters Of War")
         gp(self.dir / f"{song.id}.gp", [("4/4", "", 0, [G])] * 25)  # 100 seconds
-        def video(i, title, seconds, channel="Eagles"):
+        def video(i, title, seconds, channel="Bob Dylan"):
             return {"id": i, "title": title, "channel": channel, "duration": seconds}
-        found = [video("live", "Hotel California (Live)", 100), video("long", "Hotel California", 400),
-                 video("else", "Desperado", 100), video("other", "Hotel California", 100, "Some Band"),
-                 video("gone", "Hotel California", 101), video("wrong", "Hotel California", 102),
-                 video("right", "Hotel California", 103), video("late", "Hotel California", 104)]
+        found = [video("live", "Masters Of War (Live)", 100), video("long", "Masters Of War", 400),
+                 video("else", "Desperado", 100), video("other", "Masters Of War", 100, "Some Band"),
+                 video("gone", "Masters Of War", 101), video("wrong", "Masters Of War", 102),
+                 video("right", "Masters Of War", 103), video("late", "Masters Of War", 104)]
         asked = []
         def download(v, folder):
             asked.append(v["id"])

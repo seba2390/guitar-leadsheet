@@ -17,7 +17,7 @@ def _json_of(gp):
 
 
 def song_id(url):
-    """.../tab/jeff-buckley/hallelujah-official-2143565 -> jeff-buckley-hallelujah"""
+    """.../tab/bob-dylan/masters-of-war-official-2143565 -> bob-dylan-masters-of-war"""
     m = re.search(r"/tab/([^/]+)/(.+?)-official-\d+$", url or "")
     return re.sub("-+", "-", f"{m[1]}-{m[2]}").strip("-") if m else None
 
