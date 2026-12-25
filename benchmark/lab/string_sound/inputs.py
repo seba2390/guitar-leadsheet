@@ -67,10 +67,15 @@ class More(nn.Module):
 def job(kind,j,J):
     import st
     torch.set_num_threads(int(os.environ.get("ST_THREADS","4"))); E,d,a,b,c,_=sources(); E["X"]=torch.from_numpy(np.load("inputs.npy")); A.KEYS=(*A.KEYS[:6],"X"); fo=np.array([st.fold(x) for x in d["artist"]])
+    EVEN=kind.startswith("even_")
+    from fourth import even
     for f in range(5)[j::J]:
         o=O/f"{kind}_{f}.npy"
         if o.exists(): continue
-        t=time.time(); torch.manual_seed(f); tr=np.flatnonzero(fo!=f); w=np.zeros(a+b+c); w[tr]=st.fair(d,tr)*.55; w[a:a+b]=.15/b; w[a+b:]=.3/c; net=A.fit(E,np.arange(a+b+c),True,int(os.environ.get("STEPS","5000")),w=w,smooth=.1,seed=f,net=More(kind),lr=1e-3); torch.save(net.state_dict(),o.with_suffix(".pt")); q=A.logp(net,E,np.flatnonzero(fo==f)); np.save(o,q); y=d["string"][fo==f]; z=np.load(f"st6/all_{f}.npy") if Path(f"st6/all_{f}.npy").exists() else q; print(kind,f,"clips right: %.2f, today's %.2f"%(100*(q.argmax(1)==y).mean(),100*(z.argmax(1)==y).mean()),round(time.time()-t),"s",flush=True)
+        t=time.time(); torch.manual_seed(f); tr=np.flatnonzero(fo!=f); w=np.zeros(a+b+c); w[tr]=st.fair(d,tr)*.55; w[a:a+b]=.15/b; w[a+b:]=.3/c
+        if EVEN:
+            for i in(tr,np.arange(a,a+b),np.arange(a+b,a+b+c)): w[i]=even(w[i],E["midi"].numpy()[i],E["string"].numpy()[i])
+        net=A.fit(E,np.arange(a+b+c),True,int(os.environ.get("STEPS","5000")),w=w,smooth=.1,seed=f,net=More(kind.replace("even_","")),lr=1e-3); torch.save(net.state_dict(),o.with_suffix(".pt")); q=A.logp(net,E,np.flatnonzero(fo==f)); np.save(o,q); y=d["string"][fo==f]; z=np.load(f"st6/all_{f}.npy") if Path(f"st6/all_{f}.npy").exists() else q; print(kind,f,"clips right: %.2f, today's %.2f"%(100*(q.argmax(1)==y).mean(),100*(z.argmax(1)==y).mean()),round(time.time()-t),"s",flush=True)
 def show():
     import st
     d=np.load("songs6.npz",allow_pickle=True); y,n,so,fr=(d[k] for k in("string","n","song","fret")); fo=np.array([st.fold(a) for a in d["artist"]]); L={"today's":"st6/all"}|{f.name[:-6]:str(f)[:-6] for f in sorted(O.glob("*_4.npy"))}; m=lambda r,q:100*np.mean([r[q&(so==s)].mean() for s in np.unique(so) if (q&(so==s)).sum()>=15])

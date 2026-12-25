@@ -2,7 +2,7 @@
 'even': a pitch is drawn as often from each string it can be played on, so that the pitch alone says nothing about the string.
 'more': the clips of the newly added train songs too (add NEW.npz made them). fourth.py KIND JOB JOBS | add NEW.npz ID... | show"""
 import os
-os.environ.update(MOST="6",ST_SONGS="songs6.npz",ST_OUT="st8",ST_MADE="synth6_*.npz",NET_CH="48",NET_HID="256",ST_PRE="st6/pre.pt")
+[os.environ.setdefault(*x) for x in dict(MOST="6",ST_SONGS="songs6.npz",ST_OUT="st8",ST_MADE="synth6_*.npz",NET_CH="48",NET_HID="256",ST_PRE="st6/pre.pt").items()]
 import sys,time,numpy as np,torch
 from pathlib import Path
 O=Path("st8"); O.mkdir(exist_ok=True); MOST_OFTEN=10.
