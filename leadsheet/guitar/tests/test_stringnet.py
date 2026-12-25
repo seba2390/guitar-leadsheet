@@ -7,7 +7,7 @@ import numpy as np
 import soundfile as sf
 import torch
 
-from .. import stringnet
+from .. import reader, stringnet
 from ..tuning import Guitar
 
 
@@ -54,3 +54,18 @@ class Hearing(unittest.TestCase):
         self.assertTrue(np.isfinite(costs).all())
         self.assertEqual(costs.argmin(1).item(), 0)
         self.assertGreater(costs[0, 1], 10)
+
+    def test_a_bundle_can_read_the_song_instead_of_weighing(self):
+        torch.manual_seed(0)
+        nets, net = [stringnet.StringNet(sound=s).eval() for s in (False, True)], reader.Reader(3, 6, wide=64, layers=1)
+        pitch, start = np.array([42, 45, 50]), np.array([.2, .4, .6])
+        d = stringnet.pictures(np.zeros(44100), start, start + .2, pitch)
+        d.update(pitch=pitch, start=start, opens=np.array(Guitar().open), engine=np.zeros((3, 6)), conf=np.ones(3))
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "bundle.pt"
+            torch.save(dict(listeners=[[n.state_dict()] for n in nets], readers=[dict(size=net.size, state=net.half().state_dict())],
+                            usual=torch.zeros(2, 6, 16)), path)
+            costs = stringnet.costs(d, stringnet.load(path), 1.)
+        self.assertEqual(costs.shape, (3, 6))
+        self.assertEqual(costs[0].argmin(), 0)
+        self.assertGreater(costs[1, 2], 10)

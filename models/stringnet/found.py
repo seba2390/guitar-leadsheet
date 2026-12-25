@@ -19,7 +19,7 @@ import torch
 
 from benchmark import catalog
 from leadsheet.guitar import fingering, stringnet, tab
-from leadsheet.guitar.tuning import Guitar
+from leadsheet.guitar.reader import in_order, kinds
 from ..common import synthtab
 from . import data, reader, stretch, train, whole
 
@@ -48,25 +48,15 @@ def hear(job):
     path = FOLDER / f"{song}.heard.pkl"
     d = read(song)
     x, rows = stringnet.inputs(d), np.arange(len(d["pitch"]))
-    fret = d["pitch"][:, None] - d["opens"]
-    can = (fret >= 0) & (fret <= stringnet.FRETS)
 
     def of(run):
         net = stringnet.like(torch.load(train.RUNS / run / f"fold{data.fold(artist)}.pt", map_location="cpu")).eval()
-        return stringnet.logs(np.where(can, stringnet.says(net, x, rows), -60))
+        return stringnet.says(net, x, rows)
 
     plain, *answers = map(of, ["habit", *runs])
     with np.load(stretch.USUAL) as f:
-        fits, sharp = stretch.fits(d, np.exp(answers[0]), f["usual"])
-    kinds = [np.where(can, fits, 0)]
-    for said in answers:
-        kinds += [np.where(can, (said - plain).clip(-8, 8) / 3, 0), stringnet.below(said, can) / 5]
-    about = np.stack([np.clip(d["rel"], 0, 2), np.clip(d["rise"], -5, 20) / 10, d["share"], sharp, np.minimum(d["n"], 6) / 6, d["conf"]], 1)
-    guitar = Guitar(tuple(int(p) for p in d["opens"]), 0)
-    order = fingering.in_order(d["start"], d["pitch"])
-    path.write_bytes(pickle.dumps(dict(
-        time=d["start"][order], pitch=(d["pitch"] - guitar.by)[order], string=d["string"][order], sound=np.stack(kinds, 2)[order].astype(np.float32),
-        about=about[order].astype(np.float32), off=np.subtract(guitar.strings, reader.STANDARD), order=order, tuned=bool(d["tuned"]))))
+        out = in_order(d, *kinds(d, plain, answers, f["usual"]))
+    path.write_bytes(pickle.dumps({**out, "string": d["string"][out["order"]], "tuned": bool(d["tuned"])}))
 
 
 class Crowds(torch.utils.data.IterableDataset):
@@ -172,7 +162,7 @@ def main():
     net.load_state_dict({k: v for k, v in before.items() if not k.startswith("ear.0")}, strict=False)
 
     def right(when):
-        got = {s: reader.says(net, songs[s]) for s in rest}
+        got = {s: reader.says(net, songs[s], "cuda") for s in rest}
         score = [(got[s][songs[s]["order"]].argmax(1) == songs[s]["string"])[songs[s]["string"] >= 0].mean() for s in rest]
         print(f"fold {a.fold} {when}: {100 * np.mean(score):.2f}% right before the placing", flush=True)
         return got
@@ -187,7 +177,7 @@ def main():
     (FOLDER / f"{a.name}.fold{a.fold}.pkl").write_bytes(pickle.dumps(got))
     folder = train.RUNS / a.name
     folder.mkdir(parents=True, exist_ok=True)
-    torch.save(dict(size=net.size, state={k: v.half() for k, v in net.state_dict().items()}), folder / f"fold{a.fold}.pt")
+    torch.save(dict(size=net.size, state={k: v.half().cpu() for k, v in net.state_dict().items()}), folder / f"fold{a.fold}.pt")
 
 
 if __name__ == "__main__":

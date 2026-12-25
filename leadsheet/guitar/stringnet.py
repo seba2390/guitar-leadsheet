@@ -151,16 +151,22 @@ def inputs(d):
 
 @lru_cache(maxsize=2)
 def load(path):
-    """The five listeners of each kind, and how to weigh their answers."""
+    """The listeners of each kind, how to weigh their answers, and those that read the whole song with them (`reader.py`)."""
+    from .reader import Reader
     bundle = torch.load(path, map_location="cpu", weights_only=True)
     listeners = [[like(state).eval() for state in group] for group in bundle["listeners"]]
     weighers = []
-    for state in bundle["weighers"]:
+    for state in bundle.get("weighers", ()):
         each = state["plain.weight"].shape[1]
         net = Weigher(each, state["deep.0.weight"].shape[1] - each)
         net.load_state_dict(state)
         weighers.append(net.eval())
-    return listeners, weighers, bundle["usual"].numpy()
+    readers = []
+    for one in bundle.get("readers", ()):
+        net = Reader(**one["size"])
+        net.load_state_dict({k: v.float() for k, v in one["state"].items()})
+        readers.append(net.eval())
+    return listeners, weighers, bundle["usual"].numpy(), readers
 
 
 def evidence(d, heard, plain):
@@ -176,14 +182,20 @@ def evidence(d, heard, plain):
 @torch.no_grad()
 def costs(d, trained, share, extra=0.):
     """Blend the engine's costs with the evidence in a recording, before the final hand placement."""
-    listeners, weighers, usual = trained
+    from . import reader
+    listeners, weighers, usual, readers = trained
     x, rows = inputs(d), np.arange(len(d["pitch"]))
     plain, *answers = [logs(np.mean([says(net, x, rows) for net in group], 0)) for group in listeners]
-    fits, sharp = stretch.fits(d, np.exp(answers[0]), usual)
-    args = [torch.from_numpy(a) for a in views(d, answers, plain, dict(fits=fits, sharp=sharp))]
-    said = np.mean([torch.log_softmax(net(*args), 1).numpy() for net in weighers], 0)
-    if extra:
-        said += extra * evidence(d, answers[0], plain)
+    opinions = []
+    if weighers:
+        fits, sharp = stretch.fits(d, np.exp(answers[0]), usual)
+        args = [torch.from_numpy(a) for a in views(d, answers, plain, dict(fits=fits, sharp=sharp))]
+        said = np.mean([torch.log_softmax(net(*args), 1).numpy() for net in weighers], 0)
+        opinions.append(np.maximum(said + (extra * evidence(d, answers[0], plain) if extra else 0), -30))
+    if readers:
+        song = reader.in_order(d, *reader.kinds(d, plain, answers, usual))
+        opinions.append(np.mean([reader.says(net, song) for net in readers], 0))
+    said = np.mean(opinions, 0)
     return (1 - share) * np.minimum(d["engine"], 60) - share * np.maximum(said, -60)
 
 
@@ -202,7 +214,7 @@ def listen(notes, engine, guitar, recording, path, share=.7, extra=0.):
     if rate != clips.RATE:
         raise ValueError(f"Expected {clips.RATE} Hz, got {rate}")
     d = pictures(sound.mean(1), start[i], end[i], pitch[i])
-    d.update(pitch=pitch[i], start=start[i], opens=np.asarray(guitar.open), engine=engine[i])
+    d.update(pitch=pitch[i], start=start[i], opens=np.asarray(guitar.open), engine=engine[i], conf=np.array([n.get("conf", 1.) for n in notes])[i])
     result = engine.copy()
     result[i] = costs(d, load(path), share, extra)
     return result

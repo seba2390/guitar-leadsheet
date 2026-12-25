@@ -16,118 +16,24 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from leadsheet.guitar import fingering, stringnet
+from leadsheet.guitar import stringnet
+from leadsheet.guitar.reader import STANDARD, Reader, in_order, kinds, says, told
 from . import data, stretch, train, whole
 
 LENGTHS = {128: 128, 256: 96, 512: 48, 1024: 24}  # notes in a window: windows in a batch
-STANDARD = np.array([40, 45, 50, 55, 59, 64])
 TRIES = 5   # songs asked for a sound, before a note goes without
-
-
-# ---- the network
-
-def turn(x, cos, sin):
-    a, b = x[..., ::2], x[..., 1::2]
-    return torch.stack((a * cos - b * sin, a * sin + b * cos), -1).flatten(-2)
-
-
-class Layer(nn.Module):
-    def __init__(self, wide, heads, drop):
-        super().__init__()
-        self.heads, self.drop = heads, drop
-        self.first, self.second = nn.LayerNorm(wide), nn.LayerNorm(wide)
-        self.ask, self.give = nn.Linear(wide, 3 * wide), nn.Linear(wide, wide)
-        self.think = nn.Sequential(nn.Linear(wide, 4 * wide), nn.GELU(), nn.Dropout(drop), nn.Linear(4 * wide, wide))
-
-    def forward(self, x, cos, sin):
-        b, n, w = x.shape
-        q, k, v = self.ask(self.first(x)).view(b, n, 3, self.heads, -1).permute(2, 0, 3, 1, 4)
-        y = F.scaled_dot_product_attention(turn(q, cos, sin).type_as(v), turn(k, cos, sin).type_as(v), v, dropout_p=self.drop if self.training else 0)
-        x = x + self.give(y.transpose(1, 2).reshape(b, n, w))
-        return x + self.think(self.second(x))
-
-
-class Reader(nn.Module):
-    def __init__(self, kinds, about=5, wide=384, layers=8, drop=0.1):
-        """`kinds`: things heard of each string of a note; `about`: things heard of the note"""
-        super().__init__()
-        heads, each = wide // 64, 18 * kinds + about + 1
-        self.size = dict(kinds=kinds, about=about, wide=wide, layers=layers)
-        self.pitch, self.place, self.count = nn.Embedding(64, wide), nn.Embedding(6, wide), nn.Embedding(7, wide)
-        self.plain = nn.Linear(4 + 12, wide)
-        self.ear = nn.Sequential(nn.Linear(each, wide), nn.GELU(), nn.Linear(wide, wide))
-        self.layers = nn.ModuleList(Layer(wide, heads, drop) for _ in range(layers))
-        self.last, self.string = nn.LayerNorm(wide), nn.Linear(wide, 6)
-        self.register_buffer("speed", 10000 ** (-torch.arange(0, wide // heads, 2) / (wide // heads)), persistent=False)
-
-    def forward(self, pitch, place, count, plain, ear, can):
-        """`ear`: all noughts where nothing was heard"""
-        x = self.pitch(pitch) + self.place(place) + self.count(count) + self.plain(plain) + self.ear(ear)
-        angle = torch.arange(x.shape[1], device=x.device)[:, None] * self.speed
-        cos, sin = angle.cos(), angle.sin()
-        for layer in self.layers:
-            x = layer(x, cos, sin)
-        return self.string(self.last(x)).float().masked_fill(~can, -1e4)
-
-
-# ---- what it is told
-
-def mean_over(key, x, weight):
-    """batch x notes x ...: for each note the mean of `x` over the notes of its window with the same `key`"""
-    b, n, k = x.shape
-    _, which = torch.unique(key + torch.arange(b, device=key.device)[:, None] * (key.max() + 1), return_inverse=True)
-    which = which.flatten()
-    total = torch.zeros(int(which.max()) + 1, k, device=x.device).index_add_(0, which, (x * weight).flatten(0, 1))
-    much = torch.full((len(total), 1), 1e-3, device=x.device).index_add_(0, which, weight.flatten(0, 1))
-    return (total / much)[which].view(b, n, k)
-
-
-def told(time, pitch, sound, about, there, standard):
-    """Of windows of notes in order: time, pitch (as on a guitar in standard tuning), what was heard of the strings (x 6 x kinds),
-    how clear and whether anything was. `standard`: how far each string is from that (x 6)."""
-    b, n = pitch.shape
-    gap = torch.diff(time, dim=1, prepend=time[:, :1]).clamp(0, 3)
-    new = gap > fingering.TOGETHER
-    new[:, 0] = True
-    at = torch.arange(n, device=time.device).expand(b, n)
-    first = torch.where(new, at, 0).cummax(1).values
-    stroke = new.cumsum(1) - 1 + at[:, :1] + torch.arange(b, device=time.device)[:, None] * n
-    count = torch.bincount(stroke.flatten(), minlength=b * n)[stroke]
-    step = torch.diff(pitch.float(), dim=1, prepend=pitch[:, :1].float()) / 12
-    after = torch.cat((gap[:, 1:], gap[:, :1] * 0), 1)
-    fret = pitch[..., None] - torch.as_tensor(STANDARD, device=pitch.device) - standard[:, None]
-    can = (fret >= 0) & (fret <= stringnet.FRETS)
-    plain = torch.cat((torch.stack((torch.log1p(gap * 10), torch.log1p(after * 10), step, (gap == 0).float()), -1),
-                       (fret.clamp(-12, 24) / 12).float(), standard[:, None].expand(b, n, 6).float()), -1)
-    # what was heard of the note, of its pitch in the whole song, and of the same five notes in a row
-    sound = (sound * can[..., None] * there[..., None, None]).flatten(2)
-    clear = (about[..., :1].clamp(0.05, 1.5) * about[..., 1:2].clamp(0.1, 1)) * there[..., None]
-    p = F.pad(pitch, (2, 2), value=0)
-    phrase = sum(p[:, k:n + k] * 97 ** k for k in range(5))
-    ear = torch.cat((sound, mean_over(pitch, sound, clear), mean_over(phrase, sound, clear), about * there[..., None], there[..., None]), -1)
-    return (pitch - 30).clamp(0, 63), (at - first).clamp(max=5), count.clamp(max=6), plain, ear, can
 
 
 # ---- the real songs
 
 def heard(song, runs, habit="habit"):
-    """(time, pitch, string, sound x 6 x kinds, clearness, strings off standard, semitones the guitar is moved), in the order it is read;
-    `order`: where each came from"""
-    from leadsheet.guitar.tuning import Guitar
+    """As `reader.in_order` gives it, with the tab's strings."""
     d = whole.read(song, "notes")
-    guitar = Guitar(tuple(int(p) for p in d["opens"]), 0)
-    can = d["pitch"][:, None] >= d["opens"]
-    can &= d["pitch"][:, None] <= d["opens"] + stringnet.FRETS
-    plain = stringnet.logs(np.where(can, np.load(whole.FOLDER / f"{song}.{habit}.npy"), -60))
-    pulled = whole.read(song, f"{runs[0]}.stretch")
-    kinds = [np.where(can, pulled["fits"], 0)]
-    for run in runs:
-        said = stringnet.logs(np.where(can, np.load(whole.FOLDER / f"{song}.{run}.npy"), -60))
-        kinds += [np.where(can, (said - plain).clip(-8, 8) / 3, 0), stringnet.below(said, can) / 5]
-    about = np.stack([np.clip(d["rel"], 0, 2), np.clip(d["rise"], -5, 20) / 10, d["share"], pulled["sharp"], np.minimum(d["n"], 6) / 6], 1)
-    order = fingering.in_order(d["start"], d["pitch"])
-    return dict(time=d["start"][order], pitch=(d["pitch"] - guitar.by)[order], string=d["string"][order], sound=np.stack(kinds, 2)[order].astype(np.float32),
-                about=about[order].astype(np.float32), off=np.subtract(guitar.strings, STANDARD), order=order)
+    with np.load(stretch.USUAL) as f:
+        usual = f["usual"]
+    said = [np.load(whole.FOLDER / f"{song}.{run}.npy") for run in (habit, *runs)]
+    out = in_order(d, *kinds(d, said[0], said[1:], usual))
+    return {**out, "string": d["string"][out["order"]]}
 
 
 TOGETHER = 16  # practice songs that lend as one: each has only a hundred clear notes
@@ -142,30 +48,23 @@ def practice(runs, where="cuda"):
     with np.load(data.FOLDER / "band.npz") as f:
         d = {k: f[k] for k in f.files}
     d["opens"] = d.pop("tuning")
-    fret = d["pitch"][:, None] - d["opens"]
-    can, x = (fret >= 0) & (fret <= stringnet.FRETS), stringnet.inputs(d)
-    answers = {run: np.zeros((len(fret), 6)) for run in ("habit", *runs)}
+    x = stringnet.inputs(d)
+    answers = {run: np.zeros((len(d["pitch"]), 6)) for run in ("habit", *runs)}
     for run, out in answers.items():
         for k in range(data.FOLDS):
             rows = np.flatnonzero(d["back_fold"] == k)
             net = stringnet.like(torch.load(train.RUNS / run / f"fold{k}.pt", map_location="cpu")).to(where).eval()
             out[rows] = stringnet.says(net, x, rows)
-        out[:] = stringnet.logs(np.where(can, out, -60))
     with np.load(stretch.USUAL) as f:
         usual = f["usual"]
     songs = {}
     order = np.argsort(d["song"], kind="stable")
     for rows in np.split(order, np.flatnonzero(np.diff(d["song"][order])) + 1):
-        one = {k: d[k][rows] for k in ("P", "O", "pitch", "opens")}
-        fits, sharp = stretch.fits(one, np.exp(answers[runs[0]][rows]), usual)
-        kinds = [np.where(can[rows], fits, 0)]
-        for run in runs:
-            said = answers[run][rows]
-            kinds += [np.where(can[rows], (said - answers["habit"][rows]).clip(-8, 8) / 3, 0), stringnet.below(said, can[rows]) / 5]
-        about = np.stack([np.clip(d["rel"][rows], 0, 2), np.clip(d["rise"][rows], -5, 20) / 10, d["share"][rows], sharp, np.minimum(d["n"][rows], 6) / 6], 1)
+        one = {k: d[k][rows] for k in ("P", "O", "pitch", "opens", "rel", "rise", "share", "n")}
+        sound, about = kinds(one, answers["habit"][rows], [answers[run][rows] for run in runs], usual)
         if (one["opens"] == STANDARD).all():
             songs.setdefault((str(d["kind"][rows[0]]), int(d["back_fold"][rows[0]])), []).append(
-                dict(pitch=one["pitch"], string=d["string"][rows], sound=np.stack(kinds, 2).astype(np.float32), about=about.astype(np.float32)))
+                dict(pitch=one["pitch"], string=d["string"][rows], sound=sound, about=about))
     out = []
     for (_, k), some in songs.items():
         for i in range(0, len(some), TOGETHER):
@@ -291,34 +190,19 @@ def learn(net, draws, steps, pace, seed=0, where="cuda", say="", look=None):
     return net.eval()
 
 
-@torch.no_grad()
-def says(net, song, where="cuda", window=1024):
-    """notes x 6 logarithms, in the order of the song's own rows"""
-    of = [torch.from_numpy(np.asarray(song[k])).to(where)[None] for k in ("time", "pitch", "sound", "about")]
-    off = torch.from_numpy(song["off"]).to(where)[None]
-    inputs = told(of[0].float(), of[1], of[2], of[3], torch.ones_like(of[1], dtype=torch.bool), off)
-    n = len(song["pitch"])
-    total, seen = torch.zeros(n, 6, device=where), torch.zeros(n, 1, device=where)
-    for a in range(0, max(n - window // 2, 1), window // 2):
-        with torch.autocast(where, torch.bfloat16):
-            total[a:a + window] += torch.log_softmax(net(*(x[:, a:a + window] for x in inputs)), 2)[0].clamp(min=-30)
-        seen[a:a + window] += 1
-    out = np.empty((n, 6))
-    out[song["order"]] = (total / seen).cpu().numpy()
-    return out
-
-
-def score(name, also, jobs):
-    """Placed by the engine, alone and together with what else is known."""
+def score(names, jobs):
+    """Placed by the engine: the mean of what these runs say (weighed or read)."""
     from multiprocessing import get_context
-    with open(whole.FOLDER / f"{name}.weighed.pkl", "rb") as f:
-        said = pickle.load(f)
-    if also:
-        with open(whole.FOLDER / f"{also}.weighed.pkl", "rb") as f:
-            other = pickle.load(f)
-        said = {s: (x + np.maximum(other[s], -30)) / 2 for s, x in said.items()}
+    all_said = []
+    for name in names:
+        whole_file, parts = whole.FOLDER / f"{name}.weighed.pkl", sorted(whole.FOLDER.glob(f"{name}.fold?.pkl"))
+        if parts:
+            all_said.append({s: x for f in parts for s, x in pickle.loads(f.read_bytes()).items()})
+        else:
+            all_said.append(pickle.loads(whole_file.read_bytes()))
+    said = {s: np.mean([np.maximum(one[s], -30) for one in all_said], 0) for s in all_said[0]}
     with get_context("spawn").Pool(jobs) as pool:
-        whole.report(name + (f" and {also}" if also else ""), said, pool)
+        whole.report(" and ".join(names), said, pool)
 
 
 def main():
@@ -336,11 +220,11 @@ def main():
     ask.add_argument("--practice", action="store_true", help="the practice songs lend their sounds too")
     ask.add_argument("--look", action="store_true", help="test it every 500 steps")
     ask.add_argument("--score", action="store_true")
-    ask.add_argument("--also", help="score it together with these weighed answers")
+    ask.add_argument("--also", nargs="+", default=[], help="score it together with these runs")
     ask.add_argument("--jobs", type=int, default=30)
     a = ask.parse_args()
     if a.score:
-        return score(a.name, a.also, a.jobs)
+        return score([a.name, *a.also], a.jobs)
     torch.set_float32_matmul_precision("high")
     folder = train.RUNS / a.name
     folder.mkdir(parents=True, exist_ok=True)
@@ -356,7 +240,7 @@ def main():
     lenders = Lenders(lending, "cuda", a.blur, a.jitter)
 
     def right(when):
-        got = {s: says(net, songs[s]) for s in rest}
+        got = {s: says(net, songs[s], "cuda") for s in rest}
         true = {s: whole.read(s, "notes")["string"] for s in rest}
         print(f"fold {a.fold} {when}: {100 * np.mean([(got[s].argmax(1) == true[s]).mean() for s in rest]):.2f}% right before the placing, {len(rest)} songs", flush=True)
         return got
@@ -371,7 +255,7 @@ def main():
         got = right("from our songs too")
     with open(whole.FOLDER / f"{a.name}.fold{a.fold}.pkl", "wb") as f:
         pickle.dump(got, f)
-    torch.save(dict(size=net.size, state={k: v.half() for k, v in net.state_dict().items()}), folder / f"fold{a.fold}.pt")
+    torch.save(dict(size=net.size, state={k: v.half().cpu() for k, v in net.state_dict().items()}), folder / f"fold{a.fold}.pt")
 
 
 if __name__ == "__main__":
