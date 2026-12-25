@@ -33,32 +33,24 @@ def _table(head, rows):
     return ["| " + " | ".join(map(str, r)) + " |" for r in (head, ["---"] * len(head), *rows)]
 
 
-def text(songs, scores):
-    everything, extra, songs = songs, [s for s in songs if s.part == "extra"], [s for s in songs if s.part == "even"]
-    n = len(songs)
-    shares = lambda some: ", ".join(f"{sum(s.split == k for s in some)} {k}" for k in SPLITS)
-    checked = sum(s.traits == "file" for s in everything)
-    out = ["# Benchmark overview", "", "Written by `python -m benchmark overview`; don't edit it by hand.", "",
-           f"**{len(everything)} songs** by {len({s.artist for s in everything})} artists.",
-           "", f"- **{n} spread evenly** over genres, time signatures, keys, tempos, tunings and decades: "
-           f"{shares(songs)}. The tables count these; their last column or row counts the rest.",
-           f"- **{len(extra)} extra**, mostly 4/4 in standard tuning: {shares(extra)}. "
-           "Scored apart from the even ones.",
-           f"- The traits of {checked} are read from the song's own files; the other {len(everything) - checked} are estimates.",
-           "", "## Genre and time signature", ""]
+def _crossed(songs):
+    """genre by time signature"""
     cross = Counter((s.genre, s.meter_class) for s in songs)
-    rows = [[name, *(cross[g, m] for m in METER_CLASSES), sum(cross[g, m] for m in METER_CLASSES)]
-            for g, name in GENRES.items()]
-    rows.append(["**All**", *(sum(cross[g, m] for g in GENRES) for m in METER_CLASSES), n])
-    more = Counter(s.meter_class for s in extra)
-    rows.append(["Extra", *(more[m] for m in METER_CLASSES), len(extra)])
-    out += _table(["Genre", "4/4", "3/4", "6/8, 9/8, 12/8", "odd or changing", "All"], rows)
-    for head, of, order in traits(everything)[1:]:
-        c, x = Counter(map(of, songs)), Counter(map(of, extra))
-        val, test = (Counter(of(s) for s in songs if s.split == k) for k in ("validation", "test"))
+    rows = [[name, *(cross[g, m] for m in METER_CLASSES), sum(cross[g, m] for m in METER_CLASSES)] for g, name in GENRES.items()]
+    rows.append(["**All**", *(sum(cross[g, m] for g in GENRES) for m in METER_CLASSES), len(songs)])
+    return _table(["Genre", "4/4", "3/4", "6/8, 9/8, 12/8", "odd or changing", "All"], rows)
+
+
+def text(songs, scores):
+    n = len(songs)
+    out = ["# Benchmark overview", "", "Written by `python -m benchmark overview`; don't edit it by hand.", "",
+           f"**{n} songs** by {len({s.artist for s in songs})} artists: {', '.join(f'{sum(s.split == k for s in songs)} {k}' for k in SPLITS)}. "
+           "What they are like is read from their tabs.", "", "## Genre and time signature", "", *_crossed(songs)]
+    for head, of, order in traits(songs)[1:]:
+        c, each = Counter(map(of, songs)), [Counter(of(s) for s in songs if s.split == k) for k in SPLITS]
         out += ["", f"## {head}", ""]
-        out += _table([head, "Songs", "Share", "Validation", "Test", "Extra"],
-                      [[v, c[v], f"{100 * c[v] / n:.0f}%", val[v], test[v], x[v]] for v in order])
+        out += _table([head, "Songs", "Share", *(k.capitalize() for k in SPLITS)],
+                      [[v, c[v], f"{100 * c[v] / max(n, 1):.0f}%", *(x[v] for x in each)] for v in order])
     versions = by_age(scores)
     got = {(s.version, s.metric): s.value for s in scores}
     out += ["", "# Scores by version", "", f"![Scores by version]({PROGRESS.name})", "",
@@ -109,22 +101,16 @@ def statistics_file(split):
 
 
 def statistics(split, songs):
-    """data_statistics.md of a split. Songs with a tab are counted apart: only those can be learned from or scored."""
+    """data_statistics.md of a split."""
     songs = [s for s in songs if s.split == split]
-    ready = [s for s in songs if s.traits == "file"]
     out = [f"# Data statistics: {split}", "", "Written by `python -m benchmark overview`; don't edit it by hand.", "",
            f"{ABOUT[split]} [The benchmark's README](../README.md) explains the splits.", "",
-           f"- **{len(songs)} songs** by {len({s.artist for s in songs})} artists are listed: "
-           f"{sum(s.part == 'even' for s in songs)} even, {sum(s.part == 'extra' for s in songs)} extra.",
-           f"- **{len(ready)} have their tab**, by {len({s.artist for s in ready})} artists: "
-           f"{sum(s.part == 'even' for s in ready)} even, {sum(s.part == 'extra' for s in ready)} extra. Only these can be used "
-           "so far, once their recording is confirmed too. Their traits are read from the tab; those of the others are estimates."]
-    share = lambda k, of: f"{100 * k / len(of):.0f}%" if of else ""
+           f"**{len(songs)} songs** by {len({s.artist for s in songs})} artists. What they are like is read from their tabs."]
 
     def counted(head, of, order, names=None):
-        a, b = Counter(map(of, ready)), Counter(map(of, songs))
-        out.extend(["", f"## {head}", ""] + _table([head, "With tab", "Share", "Listed", "Share"], [
-            [(names or {}).get(v, v), a[v], share(a[v], ready), b[v], share(b[v], songs)] for v in order]))
+        c = Counter(map(of, songs))
+        out.extend(["", f"## {head}", ""] + _table([head, "Songs", "Share"], [
+            [(names or {}).get(v, v), c[v], f"{100 * c[v] / len(songs):.0f}%" if songs else ""] for v in order]))
 
     guitar = lambda s: ("standard tuning" if s.tuning == "standard" else "another tuning") + (", capo" if s.capo == "yes" else ", no capo")
     counted("Genre", lambda s: s.genre, GENRES, GENRES)
@@ -136,11 +122,7 @@ def statistics(split, songs):
     counted("Tuning and capo", guitar, [f"{t}, {c}" for t in ("standard tuning", "another tuning") for c in ("no capo", "capo")])
     counted("Can't be scored", lambda s: s.unscored, ("", "key", "chords", "key chords"),
             {"": "nothing: all of it can", "key chords": "key and chords"})
-    for head, some in (("with tab", ready), ("listed", songs)):
-        cross = Counter((s.genre, s.meter_class) for s in some)
-        out += ["", f"## Genre and time signature, songs {head}", ""]
-        out += _table(["Genre", "4/4", "3/4", "6/8, 9/8, 12/8", "odd or changing", "All"],
-                      [[name, *(cross[g, m] for m in METER_CLASSES), sum(cross[g, m] for m in METER_CLASSES)] for g, name in GENRES.items()])
+    out += ["", "## Genre and time signature", "", *_crossed(songs)]
     return "\n".join(out) + "\n"
 
 

@@ -1,6 +1,5 @@
 import tempfile
 import unittest
-from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -35,15 +34,8 @@ class Benchmark(unittest.TestCase):
             catalog.save(self.songs, Path(d) / "songs.csv")
             self.assertEqual(catalog.load(Path(d) / "songs.csv"), self.songs)
 
-    def test_genres_are_even_and_splits_balanced(self):
-        even = [s for s in self.songs if s.part == "even"]
-        genres = Counter(s.genre for s in even)
-        self.assertLess(max(genres.values()) / min(genres[g] for g in catalog.GENRES), 1.1)
-        for m in catalog.METER_CLASSES:
-            c = Counter(s.split for s in even if s.meter_class == m)
-            self.assertLess(abs(c["train"] + c["validation"] - c["test"]) / sum(c.values()), 0.1, m)
-            learned = c["train"] + c["validation"]  # a tab can correct the meter, and the song keeps its split: two songs are no matter
-            self.assertAlmostEqual(c["validation"], 0.2 * learned, delta=max(0.05 * learned, 2), msg=m)
+    def test_every_song_has_been_taken_in(self):
+        self.assertEqual([s.id for s in self.songs if s.traits != "file"], [])
 
     def test_models_learn_from_train_songs_only(self):
         split = {s.id: s.split for s in self.songs}

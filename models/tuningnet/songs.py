@@ -21,7 +21,8 @@ class Enough(Exception):
     pass
 
 
-def hear(song):
+def measured(song):
+    """Only what the engine heard. Validation uses this without opening the reference tab."""
     import soundfile as sf
     import torch
     torch.set_num_threads(1)
@@ -29,7 +30,7 @@ def hear(song):
 
     def find(notes, low=None, path=None, *_):
         engine = sys._getframe(1).f_locals
-        caught.update(notes=notes, low=low, sound=engine["alone"] or engine["guitar"], net=tuningfinder.load(path))
+        caught.update(notes=notes, low=low, sound=engine["alone"] or engine["guitar"], net=tuningfinder.load(path or tuningfinder.WEIGHTS))
         raise Enough
     usual, tuningfinder.find = tuningfinder.find, find
     try:
@@ -38,15 +39,7 @@ def hear(song):
         pass
     finally:
         tuningfinder.find = usual
-    track, fit, tight = run.lined_up(song.id)
-    main = tabs.main_guitar(track)
-    if main is None or len(main.tuning) != 6 or tight < score.TIGHT:
-        return f"{song.id}: no guitar with six strings that fits"
     notes = sorted(caught["notes"], key=lambda n: (n["start"], n["pitch"]))
-    place = {id(n): i for i, n in enumerate(notes)}
-    string = np.full(len(notes), -1)
-    for note, ours in score.match(run.heard_when(song.id, fit), main.notes, notes):
-        string[place[id(ours)]] = note.string
     rows = tuningfinder.table(notes)
     loud = tuningfinder.loudness(rows, caught["low"])
     low = np.zeros((len(rows), 11), np.float32)  # whose a low note is
@@ -54,13 +47,26 @@ def hear(song):
     sound, rate = sf.read(caught["sound"], dtype="float32", always_2d=True)
     assert rate == overtones.RATE
     clips = stringnet.pictures(sound.mean(1), rows[:, 0], rows[:, 1], rows[:, 2].astype(int))
+    finder = np.log(tuningfinder.chances(rows, caught["low"], caught["net"]) + 1e-12)
+    return notes, dict(**clips, rows=rows, low=low, finder=finder)
+
+
+def hear(song):
+    notes, heard = measured(song)
+    track, fit, tight = run.lined_up(song.id)
+    main = tabs.main_guitar(track)
+    if main is None or len(main.tuning) != 6 or tight < score.TIGHT:
+        return f"{song.id}: no guitar with six strings that fits"
+    place = {id(n): i for i, n in enumerate(notes)}
+    string = np.full(len(notes), -1)
+    for note, ours in score.match(run.heard_when(song.id, fit), main.notes, notes):
+        string[place[id(ours)]] = note.string
     HEARD.mkdir(parents=True, exist_ok=True)
     part = HEARD / f"{song.id}.part"
     with open(part, "wb") as f:
-        np.savez(f, **clips, rows=rows, string=string, low=low, opens=score.opens(main), capo=main.capo,
-                 finder=np.log(tuningfinder.chances(rows, caught["low"], caught["net"]) + 1e-12), artist=song.artist)
+        np.savez(f, **heard, string=string, opens=score.opens(main), capo=main.capo, artist=song.artist)
     part.rename(part.with_suffix(".npz"))
-    return f"{song.id}: {len(rows)} notes, {(string >= 0).sum()} the tab's"
+    return f"{song.id}: {len(notes)} notes, {(string >= 0).sum()} the tab's"
 
 
 def _hear(song):

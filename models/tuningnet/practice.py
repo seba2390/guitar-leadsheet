@@ -122,13 +122,16 @@ class Passages:
     def __init__(self, lenders, where, fold=None):
         """`fold`: the artists left out, of the real tabs; None: no real tabs"""
         with np.load(FILE) as f:
-            self.notes, self.at, self.kinds = torch.from_numpy(f["notes"]).to(where), torch.from_numpy(f["at"]).to(where), torch.from_numpy(f["kinds"]).long().to(where)
+            practice = torch.from_numpy(f["notes"])
+            self.at, self.kinds = torch.from_numpy(f["at"]).to(where), torch.from_numpy(f["kinds"]).long().to(where)
         self.lenders, self.where = lenders, where
         self.steps = torch.from_numpy(ways.STEPS).to(where)
         weight = torch.tensor(SHOWN, device=where)
         self.weight = (weight / torch.bincount(self.kinds, minlength=len(weight)).clamp(min=1))[self.kinds]
         self.opens = torch.tensor(STANDARD, device=where) + self.steps[self.kinds]
-        if fold is not None:
+        if fold is None:
+            self.notes = practice.to(where)
+        else:
             with np.load(REAL) as f:
                 notes, at, opens, folds = (f[k] for k in ("notes", "at", "opens", "folds"))
             steps = opens - np.array(STANDARD)
@@ -136,7 +139,10 @@ class Passages:
             real = torch.from_numpy(count[which.ravel()] ** -.6 * (folds != fold)).to(where).float()   # rare tunings more than their share
             self.weight = torch.cat((self.weight / self.weight.sum() * (1 - TABS), real / real.sum() * TABS))
             self.at = torch.cat((self.at, self.at[-1] + torch.from_numpy(at[1:]).to(where)))
-            self.notes = torch.cat((self.notes, torch.from_numpy(notes).to(where)))
+            # Concatenating on the GPU briefly costs another 10 GiB per fold.
+            self.notes = torch.empty((len(practice) + len(notes), practice.size(1)), dtype=practice.dtype, device=where)
+            self.notes[:len(practice)].copy_(practice)
+            self.notes[len(practice):].copy_(torch.from_numpy(notes))
             self.opens = torch.cat((self.opens, torch.from_numpy(opens).to(where)))
 
     def draw(self, b):

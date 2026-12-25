@@ -195,8 +195,12 @@ class Judge(nn.Module):
     """It never sees a tuning by name: only whether the hand could play this, whether the open strings ring where they should, and
     whether something sounds below the lowest one. A tuning it never practised is judged like any other."""
 
-    def __init__(self, width=192, layers=4, heads=6, drop=0.1, sound=True):
+    def __init__(self, width=192, layers=4, heads=None, drop=0.1, sound=True):
         super().__init__()
+        if heads is None:
+            heads = max(1, width // 32)
+        if heads < 1 or width % (2 * heads):
+            raise ValueError("Each attention head needs an even number of channels for rotary positions")
         self.sound = sound
         self.fret = nn.Embedding(6 * (FRETS + 2), width)          # too low for the string, each fret, too high
         self.hear = nn.Linear(6 * 3, width, bias=False)           # what the ear says of the place, and of the open string

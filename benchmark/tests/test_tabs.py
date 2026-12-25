@@ -208,16 +208,13 @@ class Tabs(unittest.TestCase):
         for s, url, (bars, track) in zip(some, urls, [([note] * 4, "Guitar"), ([note] * 4, "@$Chords$@"), ([note] + [rest] * 39, "Guitar")]):
             gp(self.dir / f"{s.id}.gp", bars, track=track)
             (self.dir / f"{s.id}.json").write_text(json.dumps({"source_url": url}))
-        data, links = self.dir / "data", self.dir / "links.txt"
+        data = self.dir / "data"
         data.mkdir()
         (data / f"{some[1].id}.gp").write_text("from an earlier import")
         kept, lines = intake.take(some, self.dir, data)
         self.assertEqual([s.id for s in kept], [some[0].id, some[3].id])
         self.assertEqual(sum("REMOVED" in x for x in lines), 2)
         self.assertEqual(sorted(f.name for f in data.iterdir()), sorted([f"{some[0].id}.gp", f"{some[0].id}.json", "no-guitar"]))
-        links.write_text("\n".join(urls) + "\n")
-        self.assertEqual((intake.keep_links(kept, links), links.read_text().split()), (2, [urls[0], urls[3]]))
-        self.assertEqual(intake.keep_links(kept, links), 0)
 
     def test_recordings(self):
         song = next(s for s in catalog.load() if s.id == "eagles-hotel-california")

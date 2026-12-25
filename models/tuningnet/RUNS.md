@@ -51,8 +51,82 @@ The last four were measured over today's 78 tunings, the others over 190. The dr
 With `hears2`, all clues and the finder the right tuning is first in 81 songs, in the first two in 98 and in the first three in 107 (today's
 finder: first three 96). What is left are close calls, many between tunings with the same lowest string.
 
-## Not scored yet
+## Recheck on 25 December 2026
 
-- `hard3`: practises on the pairs that `hears2` confuses (`--hard hears2`).
-- `tabs4`: the same, with a third of the practice from real tabs in altered tunings (`--tabs`, `realtabs.py`).
-- Then: choose by sureness, compare on the validation songs, train on all songs, and call it from the engine.
+The comparison below supersedes the earlier counts. It uses the saved fold predictions, a fixed list of 190
+six-string tunings, and the same regularization (`held 5`) throughout. The scale of each clue is now fitted
+inside each training fold. Some earlier counts could not be reproduced exactly. The baseline for ranking
+and log probability is the current finder extended to 190 candidates by `ways.finder`.
+
+All 121 train songs and all 36 locally available validation recordings were confirmed. Each train artist
+was held out in turn as part of one of five folds. For validation, the five judges' scores were averaged
+and the final combination was fitted on train predictions only. No test songs were scored.
+
+The combination in this table uses the finder, chromagram, low-note network and tuning frequencies.
+“Alone” is the judge's mean score over passages without those additions. Log gains are relative to the
+finder, on 116 train and 32 validation songs whose tuning is in the list. Accuracy counts all misses.
+
+| Judge | Alone /121 | Combined /121 | Train log gain | Combined /36 | Top 3 /36 | Validation log gain |
+|---|---:|---:|---:|---:|---:|---:|
+| Current finder only | – | 75 | 0 | 25 | 29 | 0 |
+| No judge | – | 75 | +0.180 | 25 | 29 | +0.111 |
+| `deaf2`, no ear | 51 | 77 | +0.209 | 26 | 29 | +0.131 |
+| `hears2`, 20 tuning patterns | 65 | 75 | +0.305 | 26 | 30 | +0.175 |
+| `hard3`, practises confusions of `hears2` | 69 | 80 | +0.277 | 27 | 30 | +0.185 |
+| `tabs4`, also practises on real tabs | 64 | 76 | +0.306 | 27 | 30 | +0.203 |
+| `plain2`, simulated passages only, 2,000 steps | 44 | 79 | +0.364 | 27 | 30 | +0.154 |
+| `plain3`, simulated passages and close calls, 3,000 steps | 52 | 79 | +0.332 | 26 | 30 | +0.148 |
+| `big2`, 256 channels, 8 heads, 5 layers, 5,000 steps | 65 | 81 | +0.313 | 27 | 30 | +0.204 |
+
+`--real 0` removes real passages from each batch. The ear, low-note network, borrowed note features
+and final combination still use recordings. `--tabs` draws 35% of practice from 8,721 passages made from
+real tabs. The remaining practice pool has 157,551 simulated passages. Each judge also sees the
+low-note estimates, including `deaf2`.
+
+Replacing the low-note summary with the pitch histogram, ring length and raw CQT gave `hears2`
+81/121 (100 in two, 106 in three) but 24/36 on validation. Five of its six net gains on train came from
+the 27 songs deliberately selected for unusual tunings. The same recipe with `plain2` reached 84/121
+but 25/36 on validation. With no judge it got 26/36 but lost 3.9 points on exact standard voicings.
+The same substitution for `big2` gave 81/121 and 25/36, despite the largest validation log gain (+0.248).
+
+### What limits the result
+
+- Three validation tunings need another six-string pattern and one needs a different string count.
+  Even a perfect choice among the 190 candidates would get 32/36. On train, six targets are among
+  the 112 added candidates. Neither `hard3` nor `tabs4` with the finder and low-note summary picked
+  any of the 112 first. Removing the tuning frequency feature alone did not change that.
+- More artists helped the final combination. Holding the networks fixed, the `hears2` histogram recipe
+  got 71.5, 75.1, 77.4 and 81 right out of 121 using 25%, 50%, 75% and 100% of the eligible artists
+  in each fold (16 random subsamples per fraction below 100%). This only tests the last step.
+- The same recipe gave at least 90% probability to 44 train guesses and got 35 right. For `hard3`
+  with the low-note summary, the corresponding figures were 20/27 on train and 10/10 on validation.
+  The latter covers only 10 of 36 recordings. These scores are too uncertain to promise 90% accuracy.
+- Taking the median, weighting decisive passages more, and retaining the old finder at confidence
+  thresholds of 0.5 or 0.8 gave no consistent improvement over the mean on train.
+- Feeding `hears2` the tab's exact notes gave 16/121 alone. That experiment also removes the ear,
+  replaces the low-note evidence and changes the confidence of every note. It cannot isolate the cost
+  of transcription errors.
+
+### Effects on the finished lead sheet
+
+The benchmark ran again with each predicted tuning supplied to the same engine, reusing results
+for identical choices. The control matched the app on tuning and capo for all 36 songs.
+
+| Validation | Tuning /36 | Capo /36 | String and fret, any tuning (32 songs) | Standard voicing (11 songs) | Notes of voicing (26 songs) |
+|---|---:|---:|---:|---:|---:|
+| Current finder | 25 | 29 | 58.1% | 26.2% | 62.1% |
+| Five judges, `hard3`, `plain2` or `big2` | 27 | 31 | 61.7% | 26.2% | 61.8% |
+| Five judges, `tabs4` | 27 | 31 | 61.5% | 26.2% | 60.0% |
+| One judge trained on all train songs, `hard3` | 26 | 30 | 59.4% | 22.3% | 62.0% |
+| One judge trained on all train songs, `hears2` | 27 | 31 | 61.7% | 26.2% | 61.8% |
+
+These runs use the chromagram and low-note summary. The single judge takes the average of five
+ears and five low-note models. It uses the weights fitted on out-of-fold predictions. The single
+`hears2` judge gained two tunings and lost none. Standard string accuracy fell 0.4 points and
+the share of voicing notes right fell 0.3. The `tabs4` loss of 2.1 points on voicing notes and the
+single `hard3` loss of 3.9 on standard voicings are too large. A two-song gain on this small set
+does not establish that one architecture will keep winning on new recordings.
+
+Use the single `hears2` judge as the next comparison point. The larger five-judge model tied it on
+these measures. With the histogram recipe instead, `big2` lost 3.9 points on exact standard voicings,
+1.7 on correct string and fret and 1.7 on exact voicing across tunings. The app still uses the original finder.

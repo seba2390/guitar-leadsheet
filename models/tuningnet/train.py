@@ -1,6 +1,7 @@
 """Train the judge (leadsheet/guitar/tuningnet.py), and see how often it finds the tuning of songs by artists that nothing here has heard.
 
-python -m models.tuningnet.train NAME EAR --fold K [--steps 6000] [--deaf]
+python -m models.tuningnet.train NAME --ear EAR --fold K [--steps 6000] [--deaf]
+python -m models.tuningnet.train NAME --all  # repeat a saved setup on all train songs
 python -m models.tuningnet.train NAME --score"""
 import argparse
 import json
@@ -47,7 +48,7 @@ def confuse(name, fold, songs, where="cuda", many=1600):
     passages = Passages(Lenders([d for d in known if (d["string"] >= 0).sum() > 100], where), where)
     size = json.loads((RUNS / name / "setup.json").read_text())
     net = Judge(*size["size"], sound=not size["deaf"]).to(where).eval()
-    net.load_state_dict(torch.load(RUNS / name / f"fold{fold}.pt"))
+    net.load_state_dict(torch.load(RUNS / name / ("all.pt" if fold is None else f"fold{fold}.pt")))
     kinds, standard = torch.from_numpy(ways.STEPS).to(where), torch.tensor(STANDARD, device=where)
     near = torch.arange(-SHIFTS, SHIFTS + 1, device=where)
     out, seen = torch.zeros(len(kinds), len(kinds), len(near), device=where), torch.zeros(len(kinds), device=where)
@@ -105,10 +106,12 @@ def ours(songs, where, lenders):
 
 
 def learn(name, fold, songs, steps, batch, pace, real, deaf, size, drop, table=None, tabs=False, where="cuda"):
-    torch.manual_seed(fold)
+    torch.manual_seed(fold if fold is not None else FOLDS)
     known = [d for d in songs if d["fold"] != fold]
     lenders = Lenders([d for d in known if (d["string"] >= 0).sum() > 100], where)
-    passages, own = Passages(lenders, where, fold if tabs else None), ours(known, where, lenders)
+    # No real tab is assigned to FOLDS, so a full fit can draw from all of them.
+    skip = fold if fold is not None else FOLDS
+    passages, own = Passages(lenders, where, skip if tabs else None), ours(known, where, lenders)
     net = Judge(*size, drop=drop, sound=not deaf).to(where)
     fast = torch.compile(net)
     best = torch.optim.AdamW(net.parameters(), pace, weight_decay=0.05, fused=True)
@@ -204,10 +207,27 @@ def score(names, songs):
             print("   ", chosen)
 
 
+def collect(folder, songs):
+    """Only combine complete predictions from the right artist folds."""
+    made = {}
+    for k in range(FOLDS):
+        expected = {d["id"] for d in songs if d["fold"] == k}
+        with np.load(folder / f"fold{k}.npz") as f:
+            if set(f.files) != expected:
+                raise ValueError(f"{folder.name} fold {k}: predictions do not match the held-out songs")
+            for i in f.files:
+                parts = f[i]
+                if parts.ndim != 2 or not len(parts) or parts.shape[1] != len(OPENS) or not np.isfinite(parts).all():
+                    raise ValueError(f"{folder.name} fold {k}: invalid tuning predictions for {i}")
+                made[i] = parts
+    np.savez(folder / "says.npz", **made)
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("name", nargs="+")
-    ask.add_argument("--fold", type=int)
+    ask.add_argument("--fold", type=int, choices=range(FOLDS))
+    ask.add_argument("--all", action="store_true", help="refit one saved judge on all train artists, for validation only")
     ask.add_argument("--ear", default="blind")
     ask.add_argument("--steps", type=int, default=3000)
     ask.add_argument("--batch", type=int, default=48)
@@ -221,6 +241,14 @@ def main():
     ask.add_argument("--score", action="store_true")
     ask.add_argument("--perfect", action="store_true", help="NAME's networks on the tab's own notes, without sound")
     a = ask.parse_args()
+    if a.all:
+        if a.fold is not None or a.score or a.perfect or len(a.name) != 1:
+            ask.error("--all needs one saved run and no other mode")
+        setup = json.loads((RUNS / a.name[0] / "setup.json").read_text())
+        vars(a).update({k: setup[k] for k in ("ear", "steps", "batch", "pace", "real", "size", "drop", "deaf")})
+        a.tabs, a.hard = setup.get("tabs", False), setup.get("hard")
+    elif a.fold is None and not (a.score or a.perfect):
+        ask.error("choose --fold K, --all, --score or --perfect")
     torch.set_float32_matmul_precision("high")
     songs = [d for d in vote.songs()]
     if a.perfect:
@@ -234,12 +262,8 @@ def main():
         a.name, a.score = [into.name], True
     if a.score:
         for name in a.name:
-            made = {}
-            for k in range(FOLDS):
-                with np.load(RUNS / name / f"fold{k}.npz") as f:
-                    made.update({i: f[i] for i in f.files})
-            np.savez(RUNS / name / "says.npz", **made)
-        return score(a.name, [d for d in songs if d["id"] in made])
+            collect(RUNS / name, songs)
+        return score(a.name, songs)
     name, into = a.name[0], RUNS / a.name[0]
     into.mkdir(parents=True, exist_ok=True)
     for d in songs:
@@ -247,13 +271,18 @@ def main():
     usual = np.mean([d["ear"].mean(0) for d in songs if d["fold"] != a.fold], 0)
     for d in songs:
         d["ear"] = ((d["ear"] - usual) / 3).clip(-2, 2).astype(np.float32)
+    torch.manual_seed(a.fold if a.fold is not None else FOLDS)
     table = confuse(a.hard, a.fold, songs) if a.hard else None
     if table is not None:
         for k in range(3):
             best = np.argsort(-table[k].ravel())[:4]
             print(ways.NAMES[k], "taken for", [(ways.NAMES[i // (2 * SHIFTS + 1)], int(i % (2 * SHIFTS + 1) - SHIFTS), round(float(table[k].ravel()[i]), 2)) for i in best], flush=True)
     net = learn(name, a.fold, songs, a.steps, a.batch, a.pace, a.real, a.deaf, a.size, a.drop, table, a.tabs)
-    torch.save({k: v.half().cpu() if v.is_floating_point() else v.cpu() for k, v in net.state_dict().items()}, into / f"fold{a.fold}.pt")
+    state = {k: v.half().cpu() if v.is_floating_point() else v.cpu() for k, v in net.state_dict().items()}
+    if a.all:
+        torch.save(state, into / "all.pt")
+        return
+    torch.save(state, into / f"fold{a.fold}.pt")
     (into / "setup.json").write_text(json.dumps(vars(a) | {"fold": None}, indent=1) + "\n")
     np.savez(into / f"fold{a.fold}.npz", **{d["id"]: judged(net, d) for d in songs if d["fold"] == a.fold})
 

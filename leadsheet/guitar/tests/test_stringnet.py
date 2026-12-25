@@ -7,7 +7,8 @@ import numpy as np
 import soundfile as sf
 import torch
 
-from .. import reader, stringnet
+from ...device import best_device
+from .. import overtones, reader, stringnet
 from ..tuning import Guitar
 
 
@@ -54,6 +55,34 @@ class Hearing(unittest.TestCase):
         self.assertTrue(np.isfinite(costs).all())
         self.assertEqual(costs.argmin(1).item(), 0)
         self.assertGreater(costs[0, 1], 10)
+
+    def test_notes_together_are_what_each_is_by_itself(self):
+        rng = np.random.default_rng(0)
+        time = np.arange(3 * overtones.RATE) / overtones.RATE
+        sound = sum(np.sin(2 * np.pi * overtones.hertz(p) * k * time) / k * (time > at) for p, at in ((40, .5), (52, 1), (59, 2)) for k in (1, 2, 3))
+        sound = (sound + rng.normal(0, .01, len(time))).astype(np.float32)
+        start, pitch = np.array([-.05, .5, 1, 1, 2, 2.95]), np.array([88, 40, 52, 40, 59, 36])
+        when, rise = overtones.attacks(sound, start, pitch)
+        made = overtones.clips(sound, when, pitch)
+        for i, p in enumerate(pitch):
+            self.assertEqual((when[i], rise[i]), overtones.attack(sound, start[i], p))
+            picture, envelope, told = overtones.clip(sound, when[i], p)
+            np.testing.assert_array_equal(made["picture"][i], picture)
+            np.testing.assert_array_equal(made["envelope"][i], envelope)
+            self.assertAlmostEqual(made["share"][i], told["share"])
+            self.assertAlmostEqual(overtones.clear(made["strong"][i], p, [45]), overtones.clearness(sound, when[i], p, [45]))
+        self.assertLess(abs(when[1] - .5), .06)
+        whole = np.abs(np.fft.rfft(np.r_[np.zeros(0), sound[int(1.5 * 44100) - 2048:int(1.5 * 44100) + 2048]] * np.hanning(4096), overtones.PADDED))
+        np.testing.assert_allclose(overtones.spectra(sound, [1.5], 4096)[0], whole / np.hanning(4096).sum() * 2, atol=1e-12)
+
+    def test_the_graphics_card_says_the_same(self):
+        torch.manual_seed(0)
+        pitch, start = np.array([42, 45, 50]), np.array([.2, .4, .6])
+        d = stringnet.pictures(np.random.default_rng(0).normal(0, .1, 44100), start, start + .2, pitch)
+        d.update(pitch=pitch, start=start, opens=np.array(Guitar().open), engine=np.zeros((3, 6)), conf=np.ones(3))
+        net = reader.Reader(3, 6, wide=64, layers=1).eval()
+        trained = [[stringnet.StringNet(sound=s).eval()] for s in (False, True)], [], np.zeros((2, 6, 16)), [net]
+        np.testing.assert_allclose(stringnet.costs(d, trained, .5, where=best_device()), stringnet.costs(d, trained, .5), atol=.05)
 
     def test_a_bundle_can_read_the_song_instead_of_weighing(self):
         torch.manual_seed(0)

@@ -14,16 +14,17 @@ Tests are in a `tests/` folder of what they test.
 
 ## Never commit
 
-The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benchmark/links.txt`, `benchmark/data/`,
+The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benchmark/data/`,
 `models/stringnet/data/` and the names of people's machines stay out of it. Never fetch tabs from Ultimate Guitar: the maintainer supplies the files.
 
 ## Adding songs to the benchmark
 
-1. `python -m benchmark import DIR` takes in a folder of `X.gp` or `X.gpx`, each with its `X.gp.meta.json`.
+The maintainer hands over new songs once in a while; there is no list of songs still to get.
+
+1. Give each song its row in `songs.csv` (benchmark/README.md, Rules, says which split). `python -m benchmark import DIR` then takes in a folder of `X.gp` or `X.gpx`, each with its `X.gp.meta.json`.
    **Every song must have a real guitar part**, and the import checks it: a guitar with six strings or more that plays
    in at least 5% of the bars (`tabs.guitar_share`, `tabs.LITTLE`). Ultimate Guitar adds a track `@$Chords$@` to tabs
-   without a guitar; nobody plays it, so it doesn't count. A song that fails is taken off `songs.csv` and
-   `links.txt`, and its files go to `benchmark/data/no-guitar/`. Don't put it back, and don't work around the check.
+   without a guitar; nobody plays it, so it doesn't count. A song that fails is taken off `songs.csv`, and its files go to `benchmark/data/no-guitar/`. Don't put it back, and don't work around the check.
 2. `python -m benchmark audio` finds the recording. Only a song whose recording is `confirmed` may be scored. If
    YouTube asks whether you are a person, stop and try another day.
 3. Read what the import prints: `!` marks doubts, `REMOVED` the songs that left the list.
@@ -32,8 +33,6 @@ The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benc
    spread in each split. **They must be updated whenever songs are added, removed or changed**: the import does it, and
    after any other change to `songs.csv` run `python -m benchmark overview`. Commit them with `songs.csv`.
 5. Run the tests below, and score the previous version again on the new list before comparing versions.
-
-A song on the list whose traits are still `estimate` has no tab here yet, so its guitar part is not checked either.
 
 ## Scores and training
 

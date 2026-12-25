@@ -200,7 +200,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         if notes and options.get("string_model") != "off" and (alone is not None or not separated):
             from .guitar import stringnet
             heard = stringnet.listen(notes, costs, held, alone or guitar, options.get("string_model") or stringnet.WEIGHTS,
-                                     float(options.get("string_share", .5)), float(options.get("string_evidence", 0)))
+                                     float(options.get("string_share", .5)), float(options.get("string_evidence", 0)), options.get("nn_device"))
             by_ear = tab.place(fretted, heard, strings)  # for the tab; the shapes were learned from the others
         tab_notes = tab.place(fretted, costs, strings) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)

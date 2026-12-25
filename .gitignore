@@ -16,8 +16,7 @@ work/
 app/target/
 app/dist/
 
-# the benchmark's links and the songs' own files stay local
-benchmark/links.txt
+# the songs' own files stay local
 benchmark/data/
 models/stringnet/data/
 

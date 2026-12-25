@@ -14,7 +14,6 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `learned.json` | Which songs each of the app's models learned from. Written by [models/](../models/README.md). |
 | `results/` | What each version got on every song, the test songs too, one file per version. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
-| `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
 
 ```bash
@@ -30,17 +29,17 @@ python -m benchmark.run --set test             # the test songs: for a release o
 python -m unittest discover -s benchmark/tests -t .
 ```
 
-`import` copies each file to `data/` and replaces the song's estimates with what the tab says. It
+The maintainer hands over new songs once in a while. Each first gets its row in `songs.csv` (id, artist, title, genre, year, split,
+and anything allowed for the rest). `import` then copies each file to `data/` and writes what the tab says in that row. It
 finds the song by `source_url` in the `.json`, so file names don't matter; `X.gp` goes with
-`X.gp.meta.json`, `X.gp.json` or `X.json`. A song from elsewhere is already on the list and has its `id` in the `.json`.
+`X.gp.meta.json`, `X.gp.json` or `X.json`. A song from elsewhere has its `id` in the `.json`.
 Tabs of Guitar Pro 3 to 5 (`.gp3`, `.gp4`, `.gp5`) work too, with `pip install PyGuitarPro`. The originals stay where they are. It prints what
 changed, marks with `!` where the two files disagree, and skips what it can't read.
 
 **A song needs a guitar part.** `import` looks for a guitar with six strings or more that plays in at least 5% of the
 bars. Without one there is nothing to compare a guitar lead sheet with: tabs of such songs come with a track
-"@$Chords$@" that nobody plays, and up to 0.1.3 they were scored against that. Such a song is taken off `songs.csv` and
-`links.txt`, and what `data/` has of it goes to `data/no-guitar/`. Of the first 259 songs with a tab 17 left that way.
-The other songs on the list have no tab here yet, so nobody has checked them.
+"@$Chords$@" that nobody plays, and up to 0.1.3 they were scored against that. Such a song is taken off `songs.csv`,
+and what `data/` has of it goes to `data/no-guitar/`. Of the first 259 songs with a tab 17 left that way.
 
 `tabs.py` reads a tab: bars, chords and notes in playing order (repeats, endings and codas followed),
 in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
@@ -93,12 +92,9 @@ songs with its five-fold ones, as it does the train songs.
 | `bpm` | Of the beat that is felt: the dotted quarter in 6/8 and 12/8. |
 | `tuning`, `capo` | Of the main guitar. |
 | `split` | `train`, `validation` or `test`, see above. |
-| `traits` | `estimate`: meter to capo were filled in from memory or from Wikipedia. `file`: read from the song's `.gp`. |
+| `traits` | `file`: meter to capo are read from the song's tab. `estimate`: the row is new and its tab not taken in yet; it can't be scored or committed. |
 | `unscored` | `key`, `chords` or both: the song's own files don't settle it, so it isn't scored. |
-| `part` | `even`: one of the 1,200 picked to spread every trait. `extra`: the rest, mostly 4/4 in standard tuning, there mainly to learn from. `tuned`: picked because their tuning is rare, so they say nothing about how common a tuning is. |
-
-**Estimates only serve to balance the list.** Nothing may be scored against a song whose traits
-are still `estimate`; its own files replace them first.
+| `part` | `tuned`: picked because their tuning is rare, so they say nothing about how common a tuning is. `even` and `extra` come from an older plan and mean the same; use `even`. |
 
 ## Rules
 
@@ -106,15 +102,12 @@ are still `estimate`; its own files replace them first.
   Every time they are scored counts, and is mentioned with the result.
 - **Every song has a guitar part**, which `import` checks. No exceptions by hand.
 - **Models learn from train songs only**, and validation chooses between them.
-- **A song keeps its split.** A new song goes where its artist's train or validation songs are. Of new artists, half of
-  the even songs go to test, equally within each genre and time signature; of the rest a fifth goes to validation.
+- **A song keeps its split.** A new song goes where its artist's train or validation songs are. Of new artists half go to
+  test, and of the rest a fifth to validation, drawn without looking at how the engine does on them.
 - **Every version is scored on the songs of `progress.txt`** for the timeline: `python -m benchmark.run --tag NAME`, then
   `--tag NAME --record VERSION` and `python -m benchmark overview`. That list doesn't change when songs are added.
 - **Other sets aren't compared with each other.** When songs are added or removed, score the previous
   version again on the new list before comparing two versions on it.
-- **The two parts are scored apart**, so that the many extra 4/4 songs don't hide how the rarer kinds do.
-- **Balance** of the even part: genres equal; more 3/4, 6/8 and odd meters than in real life, because that is where
-  the engine fails; every key, tempo range and common tuning present.
 - Recordings, tabs and links never go into the repository.
 
 Versions up to 0.1.3 were also measured on other songs and on GuitarSet. That is gone since 2026-12-23, as the

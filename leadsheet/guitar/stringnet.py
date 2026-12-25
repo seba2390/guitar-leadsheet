@@ -6,6 +6,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from ..device import anywhere
 from . import overtones as clips, stretch
 from .tab import MAX_FRET
 
@@ -133,15 +134,14 @@ class Weigher(nn.Module):
 
 def pictures(sound, start, end, pitch):
     """The sound near each note and how much the other pitches may cover it."""
-    out = []
+    at, rise = clips.attacks(sound, start, pitch)
+    made, out = clips.clips(sound, at, pitch), []
     for i, p in enumerate(pitch):
         now = np.minimum(end, min(max(end[i], start[i] + 0.05), start[i] + 0.15)) - np.maximum(start, start[i] - 0.03) > 0.03
         others = sorted({int(q) for q in pitch[now & (pitch != p)]})
-        at, rise = clips.attack(sound, start[i], p)
-        picture, envelope, told = clips.clip(sound, at, p)
-        out.append({"P": picture, "M": envelope, "O": clips.overlap(p, others), "near": clips.neighbours(p, others), "n": len(others) + 1,
-                    "rise": rise, "rel": clips.clearness(sound, at, p, others), "share": told["share"]})
-    return {k: np.stack([o[k] for o in out]) if k in CLIPS else np.array([o[k] for o in out]) for k in out[0]}
+        out.append((clips.overlap(p, others), clips.neighbours(p, others), len(others) + 1, clips.clear(made["strong"][i], p, others)))
+    overlap, near, n, rel = (np.array(x) for x in zip(*out))
+    return {"P": made["picture"], "M": made["envelope"], "O": overlap, "near": near, "n": n, "rise": rise, "rel": rel, "share": made["share"]}
 
 
 def inputs(d):
@@ -182,11 +182,13 @@ def evidence(d, heard, plain):
 
 
 @torch.no_grad()
-def costs(d, trained, share, extra=0.):
+def costs(d, trained, share, extra=0., where="cpu"):
     """Blend the engine's costs with the evidence in a recording, before the final hand placement."""
     from . import reader
     listeners, weighers, usual, readers = trained
-    x, rows = inputs(d), np.arange(len(d["pitch"]))
+    for net in (*(net for group in listeners for net in group), *readers):
+        net.to(where)
+    x, rows = {k: v.to(where) for k, v in inputs(d).items()}, np.arange(len(d["pitch"]))
     plain, *answers = [logs(np.mean([says(net, x, rows) for net in group], 0)) for group in listeners]
     opinions = []
     if weighers:
@@ -196,12 +198,12 @@ def costs(d, trained, share, extra=0.):
         opinions.append(np.maximum(said + (extra * evidence(d, answers[0], plain) if extra else 0), -30))
     if readers:
         song = reader.in_order(d, *reader.kinds(d, plain, answers, usual))
-        opinions.append(np.mean([reader.says(net, song)[0] for net in readers], 0))
+        opinions.append(np.mean([reader.says(net, song, where)[0] for net in readers], 0))
     said = np.mean(opinions, 0)
     return (1 - share) * np.minimum(d["engine"], 60) - share * np.maximum(said, -60)
 
 
-def listen(notes, engine, guitar, recording, path, share=.5, extra=0.):
+def listen(notes, engine, guitar, recording, path, share=.5, extra=0., device=None):
     """Use sounding pitches, including the capo. Keep the engine's row order and any notes outside the neck."""
     import soundfile as sf
 
@@ -218,5 +220,5 @@ def listen(notes, engine, guitar, recording, path, share=.5, extra=0.):
     d = pictures(sound.mean(1), start[i], end[i], pitch[i])
     d.update(pitch=pitch[i], start=start[i], opens=np.asarray(guitar.open), engine=engine[i], conf=np.array([n.get("conf", 1.) for n in notes])[i])
     result = engine.copy()
-    result[i] = costs(d, load(path), share, extra)
+    result[i] = anywhere(lambda where: costs(d, load(path), share, extra, where), device)
     return result

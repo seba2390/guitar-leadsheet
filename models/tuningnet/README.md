@@ -33,3 +33,35 @@ python -m models.tuningnet.combine NAME+chromagram+histogram
 ```
 
 Everything is five-fold by artist: no network is scored on an artist it, or what it learned from, has heard.
+
+## Repeating the tuning comparison
+
+Finish every fold before scoring. Each worker keeps roughly 10 GiB of practice notes on the GPU
+in addition to the network and its activations. Two or three folds at a time worked on a 95 GiB GPU.
+Check the exit status of each worker. Scoring checks the held-out song IDs and predictions in each fold.
+
+For `hears2` and `hard3`, use the same `--ear blindlong --drop .15 --steps 3000 --batch 48 --real 6`.
+Train `hears2` first. Add `--hard hears2` for `hard3`, then also `--tabs` for `tabs4`.
+Compare the same clues and the same regularization (`held 5` in the output of `combine`).
+
+```bash
+python -m models.tuningnet.train hears2 hard3 tabs4 --score
+python -m models.tuningnet.combine hears2+chromagram+lownet hard3+chromagram+lownet tabs4+chromagram+lownet
+python -m benchmark.run --set validation --tag tune-current
+python -m models.tuningnet.validation --prepare --jobs 6
+python -m models.tuningnet.validation chromagram+lownet hears2+chromagram+lownet hard3+chromagram+lownet tabs4+chromagram+lownet
+```
+
+Validation uses the five judges' average. The weights that combine their scores with the finder and the
+clues are fitted on train predictions only. Rerun `--prepare` when the recordings or the engine change.
+Validation features are kept separately in `models/stringnet/data/tuning-validation/`.
+
+To try a single judge trained on all train songs, repeat the saved training settings in dependency order.
+The five listeners' outputs are averaged before the judge. This writes `all.pt` alongside the fold weights
+and leaves the app and train predictions alone.
+
+```bash
+python -m models.tuningnet.train hears2 --all
+python -m models.tuningnet.train hard3 --all
+python -m models.tuningnet.validation --all hard3+chromagram+lownet
+```

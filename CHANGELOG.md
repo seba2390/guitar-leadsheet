@@ -5,8 +5,9 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Tablature**: Leadsheet now listens for which string each note is played on: a thick string rings differently from a thin one. In 98 songs its network had not heard, 56% of the matched notes are on the right string and fret (was 54%). It takes some 20 seconds more per song on a laptop.
+- **Tablature**: Leadsheet now listens for which string each note is played on: a thick string rings differently from a thin one. In 98 songs its network had not heard, 56% of the matched notes are on the right string and fret (was 54%).
 - **Tablature**: a chord that comes back in a song is now played in the same place every time, and chords that follow each other stay on the same strings when they can, as guitarists do.
+- **Speed**: listening for the strings takes about a tenth of the time, with the same result. It uses all cores and the graphics card, on Mac and on Linux.
 
 ## [0.1.7] - 2026-12-24
 

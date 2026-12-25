@@ -124,9 +124,9 @@ def in_order(d, sound, about):
 @torch.no_grad()
 def says(net, song, where="cpu", window=1024):
     """(notes x 6 logarithms, how likely each note is the guitarist's), in the order of the song's own rows"""
-    of = [torch.from_numpy(np.asarray(song[k])).to(where)[None] for k in ("time", "pitch", "sound", "about")]
+    of = [torch.from_numpy(np.asarray(song[k], None if k == "pitch" else np.float32)).to(where)[None] for k in ("time", "pitch", "sound", "about")]
     off = torch.from_numpy(song["off"]).to(where)[None]
-    inputs = told(of[0].float(), of[1], of[2], of[3], torch.ones_like(of[1], dtype=torch.bool), off)
+    inputs = told(of[0], of[1], of[2], of[3], torch.ones_like(of[1], dtype=torch.bool), off)
     n = len(song["pitch"])
     total, own, seen = (torch.zeros(n, k, device=where) for k in (6, 1, 1))
     for a in range(0, max(n - window // 2, 1), window // 2):

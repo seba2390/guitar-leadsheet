@@ -1,5 +1,5 @@
-"""Take in the Guitar Pro file and .json of songs: copy them to data/ and replace the estimates in songs.csv.
-A song whose tab has no guitar part leaves the list, and its link links.txt."""
+"""Take in the Guitar Pro file and .json of songs: copy them to data/ and write what the tab says in songs.csv.
+A song whose tab has no guitar part leaves the list."""
 import json
 import re
 import shutil
@@ -7,8 +7,6 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import catalog, tabs
-
-LINKS = Path(__file__).resolve().with_name("links.txt")
 
 
 def _json_of(gp):
@@ -53,18 +51,6 @@ def put_aside(sid, data=catalog.DATA):
         f.replace(aside / f.name)
 
 
-def keep_links(songs, file=LINKS):
-    """Take the links of songs that aren't on the list out of links.txt. Returns how many those were."""
-    if not file.exists():
-        return 0
-    listed = {s.id for s in songs}
-    lines = file.read_text(encoding="utf-8").splitlines()
-    kept = [x for x in lines if song_id(x) is None or song_id(x) in listed]
-    if len(kept) < len(lines):
-        file.write_text("\n".join(kept) + "\n", encoding="utf-8")
-    return len(lines) - len(kept)
-
-
 def take(songs, folder, data=catalog.DATA):
     """(the songs with what their files say, one line per file). Files keep their place in `folder`, where
     each song may have a folder of its own. A song without a guitar part is left out: there is nothing in its tab to
@@ -79,7 +65,7 @@ def take(songs, folder, data=catalog.DATA):
             meta = json.loads(info.read_text(encoding="utf-8"))
             sid = meta.get("id") or song_id(meta.get("source_url"))
             if sid not in songs:
-                lines.append(f"{gp.name}: skipped, not in songs.csv")
+                lines.append(f"{gp.name}: skipped, add its row to songs.csv first")
                 continue
             tab = tabs.read(gp)
             share = tabs.guitar_share(tab)
@@ -106,6 +92,6 @@ def take(songs, folder, data=catalog.DATA):
                    if k != "unscored" and getattr(old, k) != v]
         doubts = ["key not sure"] * (not key_sure)
         doubts += [] if chords_sure else ["chord names don't fit the notes" if tab.chords else "no chord names"]
-        lines.append(f"{sid}: {', '.join(changed) or 'as estimated'}" + "".join(f"  ! {d}" for d in doubts))
+        lines.append(f"{sid}: {', '.join(changed) or 'as in songs.csv'}" + "".join(f"  ! {d}" for d in doubts))
         songs[sid] = new
     return list(songs.values()), lines

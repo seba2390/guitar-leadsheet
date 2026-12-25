@@ -18,7 +18,7 @@ FOLDER = data.FOLDER / "tuning-spectra"
 LOWEST, HIGHEST = LOW, HIGH
 
 
-def picture(song):
+def measured(song):
     import soundfile as sf
     from scipy.signal import resample_poly
     out = run.RUNS / song.id
@@ -29,7 +29,11 @@ def picture(song):
     cents = int((out / "cents.txt").read_text())
     cents = cents if abs(cents) >= pitch.MIN_CENTS else 0
     faster = pitch.speed(cents) if cents else 1.
-    x = spectrum((alone, guitar, bass), faster)
+    return spectrum((alone, guitar, bass), faster), faster
+
+
+def picture(song):
+    x, faster = measured(song)
     tab, fit, _ = run.lined_up(song.id)
     main = tabs.main_guitar(tab)
     opens = score.opens(main)

@@ -81,8 +81,11 @@ def of_song(d):
 
 
 def fitted(x, at, usual, hold=1.):
-    """How much each sign counts, so that the right tuning wins"""
+    """Fit on these songs only, returning weights in the original units."""
     from scipy.optimize import minimize
+    x = x - x.mean(1, keepdims=True)
+    scale = x.std((0, 1)) + 1e-9
+    x = x / scale
     me = np.arange(len(x))
 
     def loss(w):
@@ -91,15 +94,13 @@ def fitted(x, at, usual, hold=1.):
         p = np.exp(s)
         p[me, at] -= 1
         return -s[me, at].sum() + hold * (w @ w) / 2, np.einsum("nk,nkf->f", p, x) + hold * w
-    return minimize(loss, np.zeros(x.shape[2]), jac=True, method="L-BFGS-B").x
+    return minimize(loss, np.zeros(x.shape[2]), jac=True, method="L-BFGS-B").x / scale
 
 
 def crossed(x, songs, usual, hold=1.):
     """The tuning each song gets from weights learned on the other folds"""
     folds = np.array([d["fold"] for d in songs])
     at = np.array([next((k for k, o in enumerate(ways.WAYS[:x.shape[1]]) if (o == d["opens"]).all()), -1) for d in songs])
-    x = x - x.mean(1, keepdims=True)
-    x = x / (x.std((0, 1)) + 1e-9)
     out, weights = np.zeros(x.shape[:2]), []
     for k in range(FOLDS):
         rows = (folds != k) & (at >= 0)

@@ -46,10 +46,9 @@ class Song:
     tuning: str       # one of TUNINGS
     capo: str         # "yes" or "no"
     split: str        # "train": models learn from it. "validation": to choose between versions. "test": for a release
-    traits: str       # "estimate": meter to capo are from memory. "file": read from the song's .gp
+    traits: str       # "estimate": a row just added, its tab not taken in yet. "file": meter to capo are read from the tab
     unscored: str = ""  # what its files don't say for sure: "key", "chords", "key chords" or ""
-    part: str = "even"  # "even": picked to spread every trait. "extra": more songs, mostly to learn from.
-                      # "tuned": picked because their tuning is rare
+    part: str = "even"  # "tuned": picked because its tuning is rare. "even" and "extra" are of an older plan and mean the same
 
     @property
     def meter_class(self):
