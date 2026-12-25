@@ -97,11 +97,18 @@ learned from pop songs. The fixed audio front end is listed in
 
 Trainer diagnostics, **not** benchmark scores:
 
-| Model | Input | Artist folds | Time including app fit |
+| Model | Input | Diagnostic | Time including app fit |
 |---|---|---|---:|
 | Notes | 32 aligned songs, 181,603 candidates; no MuScriptor | F at 0.28: 66.6 first pass, 66.8 second | 78 s |
 | Chords | 25 songs with chord labels | root 79.2%, name 51.2% | 69 s |
 | Key | 37 songs, including retuned audio | 86.5% | 16 s |
+| Tuning finder | 32 aligned songs | 18/32 correct, versus 14/32 always standard | 5 min 39 s |
+| Fingering | 37 tabs, 32 aligned songs | 69.9% correct strings on matched main guitar notes, given tuning, before hand placement | 3 min 05 s |
+| Shapes | 1,790,509 chords from 20,533 SynthTab songs | 56.0% exact on held-out synthetic material | 22 min 08 s |
+| Voicing | 23 eligible songs | 83.4% correct on whether a pitch is held | about 1 min |
+
+The song diagnostics use five artist folds. Shapes has one shared model:
+it trained for 27,000 steps without any benchmark songs.
 
 The note chooser's second pass used to learn from predictions of models
 that could have seen the outer fold. Fit ten first-pass models that each
@@ -143,8 +150,7 @@ in-sample for earlier stages. This differs from app fitting, which uses
 out-of-fold examples. Five separate sets of tuning inputs each cover the
 same 32 aligned songs. Only one set of raw spectra is needed.
 
-The tuning finder alone got 18/32 tunings right (always standard: 14/32).
-It got 13/14 standard, 1/5 capo, 2/4 lower, 0/1 drop and 2/8 open.
-Fingering, given the tuning, got 69.9% on matched main guitar notes before
-hand placement (37 tabs and 32 aligned recordings). Neither figure is
-the full engine's score.
+The tuning finder got 13/14 standard, 1/5 capo, 2/4 lower, 0/1 drop and
+2/8 open. The low-note network alone got 12/32 tunings right; combining it
+with the finder got 15/32, down from 18/32. This check does not include
+the ears, judges or final calibration.
