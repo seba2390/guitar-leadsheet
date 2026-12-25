@@ -6,6 +6,7 @@ from unittest import mock
 import numpy as np
 import torch
 
+from experiments.string_sound.transcribed import learnable
 from ...fingering.train import unseen
 from .. import band, clips, compare, data, made, model, songs, train
 
@@ -135,6 +136,11 @@ class Practice(unittest.TestCase):
 
 
 class Runs(unittest.TestCase):
+    def test_transcribed_neighbours_need_a_playable_match_to_teach(self):
+        d = dict(opens=np.array(made.STANDARD), pitch=np.array([40, 50, 60, 67, 45]),
+                 string=np.array([0, -1, 0, 5, 2]))
+        np.testing.assert_array_equal(learnable(d), [True, False, False, True, False])
+
     def test_paired_comparisons(self):
         self.assertEqual(list(compare.interval({"a": [2, 2], "b": [2]})), [2, 2])
         with self.assertRaises(ValueError):

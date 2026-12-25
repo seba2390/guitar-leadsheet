@@ -118,6 +118,10 @@ def weigh(job):
     x, about, can, string = (torch.from_numpy(np.concatenate([seen[s][j] for s in learn])) for j in range(4))
     weight = torch.from_numpy(np.concatenate([np.full(len(seen[s][3]), len(seen[s][3]) ** -0.7) for s in learn]))
 
+    # Transcribed songs retain unmatched neighbours for context. Only matched notes teach.
+    weight[string < 0] = 0
+    if not weight.any():
+        raise ValueError("No labelled notes in the training folds")
     net = stringnet.Weigher(x.shape[2], about.shape[1])
     best = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=0.03)
     slope = torch.optim.lr_scheduler.OneCycleLR(best, 3e-3, total_steps=steps)
@@ -140,6 +144,9 @@ def strings(d, costs):
     from leadsheet.guitar import tab
     nodes = [{"start": float(a), "end": float(b), "pitch": int(p), "i": i}
              for i, (a, b, p) in enumerate(zip(d["start"], d["end"], d["pitch"]))]
+    if "conf" in d:
+        for n, conf in zip(nodes, d["conf"]):
+            n["conf"] = float(conf)
     found = np.full(len(nodes), -1)
     for n in tab.place(nodes, costs, d["opens"]):
         found[n["i"]] = n["string"]

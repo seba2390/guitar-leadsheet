@@ -22,7 +22,7 @@ picked on the same songs, so those numbers are a little flattering.
 For `gridshort` against `repeat25`, 32 songs gained more than half a point and 26 lost that much.
 The gain of 0.24 points is uncertain. Resampling the 75 artists as groups 10,000 times gave a 95%
 interval of −0.28 to +0.74 points. After placement the scores at open, 1–4, 5–7, 8–9 and 10+ were
-93.16, 86.57, 76.51, 74.96 and 53.35, counting songs with at least 15 notes in each range.
+93.16, 86.57, 76.51, 74.96 and 52.45, counting songs with at least 15 notes in each range.
 
 The rows above the first `whole.py` result were weighed by the scripts in `experiments/string_sound`. New runs are compared with the **84.3** of `whole.py`.
 Telling the weighing how unsure each network is over the whole song cost about half a point, so it no longer gets that.
@@ -140,3 +140,26 @@ The full-precision graph run `fast48` got 75.7 on clips (82.5 / 74.8 / 60.4 / 46
 With `even` on whole songs it got **84.80** at 0.7, 54 songs up, 20 down against the engine
 (9 by over three points), the lowest 20 from 53.7 to 66.4. At 0.5 and 1 it got 83.95 and 83.81.
 `g96-15k` got 75.0 (81.1 / 74.4 / 60.7 / 46.7, alone 74.7), below the smaller network.
+
+`g48-20k` gave 75.4 (82.0 / 75.1 / 60.5 / 46.3, alone 76.9), `g192-15k` 75.0
+(81.3 / 75.7 / 60.3 / 46.6, alone 74.0). Stay with 48 channels and 5,000 steps.
+
+## More evidence from the faster listener
+
+`fast-evidence` adds 0.35 of the difference from habit to `fastmix`. At share 0.7, 84.80 to 84.89.
+After placement, frets 5–7 rose from 77.27 to 78.14, 8–9 from 75.21 to 76.08 and 10+ from
+52.72 to 53.50, but 1–4 fell from 86.75 to 86.60 and open from 92.85 to 92.53.
+
+With `fastmix`, adding half the change in the hand model's costs from hearing the passage gave
+85.12, from hearing the single-note listener 85.07. At 0.3 of that change plus 0.25 of the evidence,
+in order (extra vote, input to hand model) single/passage 85.05, single/single 84.94, passage/passage
+85.11, passage/single **85.15**. At 0.5 of the change and a single-note vote, 85.09 and 84.98.
+These are exploratory settings picked on the same 100 songs. The cached set includes 262 notes at
+frets 20–22. The engine can place notes only through fret 19. All comparisons retain these notes.
+
+## Validation with the engine's own notes
+
+33 confirmed validation recordings, `fastmix` at 0.7 versus the unchanged engine. Right string on
+the 10 eligible standard-tuning songs **76.7 to 73.8**, exact voicing **28.2 to 24.2**. Across tunings,
+string and fret on 29 songs 54.2 to 54.1 and exact shape on 22 songs 15.8 to 14.2. Note precision fell
+0.1 point, recall gained 0.1. The share of correct voicing notes fell 0.7. Rejected for the app.

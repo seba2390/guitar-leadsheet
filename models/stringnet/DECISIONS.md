@@ -4,6 +4,12 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Do not enable the first ensemble.** The app's own notes and tuning gave worse string and voicing
+averages on validation. Test the same listeners on the engine's transcriptions of the train songs.
+Keep every neighbour when describing a passage. Give no weight in training to a note without a
+matching pitch and onset in the main guitar, or whose true string cannot play it in the detected tuning.
+Use the same artist split for the engine, listeners and weigher.
+
 **Use the full-precision graph for the next comparisons.** The short timing was 9.8 times faster in
 isolation and five folds kept the clip score. This is not a forecast of the time on a busy card.
 Keep 48 channels, 256 hidden units and 5,000 steps for the controlled data comparison.
