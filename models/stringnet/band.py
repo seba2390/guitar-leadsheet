@@ -39,6 +39,7 @@ RATE, SECONDS, OPEN = clips.RATE, 90, made.STANDARD
 GUITARS = {"techs": 0.2, "scales": 0.13, "chords": 0.25, "music": 0.08, "bends": 0.06, "made": 0.18, "guitarset": 0.1}
 PLAYED = ("scales", "chords", "music", "bends")
 BAND = ("drums", "bass", "vocals", "piano")
+FROM = (40, 135, 230)  # seconds into a song, where a band is taken from
 SAME = 5  # clips of one place on the neck in a song
 
 
@@ -59,16 +60,16 @@ def separator(threads, gpu=False):
     return keep
 
 
-def back(song, keep):
-    """A minute and a half of the song's band without the guitar."""
+def back(song, keep, since):
+    """A minute and a half of the song's band without the guitar, from second `since` on."""
     import soundfile as sf
-    path = FOLDER / "backs" / f"{song.id}.flac"
+    path = FOLDER / "backs" / (f"{song.id}.flac" if since == FROM[0] else f"{song.id}.{since}.flac")
     if path.exists():
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=FOLDER) as folder:
         cut = Path(folder) / "cut.wav"
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "40", "-t", str(SECONDS + 2), "-i", str(recordings.audio_of(song.id)),
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(since), "-t", str(SECONDS + 2), "-i", str(recordings.audio_of(song.id)),
                         "-ac", "2", "-ar", str(RATE), str(cut)], check=True)
         y, _ = sf.read(cut, dtype="float32", always_2d=True)
     if len(y) >= 60 * RATE:
@@ -355,7 +356,8 @@ def main():
     if a.what == "backs":
         for s in catalog.train_songs():
             if zlib.crc32(s.id.encode()) % parts == part and recordings.audio_of(s.id):
-                back(s, keep)
+                for since in FROM:
+                    back(s, keep, since)
         return
     with np.load(data.FOLDER / "synthtab.npz") as z:
         tabs = {k: z[k] for k in ("t", "pitch", "string", "at")}
