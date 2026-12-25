@@ -15,6 +15,7 @@ ABOUT = {"train": "The models learn from these songs.",
          "validation": "These songs choose between versions, settings and models. No model learns from them.",
          "test": "These songs say how good a release is. They are scored for a release only and never guide anything."}
 BANDS = ("under 70", "70-89", "90-109", "110-139", "140 and up")
+OLD = 91  # how many songs the scores up to 0.1.7 are the means of; most of them failed the checklist since
 
 
 def traits(songs):
@@ -54,7 +55,7 @@ def text(songs, scores):
     versions = by_age(scores)
     got = {(s.version, s.metric): s.value for s in scores}
     out += ["", "# Scores by version", "", f"![Scores by version]({PROGRESS.name})", "",
-            f"In percent, higher is better, always on the same {len(sc.songs())} train and validation songs. A version that isn't here "
+            f"In percent, higher is better, on the same {OLD} train and validation songs up to 0.1.7, which are no longer all in the benchmark, and on the {len(sc.songs())} of progress.txt after it. A version that isn't here "
             "scores as the one before it.", ""]
     out += _table(["", *versions], [[label, *(f"{got[v, m]:g}" if (v, m) in got else "" for v in versions)]
                                     for m, label in sc.METRICS.items() if any((v, m) in got for v in versions)])
@@ -75,7 +76,7 @@ def progress(scores):
            'font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
            f"<title>Scores of Leadsheet {versions[0]} to {versions[-1]}, in percent</title>",
            f'<rect width="{width}" height="{height}" rx="12" fill="#ffffff"/>',
-           f'<text x="{edge + 12}" y="{edge + 14}" font-size="13" fill="#666666">Percent right, on the same {len(sc.songs())} songs (chord shape: those in standard tuning)</text>']
+           f'<text x="{edge + 12}" y="{edge + 14}" font-size="13" fill="#666666">Percent right, up to 0.1.7 on the same {OLD} songs (chord shape: those in standard tuning)</text>']
     for i, (metric, name) in enumerate(SHOWN.items()):
         x0, y0 = edge + i % columns * wide + 12, edge + 30 + i // columns * high
         points = [(k, got[v, metric]) for k, v in enumerate(versions) if (v, metric) in got]

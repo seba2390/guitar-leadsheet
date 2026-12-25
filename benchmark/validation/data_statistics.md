@@ -4,152 +4,146 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 These songs choose between versions, settings and models. No model learns from them. [The benchmark's README](../README.md) explains the splits.
 
-**44 songs** by 39 artists. What they are like is read from their tabs.
+**6 songs** by 4 artists. What they are like is read from their tabs.
 
 ## Genre
 
 | Genre | Songs | Share |
 | --- | --- | --- |
-| Classic rock | 6 | 14% |
-| Alternative & indie | 2 | 5% |
-| Metal | 5 | 11% |
-| Punk & emo | 4 | 9% |
-| Pop | 2 | 5% |
-| Folk & singer-songwriter | 5 | 11% |
-| Country | 4 | 9% |
-| Blues | 3 | 7% |
-| Soul, funk & disco | 1 | 2% |
-| Jazz & standards | 1 | 2% |
-| Reggae & ska | 7 | 16% |
-| Latin | 4 | 9% |
+| Classic rock | 1 | 17% |
+| Alternative & indie | 0 | 0% |
+| Metal | 0 | 0% |
+| Punk & emo | 0 | 0% |
+| Pop | 0 | 0% |
+| Folk & singer-songwriter | 0 | 0% |
+| Country | 1 | 17% |
+| Blues | 4 | 67% |
+| Soul, funk & disco | 0 | 0% |
+| Jazz & standards | 0 | 0% |
+| Reggae & ska | 0 | 0% |
+| Latin | 0 | 0% |
 
 ## Time signature
 
 | Time signature | Songs | Share |
 | --- | --- | --- |
-| 4/4 | 28 | 64% |
+| 4/4 | 4 | 67% |
 | 2/4 | 0 | 0% |
 | 2/2 | 0 | 0% |
-| 3/4 | 2 | 5% |
-| 6/8 | 4 | 9% |
+| 3/4 | 1 | 17% |
+| 6/8 | 1 | 17% |
 | 9/8 | 0 | 0% |
-| 12/8 | 3 | 7% |
+| 12/8 | 0 | 0% |
 | 5/4 | 0 | 0% |
-| 7/4 | 1 | 2% |
+| 7/4 | 0 | 0% |
 | 7/8 | 0 | 0% |
-| changes within the song | 6 | 14% |
+| changes within the song | 0 | 0% |
 
 ## Key
 
 | Key | Songs | Share |
 | --- | --- | --- |
-| C major | 4 | 9% |
-| C# major | 1 | 2% |
-| D major | 2 | 5% |
-| D# major | 3 | 7% |
-| E major | 3 | 7% |
-| F major | 2 | 5% |
-| F# major | 2 | 5% |
-| G major | 2 | 5% |
+| C major | 0 | 0% |
+| C# major | 0 | 0% |
+| D major | 0 | 0% |
+| D# major | 2 | 33% |
+| E major | 0 | 0% |
+| F major | 0 | 0% |
+| F# major | 1 | 17% |
+| G major | 0 | 0% |
 | G# major | 0 | 0% |
-| A major | 3 | 7% |
+| A major | 1 | 17% |
 | A# major | 0 | 0% |
-| B major | 2 | 5% |
+| B major | 0 | 0% |
 | C minor | 0 | 0% |
-| C# minor | 2 | 5% |
-| D minor | 2 | 5% |
-| D# minor | 1 | 2% |
+| C# minor | 2 | 33% |
+| D minor | 0 | 0% |
+| D# minor | 0 | 0% |
 | E minor | 0 | 0% |
-| F minor | 2 | 5% |
-| F# minor | 5 | 11% |
-| G minor | 1 | 2% |
-| G# minor | 3 | 7% |
-| A minor | 3 | 7% |
-| A# minor | 1 | 2% |
+| F minor | 0 | 0% |
+| F# minor | 0 | 0% |
+| G minor | 0 | 0% |
+| G# minor | 0 | 0% |
+| A minor | 0 | 0% |
+| A# minor | 0 | 0% |
 | B minor | 0 | 0% |
 
 ## Mode
 
 | Mode | Songs | Share |
 | --- | --- | --- |
-| major | 24 | 55% |
-| minor | 20 | 45% |
+| major | 4 | 67% |
+| minor | 2 | 33% |
 
 ## Tempo (BPM)
 
 | Tempo (BPM) | Songs | Share |
 | --- | --- | --- |
-| under 70 | 9 | 20% |
-| 70-89 | 7 | 16% |
-| 90-109 | 7 | 16% |
-| 110-139 | 13 | 30% |
-| 140 and up | 8 | 18% |
+| under 70 | 2 | 33% |
+| 70-89 | 0 | 0% |
+| 90-109 | 0 | 0% |
+| 110-139 | 3 | 50% |
+| 140 and up | 1 | 17% |
 
 ## Tuning
 
 | Tuning | Songs | Share |
 | --- | --- | --- |
-| standard | 30 | 68% |
-| half-step down | 5 | 11% |
+| standard | 1 | 17% |
+| half-step down | 4 | 67% |
 | whole-step down | 0 | 0% |
-| lower | 1 | 2% |
-| drop | 5 | 11% |
-| open/other | 2 | 5% |
-| 7 or 8 strings | 1 | 2% |
+| lower | 1 | 17% |
+| drop | 0 | 0% |
+| open/other | 0 | 0% |
+| 7 or 8 strings | 0 | 0% |
 
 ## Capo
 
 | Capo | Songs | Share |
 | --- | --- | --- |
-| no | 35 | 80% |
-| yes | 9 | 20% |
+| no | 6 | 100% |
+| yes | 0 | 0% |
 
 ## Released
 
 | Released | Songs | Share |
 | --- | --- | --- |
-| before 1960 | 1 | 2% |
-| 1960s | 4 | 9% |
-| 1970s | 7 | 16% |
-| 1980s | 10 | 23% |
-| 1990s | 6 | 14% |
-| 2000s | 10 | 23% |
-| 2010s | 4 | 9% |
-| 2020s | 1 | 2% |
-| not known | 1 | 2% |
+| 1960s | 1 | 17% |
+| 1980s | 4 | 67% |
+| 2000s | 1 | 17% |
 
 ## Tuning and capo
 
 | Tuning and capo | Songs | Share |
 | --- | --- | --- |
-| standard tuning, no capo | 22 | 50% |
-| standard tuning, capo | 8 | 18% |
-| another tuning, no capo | 13 | 30% |
-| another tuning, capo | 1 | 2% |
+| standard tuning, no capo | 1 | 17% |
+| standard tuning, capo | 0 | 0% |
+| another tuning, no capo | 5 | 83% |
+| another tuning, capo | 0 | 0% |
 
 ## Can't be scored
 
 | Can't be scored | Songs | Share |
 | --- | --- | --- |
-| nothing: all of it can | 39 | 89% |
+| nothing: all of it can | 5 | 83% |
 | key | 0 | 0% |
-| chords | 5 | 11% |
+| chords | 1 | 17% |
 | key and chords | 0 | 0% |
 
 ## Genre and time signature
 
 | Genre | 4/4 | 3/4 | 6/8, 9/8, 12/8 | odd or changing | All |
 | --- | --- | --- | --- | --- | --- |
-| Classic rock | 2 | 0 | 3 | 1 | 6 |
-| Alternative & indie | 1 | 0 | 0 | 1 | 2 |
-| Metal | 1 | 0 | 0 | 4 | 5 |
-| Punk & emo | 2 | 0 | 2 | 0 | 4 |
-| Pop | 2 | 0 | 0 | 0 | 2 |
-| Folk & singer-songwriter | 3 | 1 | 1 | 0 | 5 |
-| Country | 3 | 1 | 0 | 0 | 4 |
-| Blues | 2 | 0 | 1 | 0 | 3 |
-| Soul, funk & disco | 1 | 0 | 0 | 0 | 1 |
-| Jazz & standards | 1 | 0 | 0 | 0 | 1 |
-| Reggae & ska | 7 | 0 | 0 | 0 | 7 |
-| Latin | 3 | 0 | 0 | 1 | 4 |
-| **All** | 28 | 2 | 7 | 7 | 44 |
+| Classic rock | 1 | 0 | 0 | 0 | 1 |
+| Alternative & indie | 0 | 0 | 0 | 0 | 0 |
+| Metal | 0 | 0 | 0 | 0 | 0 |
+| Punk & emo | 0 | 0 | 0 | 0 | 0 |
+| Pop | 0 | 0 | 0 | 0 | 0 |
+| Folk & singer-songwriter | 0 | 0 | 0 | 0 | 0 |
+| Country | 0 | 1 | 0 | 0 | 1 |
+| Blues | 3 | 0 | 1 | 0 | 4 |
+| Soul, funk & disco | 0 | 0 | 0 | 0 | 0 |
+| Jazz & standards | 0 | 0 | 0 | 0 | 0 |
+| Reggae & ska | 0 | 0 | 0 | 0 | 0 |
+| Latin | 0 | 0 | 0 | 0 | 0 |
+| **All** | 4 | 1 | 1 | 0 | 6 |

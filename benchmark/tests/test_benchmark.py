@@ -32,7 +32,7 @@ class Benchmark(unittest.TestCase):
     def test_saving_keeps_everything(self):
         with tempfile.TemporaryDirectory() as d:
             catalog.save(self.songs, Path(d) / "songs.csv")
-            self.assertEqual(catalog.load(Path(d) / "songs.csv"), self.songs)
+            self.assertEqual(catalog.listed(Path(d) / "songs.csv"), self.songs)
 
     def test_every_song_has_been_taken_in(self):
         self.assertEqual([s.id for s in self.songs if s.traits != "file"], [])

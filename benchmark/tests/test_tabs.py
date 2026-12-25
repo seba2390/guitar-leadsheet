@@ -217,7 +217,7 @@ class Tabs(unittest.TestCase):
         self.assertEqual(sorted(f.name for f in data.iterdir()), sorted([f"{some[0].id}.gp", f"{some[0].id}.json", "no-guitar"]))
 
     def test_recordings(self):
-        song = next(s for s in catalog.load() if s.id == "eagles-hotel-california")
+        song = next(s for s in catalog.waiting() + catalog.load() if s.id == "eagles-hotel-california")
         gp(self.dir / f"{song.id}.gp", [("4/4", "", 0, [G])] * 25)  # 100 seconds
         def video(i, title, seconds, channel="Eagles"):
             return {"id": i, "title": title, "channel": channel, "duration": seconds}

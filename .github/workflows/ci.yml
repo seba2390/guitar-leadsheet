@@ -66,8 +66,7 @@ jobs:
           python-version: "3.11"
       - run: python -m compileall -q leadsheet
 
-  # The checklist every song must pass (benchmark/admission/README.md). Once songs.csv holds only songs that passed,
-  # add: python -m benchmark check
+  # Every song in the benchmark must have passed the checklist (benchmark/admission/README.md).
   songs:
     name: the songs' checklist
     runs-on: ubuntu-latest
@@ -77,6 +76,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q numpy
+      - run: python -m benchmark check
       - run: python -m unittest benchmark.admission.tests.test_admission
 
   # Installs the engine the way the app does on first launch (Ubuntu 24.04, Python 3.12) and

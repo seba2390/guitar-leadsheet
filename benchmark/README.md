@@ -9,7 +9,7 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `passes.csv` | What the [checklist](admission/README.md) measured of every song. A song without a valid pass can't be used. |
 | `waiting.csv` | Songs that failed it, as in `songs.csv`. A better file brings them back. |
 | `scores.csv` | What each version scored: date, version, metric, value. |
-| `progress.txt` | The 91 train and validation songs those scores are the means of. Always the same, so that versions compare. |
+| `progress.txt` | The train and validation songs that versions are scored on from now on: those that passed the checklist on 2026-12-25. **The scores up to 0.1.7 are the means of 91 other songs, 77 of which failed it, so they don't compare with later ones.** |
 | `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |

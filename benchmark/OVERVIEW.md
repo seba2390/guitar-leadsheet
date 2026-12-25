@@ -2,98 +2,97 @@
 
 Written by `python -m benchmark overview`; don't edit it by hand.
 
-**425 songs** by 310 artists: 169 train, 44 validation, 212 test. What they are like is read from their tabs.
+**76 songs** by 70 artists: 33 train, 6 validation, 37 test. What they are like is read from their tabs.
 
 ## Genre and time signature
 
 | Genre | 4/4 | 3/4 | 6/8, 9/8, 12/8 | odd or changing | All |
 | --- | --- | --- | --- | --- | --- |
-| Classic rock | 45 | 2 | 8 | 16 | 71 |
-| Alternative & indie | 17 | 2 | 5 | 13 | 37 |
-| Metal | 19 | 2 | 1 | 15 | 37 |
-| Punk & emo | 29 | 1 | 3 | 3 | 36 |
-| Pop | 12 | 1 | 8 | 4 | 25 |
-| Folk & singer-songwriter | 20 | 4 | 8 | 2 | 34 |
-| Country | 17 | 6 | 8 | 4 | 35 |
-| Blues | 21 | 0 | 10 | 3 | 34 |
-| Soul, funk & disco | 15 | 0 | 9 | 0 | 24 |
-| Jazz & standards | 11 | 5 | 2 | 2 | 20 |
-| Reggae & ska | 32 | 0 | 0 | 0 | 32 |
-| Latin | 22 | 2 | 14 | 2 | 40 |
-| **All** | 260 | 25 | 76 | 64 | 425 |
+| Classic rock | 5 | 0 | 0 | 1 | 6 |
+| Alternative & indie | 1 | 0 | 1 | 0 | 2 |
+| Metal | 0 | 0 | 0 | 0 | 0 |
+| Punk & emo | 3 | 1 | 0 | 0 | 4 |
+| Pop | 3 | 1 | 0 | 2 | 6 |
+| Folk & singer-songwriter | 8 | 1 | 2 | 0 | 11 |
+| Country | 2 | 2 | 1 | 1 | 6 |
+| Blues | 11 | 0 | 4 | 0 | 15 |
+| Soul, funk & disco | 4 | 0 | 4 | 0 | 8 |
+| Jazz & standards | 6 | 3 | 1 | 0 | 10 |
+| Reggae & ska | 5 | 0 | 0 | 0 | 5 |
+| Latin | 2 | 0 | 1 | 0 | 3 |
+| **All** | 50 | 8 | 14 | 4 | 76 |
 
 ## Mode
 
 | Mode | Songs | Share | Train | Validation | Test |
 | --- | --- | --- | --- | --- | --- |
-| major | 218 | 51% | 89 | 24 | 105 |
-| minor | 207 | 49% | 80 | 20 | 107 |
+| major | 51 | 67% | 22 | 4 | 25 |
+| minor | 25 | 33% | 11 | 2 | 12 |
 
 ## Tonic
 
 | Tonic | Songs | Share | Train | Validation | Test |
 | --- | --- | --- | --- | --- | --- |
-| C | 35 | 8% | 8 | 4 | 23 |
-| C# | 35 | 8% | 17 | 3 | 15 |
-| D | 48 | 11% | 21 | 4 | 23 |
-| D# | 41 | 10% | 12 | 4 | 25 |
-| E | 44 | 10% | 18 | 3 | 23 |
-| F | 22 | 5% | 7 | 4 | 11 |
-| F# | 28 | 7% | 8 | 7 | 13 |
-| G | 42 | 10% | 15 | 3 | 24 |
-| G# | 23 | 5% | 14 | 3 | 6 |
-| A | 44 | 10% | 20 | 6 | 18 |
-| A# | 25 | 6% | 13 | 1 | 11 |
-| B | 38 | 9% | 16 | 2 | 20 |
+| C | 7 | 9% | 3 | 0 | 4 |
+| C# | 7 | 9% | 2 | 2 | 3 |
+| D | 9 | 12% | 2 | 0 | 7 |
+| D# | 6 | 8% | 2 | 2 | 2 |
+| E | 7 | 9% | 4 | 0 | 3 |
+| F | 4 | 5% | 2 | 0 | 2 |
+| F# | 5 | 7% | 2 | 1 | 2 |
+| G | 16 | 21% | 7 | 0 | 9 |
+| G# | 1 | 1% | 1 | 0 | 0 |
+| A | 7 | 9% | 3 | 1 | 3 |
+| A# | 6 | 8% | 5 | 0 | 1 |
+| B | 1 | 1% | 0 | 0 | 1 |
 
 ## Tempo (BPM)
 
 | Tempo (BPM) | Songs | Share | Train | Validation | Test |
 | --- | --- | --- | --- | --- | --- |
-| under 70 | 82 | 19% | 30 | 9 | 43 |
-| 70-89 | 87 | 20% | 40 | 7 | 40 |
-| 90-109 | 75 | 18% | 32 | 7 | 36 |
-| 110-139 | 96 | 23% | 28 | 13 | 55 |
-| 140 and up | 85 | 20% | 39 | 8 | 38 |
+| under 70 | 19 | 25% | 8 | 2 | 9 |
+| 70-89 | 16 | 21% | 12 | 0 | 4 |
+| 90-109 | 13 | 17% | 5 | 0 | 8 |
+| 110-139 | 14 | 18% | 2 | 3 | 9 |
+| 140 and up | 14 | 18% | 6 | 1 | 7 |
 
 ## Tuning
 
 | Tuning | Songs | Share | Train | Validation | Test |
 | --- | --- | --- | --- | --- | --- |
-| standard | 272 | 64% | 110 | 30 | 132 |
-| half-step down | 48 | 11% | 18 | 5 | 25 |
-| whole-step down | 10 | 2% | 6 | 0 | 4 |
-| lower | 9 | 2% | 4 | 1 | 4 |
-| drop | 44 | 10% | 12 | 5 | 27 |
-| open/other | 38 | 9% | 17 | 2 | 19 |
-| 7 or 8 strings | 4 | 1% | 2 | 1 | 1 |
+| standard | 47 | 62% | 20 | 1 | 26 |
+| half-step down | 8 | 11% | 3 | 4 | 1 |
+| whole-step down | 1 | 1% | 0 | 0 | 1 |
+| lower | 2 | 3% | 1 | 1 | 0 |
+| drop | 5 | 7% | 1 | 0 | 4 |
+| open/other | 13 | 17% | 8 | 0 | 5 |
+| 7 or 8 strings | 0 | 0% | 0 | 0 | 0 |
 
 ## Capo
 
 | Capo | Songs | Share | Train | Validation | Test |
 | --- | --- | --- | --- | --- | --- |
-| no | 353 | 83% | 139 | 35 | 179 |
-| yes | 72 | 17% | 30 | 9 | 33 |
+| no | 63 | 83% | 26 | 6 | 31 |
+| yes | 13 | 17% | 7 | 0 | 6 |
 
 ## Released
 
 | Released | Songs | Share | Train | Validation | Test |
 | --- | --- | --- | --- | --- | --- |
-| before 1960 | 16 | 4% | 7 | 1 | 8 |
-| 1960s | 45 | 11% | 18 | 4 | 23 |
-| 1970s | 77 | 18% | 31 | 7 | 39 |
-| 1980s | 53 | 12% | 22 | 10 | 21 |
-| 1990s | 64 | 15% | 22 | 6 | 36 |
-| 2000s | 72 | 17% | 26 | 10 | 36 |
-| 2010s | 55 | 13% | 23 | 4 | 28 |
-| 2020s | 40 | 9% | 19 | 1 | 20 |
-| not known | 3 | 1% | 1 | 1 | 1 |
+| before 1960 | 7 | 9% | 4 | 0 | 3 |
+| 1960s | 17 | 22% | 9 | 1 | 7 |
+| 1970s | 14 | 18% | 5 | 0 | 9 |
+| 1980s | 10 | 13% | 4 | 4 | 2 |
+| 1990s | 5 | 7% | 1 | 0 | 4 |
+| 2000s | 10 | 13% | 5 | 1 | 4 |
+| 2010s | 7 | 9% | 3 | 0 | 4 |
+| 2020s | 6 | 8% | 2 | 0 | 4 |
 
 # Scores by version
 
 ![Scores by version](progress.svg)
 
-In percent, higher is better, always on the same 91 train and validation songs. A version that isn't here scores as the one before it.
+In percent, higher is better, on the same 91 train and validation songs up to 0.1.7, which are no longer all in the benchmark, and on the 39 of progress.txt after it. A version that isn't here scores as the one before it.
 
 |  | 0.1.3 | 0.1.4 | 0.1.7 |
 | --- | --- | --- | --- |
