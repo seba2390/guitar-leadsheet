@@ -1,77 +1,82 @@
 id,artist,title,genre,year,meter,key,bpm,tuning,capo,split,traits,unscored,part
-bob-seger-the-silver-bullet-band-turn-the-page,Bob Seger the Silver Bullet Band,Turn the Page,rock,1973,4/4,E minor,79,drop,no,train,file,,extra
-elvis-presley-suspicious-minds,Elvis Presley,Suspicious Minds,rock,1969,4/4,G major,118,standard,no,test,file,chords,even
-john-lennon-jealous-guy,John Lennon,Jealous Guy,rock,1971,4/4,G major,66,standard,no,test,file,chords,extra
-led-zeppelin-the-crunge,Led Zeppelin,The Crunge,rock,1973,mixed,A major,111,standard,no,test,file,,even
-the-beatles-here-comes-the-sun,The Beatles,Here Comes the Sun,rock,1969,4/4,A major,129,standard,yes,test,file,,even
-van-halen-panama,Van Halen,Panama,rock,1984,4/4,Eb major,141,half-step down,no,validation,file,,even
-linkin-park-from-the-inside,Linkin Park,From the Inside,alt,2003,6/8,C# minor,63,drop,no,test,file,,even
-queens-of-the-stone-age-no-one-knows,Queens of the Stone Age,No One Knows,alt,2002,4/4,C minor,171,lower,no,train,file,,even
-billy-talent-viking-death-march,Billy Talent,Viking Death March,punk,2012,4/4,G minor,145,drop,no,test,file,,even
-dashboard-confessional-screaming-infidelities,Dashboard Confessional,Screaming Infidelities,punk,2000,4/4,C# major,71,open/other,no,train,file,,even
-green-day-basket-case,Green Day,Basket Case,punk,1994,4/4,Eb major,174,half-step down,no,test,file,,even
-the-dubliners-the-wild-rover,The Dubliners,The Wild Rover,punk,1964,3/4,G major,158,standard,no,test,file,,even
+adrianne-lenker-not-a-lot-just-forever,Adrianne Lenker,Not a Lot Just Forever,folk,2020,4/4,C# major,91,open/other,no,test,file,,even
+aretha-franklin-i-say-a-little-prayer,Aretha Franklin,I Say a Little Prayer,soul,1968,4/4,F# minor,133,standard,no,test,file,chords,even
+astor-piazzolla-libertango,Astor Piazzolla,Libertango,latin,1974,4/4,A minor,139,standard,no,train,file,chords,even
+bill-monroe-blue-moon-of-kentucky,Bill Monroe,Blue Moon of Kentucky,country,1946,mixed,C major,119,standard,no,test,file,,even
 billy-joel-piano-man,Billy Joel,Piano Man,pop,1973,3/4,C major,175,standard,no,test,file,chords,even
-harry-styles-sweet-creature,Harry Styles,Sweet Creature,pop,2017,4/4,G major,105,standard,no,test,file,,even
-hozier-take-me-to-church,Hozier,Take Me to Church,pop,2013,mixed,E minor,63,standard,no,test,file,chords,even
-nf-fear,Nf,Fear,pop,2025,mixed,E minor,95,standard,no,test,file,chords,even
-outkast-hey-ya,OutKast,Hey Ya,pop,2003,4/4,G major,160,standard,no,train,file,,even
-adrianne-lenker-not-a-lot-just-forever,Adrianne Lenker,Not a Lot Just Forever,folk,2020,4/4,C# major,92,open/other,no,test,file,,even
+billy-talent-viking-death-march,Billy Talent,Viking Death March,punk,2012,4/4,G minor,145,drop,no,test,file,,even
+blind-blake-police-dog-blues,Blind Blake,Police Dog Blues,blues,1929,4/4,E major,180,open/other,no,train,file,,even
+blind-willie-johnson-dark-was-the-night-cold-was-the-ground,Blind Willie Johnson,Dark Was the Night Cold Was the Ground,blues,1927,4/4,D major,71,open/other,no,train,file,chords,even
 bob-dylan-masters-of-war,Bob Dylan,Masters of War,folk,1963,6/8,F minor,55,standard,yes,train,file,,even
 bob-dylan-one-more-cup-of-coffee,Bob Dylan,One More Cup of Coffee,folk,1976,4/4,A minor,70,standard,no,train,file,,even
+bob-seger-the-silver-bullet-band-turn-the-page,Bob Seger the Silver Bullet Band,Turn the Page,rock,1973,4/4,E minor,79,drop,no,train,file,,extra
+boyz-ii-men-end-of-the-road,Boyz II Men,End of the Road,soul,1992,12/8,Eb major,49,standard,no,test,file,,even
+cake-sad-songs-and-waltzes,Cake,Sad Songs and Waltzes,country,2001,3/4,A major,111,standard,no,validation,file,,even
 cat-stevens-yusuf-islam-morning-has-broken,Cat Stevens (Yusuf Islam),Morning Has Broken,folk,1971,3/4,D major,134,standard,no,test,file,,even
+chris-stapleton-either-way,Chris Stapleton,Either Way,country,2017,4/4,D major,64,drop,yes,test,file,,even
+damian-marley-welcome-to-jamrock,Damian Marley,Welcome to Jamrock,reggae,2005,4/4,G minor,77,standard,no,test,file,,even
+dangelo-unshaken,D'Angelo,Unshaken,soul,2019,4/4,G minor,80,standard,no,train,file,,even
+dashboard-confessional-screaming-infidelities,Dashboard Confessional,Screaming Infidelities,punk,2000,4/4,C# major,71,open/other,no,train,file,,even
+dean-martin-thats-amore,Dean Martin,That's Amore,jazz,1953,3/4,Bb major,157,standard,no,test,file,key,even
+doc-watson-deep-river-blues,Doc Watson,Deep River Blues,country,1964,2/2,F major,190,standard,yes,train,file,,even
+elvis-presley-suspicious-minds,Elvis Presley,Suspicious Minds,rock,1969,4/4,G major,118,standard,no,test,file,chords,even
+frank-sinatra-moon-river,Frank Sinatra,Moon River,jazz,1964,3/4,C major,72,standard,no,train,file,,even
+frank-sinatra-thats-life,Frank Sinatra,That's Life,jazz,1966,4/4,G major,74,standard,no,train,file,chords,even
+fuerza-regida-coqueta,Fuerza Regida,Coqueta,latin,2024,4/4,E major,79,standard,no,train,file,chords,even
+george-thorogood-the-destroyers-bad-to-the-bone,George Thorogood the Destroyers,Bad to the Bone,blues,1982,12/8,G major,99,open/other,no,train,file,chords,even
+green-day-basket-case,Green Day,Basket Case,punk,1994,4/4,Eb major,174,half-step down,no,test,file,,even
+grover-washington-jr-just-the-two-of-us,Grover Washington Jr,Just the Two of Us,jazz,1980,4/4,F minor,95,standard,no,test,file,chords,even
+harry-styles-sweet-creature,Harry Styles,Sweet Creature,pop,2017,4/4,G major,105,standard,no,test,file,,even
+hozier-take-me-to-church,Hozier,Take Me to Church,pop,2013,mixed,E minor,63,standard,no,test,file,chords,even
+james-arthur-say-you-wont-let-go,James Arthur,Say You Won't Let Go,pop,2016,4/4,Bb major,94,standard,yes,train,file,,even
+james-brown-its-a-mans-mans-mans-world,James Brown,It's a Mans Mans Mans World,soul,1966,12/8,Eb minor,53,standard,no,train,file,,even
+jimi-hendrix-angel,Jimi Hendrix,Angel,blues,1971,4/4,Eb major,66,half-step down,no,train,file,,even
+jimi-hendrix-red-house,Jimi Hendrix,Red House,blues,1967,12/8,Bb minor,65,half-step down,no,train,file,,even
+jimmy-cliff-many-rivers-to-cross,Jimmy Cliff,Many Rivers to Cross,reggae,1969,4/4,F major,68,standard,no,test,file,chords,even
 john-butler-trio-ocean,John Butler Trio,Ocean,folk,1998,4/4,D major,73,open/other,yes,test,file,,even
+john-lennon-jealous-guy,John Lennon,Jealous Guy,rock,1971,4/4,G major,66,standard,no,test,file,chords,extra
 john-martyn-may-you-never,John Martyn,May You Never,folk,1973,4/4,D major,125,drop,yes,test,file,,even
 joni-mitchell-both-sides-now,Joni Mitchell,Both Sides Now,folk,1969,4/4,F# major,98,open/other,yes,train,file,,even
-leonard-cohen-the-partisan,Leonard Cohen,The Partisan,folk,1969,4/4,G minor,90,whole-step down,no,test,file,,even
-mumford-sons-white-blank-page,Mumford & Sons,White Blank Page,folk,2009,6/8,F# minor,81,standard,yes,test,file,chords,even
-passenger-let-her-go,Passenger,Let Her Go,folk,2012,4/4,E minor,76,standard,yes,train,file,chords,even
-bill-monroe-blue-moon-of-kentucky,Bill Monroe,Blue Moon of Kentucky,country,1946,mixed,C major,119,standard,no,test,file,,even
-cake-sad-songs-and-waltzes,Cake,Sad Songs and Waltzes,country,2001,3/4,A major,111,standard,no,validation,file,,even
-chris-stapleton-either-way,Chris Stapleton,Either Way,country,2017,4/4,D major,65,drop,yes,test,file,,even
-doc-watson-deep-river-blues,Doc Watson,Deep River Blues,country,1964,2/2,F major,190,standard,yes,train,file,,even
-zach-bryan-something-in-the-orange,Zach Bryan,Something in the Orange,country,2022,6/8,E minor,56,standard,no,test,file,chords,even
-blind-willie-johnson-dark-was-the-night-cold-was-the-ground,Blind Willie Johnson,Dark Was the Night Cold Was the Ground,blues,1927,4/4,D major,71,open/other,no,train,file,chords,even
-george-thorogood-the-destroyers-bad-to-the-bone,George Thorogood the Destroyers,Bad to the Bone,blues,1982,12/8,G major,99,open/other,no,train,file,chords,even
-jimi-hendrix-angel,Jimi Hendrix,Angel,blues,1971,4/4,Eb major,66,half-step down,no,train,file,,even
-jimi-hendrix-red-house,Jimi Hendrix,Red House,blues,1967,12/8,Bb minor,67,half-step down,no,train,file,,even
+julie-london-cry-me-a-river,Julie London,Cry Me a River,jazz,1955,4/4,G major,65,standard,no,train,file,,even
 keb-mo-am-i-wrong,Keb' Mo',Am I Wrong,blues,1994,4/4,G major,112,open/other,no,test,file,chords,even
+laufey-the-christmas-waltz,Laufey,The Christmas Waltz,jazz,2021,3/4,B major,108,standard,no,train,file,chords,even
+led-zeppelin-in-my-time-of-dying,Led Zeppelin,In My Time of Dying,blues,1975,4/4,A major,101,open/other,no,test,file,,even
+led-zeppelin-the-crunge,Led Zeppelin,The Crunge,rock,1973,mixed,A major,111,standard,no,test,file,,even
+leonard-cohen-the-partisan,Leonard Cohen,The Partisan,folk,1969,4/4,G minor,90,whole-step down,no,test,file,,even
+linkin-park-from-the-inside,Linkin Park,From the Inside,alt,2003,6/8,C# minor,63,drop,no,test,file,,even
+mumford-sons-white-blank-page,Mumford & Sons,White Blank Page,folk,2009,6/8,F# minor,81,standard,yes,test,file,chords,even
+musical-youth-pass-the-dutchie,Musical Youth,Pass the Dutchie,reggae,1982,4/4,C major,150,standard,no,test,file,,even
+nf-fear,Nf,Fear,pop,2025,mixed,E minor,95,standard,no,test,file,chords,even
+nick-drake-from-the-morning,Nick Drake,From the Morning,folk,1972,4/4,C major,107,open/other,yes,train,file,,even
+norah-jones-turn-me-on,Norah Jones,Turn Me on,jazz,2002,12/8,Bb major,54,standard,no,train,file,chords,even
+omar-apollo-en-el-olvido,Omar Apollo,En El Olvido,latin,2022,6/8,G major,57,standard,no,train,file,,even
+otis-redding-these-arms-of-mine,Otis Redding,These Arms of Mine,soul,1962,6/8,Bb major,59,standard,no,train,file,,even
+outkast-hey-ya,OutKast,Hey Ya,pop,2003,4/4,G major,159,standard,no,train,file,,even
+passenger-let-her-go,Passenger,Let Her Go,folk,2012,4/4,E minor,76,standard,yes,train,file,chords,even
+pat-metheny-bright-size-life,Pat Metheny,Bright Size Life,jazz,1976,4/4,D major,167,standard,no,test,file,,even
+percy-sledge-when-a-man-loves-a-woman,Percy Sledge,When a Man Loves a Woman,soul,1966,6/8,Db major,63,standard,no,test,file,,even
+queens-of-the-stone-age-no-one-knows,Queens of the Stone Age,No One Knows,alt,2002,4/4,C minor,170,lower,no,train,file,,even
 r-l-burnside-goin-down-south,R.L. Burnside,Goin Down South,blues,1968,4/4,C# minor,130,lower,no,validation,file,chords,even
+randy-travis-amazing-grace,Randy Travis,Amazing Grace,country,2003,3/4,C major,60,standard,no,test,file,,even
 robert-johnson-love-in-vain,Robert Johnson,Love in Vain,blues,1937,12/8,Ab major,87,standard,yes,train,file,,even
+sade-your-love-is-king,Sade,Your Love Is King,soul,1984,4/4,A major,90,standard,no,train,file,chords,even
 seasick-steve-walkin-man,Seasick Steve,Walkin Man,blues,2008,4/4,D major,82,open/other,no,train,file,chords,even
 skip-james-hard-time-killing-floor-blues,Skip James,Hard Time Killing Floor Blues,blues,1931,4/4,D minor,97,open/other,no,test,file,,even
 son-house-death-letter,Son House,Death Letter,blues,1965,4/4,G major,115,open/other,no,train,file,,even
 stevie-ray-vaughan-double-trouble-dirty-pool,Stevie Ray Vaughan Double Trouble,Dirty Pool,blues,1983,6/8,C# minor,49,half-step down,no,validation,file,,even
 stevie-ray-vaughan-double-trouble-pride-and-joy,Stevie Ray Vaughan Double Trouble,Pride and Joy,blues,1983,4/4,Eb major,122,half-step down,no,validation,file,,even
 stevie-ray-vaughan-double-trouble-riviera-paradise,Stevie Ray Vaughan Double Trouble,Riviera Paradise,blues,1989,4/4,Gb major,58,half-step down,no,validation,file,,even
-aretha-franklin-i-say-a-little-prayer,Aretha Franklin,I Say a Little Prayer,soul,1968,4/4,F# minor,133,standard,no,test,file,chords,even
-boyz-ii-men-end-of-the-road,Boyz II Men,End of the Road,soul,1992,12/8,Eb major,49,standard,no,test,file,,even
-dangelo-unshaken,D'Angelo,Unshaken,soul,2019,4/4,G minor,80,standard,no,train,file,,even
-james-brown-its-a-mans-mans-mans-world,James Brown,It's a Mans Mans Mans World,soul,1966,12/8,Eb minor,53,standard,no,train,file,,even
-otis-redding-these-arms-of-mine,Otis Redding,These Arms of Mine,soul,1962,6/8,Bb major,59,standard,no,train,file,,even
-percy-sledge-when-a-man-loves-a-woman,Percy Sledge,When a Man Loves a Woman,soul,1966,6/8,Db major,63,standard,no,test,file,,even
-sade-your-love-is-king,Sade,Your Love Is King,soul,1984,4/4,A major,90,standard,no,train,file,chords,even
 stevie-wonder-part-time-lover,Stevie Wonder,Part Time Lover,soul,1985,4/4,Bb minor,175,half-step down,no,train,file,chords,even
-dean-martin-thats-amore,Dean Martin,That's Amore,jazz,1953,3/4,Bb major,157,standard,no,test,file,key,even
-frank-sinatra-moon-river,Frank Sinatra,Moon River,jazz,1964,3/4,C major,72,standard,no,train,file,,even
-frank-sinatra-thats-life,Frank Sinatra,That's Life,jazz,1966,4/4,G major,74,standard,no,train,file,chords,even
-grover-washington-jr-just-the-two-of-us,Grover Washington Jr,Just the Two of Us,jazz,1980,4/4,F minor,95,standard,no,test,file,chords,even
-julie-london-cry-me-a-river,Julie London,Cry Me a River,jazz,1955,4/4,G major,65,standard,no,train,file,,even
-laufey-the-christmas-waltz,Laufey,The Christmas Waltz,jazz,2021,3/4,B major,108,standard,no,test,file,chords,even
-norah-jones-turn-me-on,Norah Jones,Turn Me on,jazz,2002,12/8,Bb major,54,standard,no,train,file,chords,even
-pat-metheny-bright-size-life,Pat Metheny,Bright Size Life,jazz,1976,4/4,D major,167,standard,no,test,file,,even
 sting-shape-of-my-heart,Sting,Shape of My Heart,jazz,1993,2/2,F# minor,164,standard,no,train,file,,even
-tom-waits-i-hope-that-i-dont-fall-in-love-with-you,Tom Waits,I Hope That I Don't Fall in Love with You,jazz,1973,4/4,D major,77,standard,yes,test,file,,even
-damian-marley-welcome-to-jamrock,Damian Marley,Welcome to Jamrock,reggae,2005,4/4,G minor,77,standard,no,test,file,,even
-jimmy-cliff-many-rivers-to-cross,Jimmy Cliff,Many Rivers to Cross,reggae,1969,4/4,F major,68,standard,no,test,file,chords,even
-musical-youth-pass-the-dutchie,Musical Youth,Pass the Dutchie,reggae,1982,4/4,C major,152,standard,no,test,file,,even
+the-beatles-here-comes-the-sun,The Beatles,Here Comes the Sun,rock,1969,4/4,A major,129,standard,yes,test,file,,even
+the-dubliners-the-wild-rover,The Dubliners,The Wild Rover,punk,1964,3/4,G major,158,standard,no,test,file,,even
 the-police-roxanne,The Police,Roxanne,reggae,1978,4/4,G minor,134,standard,no,test,file,chords,even
+the-tallest-man-on-earth-king-of-spain,The Tallest Man On Earth,King Of Spain,folk,2010,4/4,Ab major,131,open/other,yes,train,file,,even
+tom-waits-i-hope-that-i-dont-fall-in-love-with-you,Tom Waits,I Hope That I Don't Fall in Love with You,jazz,1973,4/4,D major,77,standard,yes,test,file,,even
 ub40-red-red-wine,UB40,Red Red Wine,reggae,1983,4/4,C# major,89,standard,no,train,file,chords,even
-astor-piazzolla-libertango,Astor Piazzolla,Libertango,latin,1974,4/4,A minor,139,standard,no,train,file,chords,even
-fuerza-regida-coqueta,Fuerza Regida,Coqueta,latin,2024,4/4,E major,79,standard,no,train,file,chords,even
-omar-apollo-en-el-olvido,Omar Apollo,En El Olvido,latin,2022,6/8,G major,57,standard,no,train,file,,even
-nick-drake-from-the-morning,Nick Drake,From the Morning,folk,1972,4/4,C major,107,open/other,yes,train,file,,even
-james-arthur-say-you-wont-let-go,James Arthur,Say You Won't Let Go,pop,2016,4/4,Bb major,94,standard,yes,train,file,,even
-blind-blake-police-dog-blues,Blind Blake,Police Dog Blues,blues,1929,4/4,E major,180,open/other,no,train,file,,even
-led-zeppelin-in-my-time-of-dying,Led Zeppelin,In My Time of Dying,blues,1975,4/4,A major,101,open/other,no,test,file,,even
-randy-travis-amazing-grace,Randy Travis,Amazing Grace,country,2003,3/4,C major,60,standard,no,test,file,,even
+van-halen-panama,Van Halen,Panama,rock,1984,4/4,Eb major,141,half-step down,no,validation,file,,even
+zach-bryan-something-in-the-orange,Zach Bryan,Something in the Orange,country,2022,6/8,E minor,56,standard,no,test,file,chords,even
+elvis-presley-are-you-lonesome-tonight,Elvis Presley,Are You Lonesome Tonight,rock,1960,3/4,C major,77,standard,no,test,file,,even
+laufey-let-you-break-my-heart-again,Laufey,Let You Break My Heart Again,jazz,2021,4/4,D major,74,standard,no,train,file,,even
+thee-sacred-souls-can-i-call-you-rose,Thee Sacred Souls,Can I Call You Rose,soul,2020,6/8,G minor,61,standard,no,test,file,,even
+michael-jackson-billie-jean,Michael Jackson,Billie Jean,soul,1982,4/4,F# minor,117,standard,no,train,file,,even

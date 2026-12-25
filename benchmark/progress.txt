@@ -18,6 +18,9 @@ jimi-hendrix-angel
 jimi-hendrix-red-house
 joni-mitchell-both-sides-now
 julie-london-cry-me-a-river
+laufey-let-you-break-my-heart-again
+laufey-the-christmas-waltz
+michael-jackson-billie-jean
 nick-drake-from-the-morning
 norah-jones-turn-me-on
 omar-apollo-en-el-olvido
@@ -35,5 +38,6 @@ stevie-ray-vaughan-double-trouble-pride-and-joy
 stevie-ray-vaughan-double-trouble-riviera-paradise
 stevie-wonder-part-time-lover
 sting-shape-of-my-heart
+the-tallest-man-on-earth-king-of-spain
 ub40-red-red-wine
 van-halen-panama
