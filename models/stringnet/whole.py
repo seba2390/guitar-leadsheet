@@ -82,8 +82,7 @@ def hear(job):
     if path.exists():
         return
     d, state = read(song, "notes"), torch.load(weights)
-    net = model.StringNet(sound="conv.0.weight" in state)
-    net.load_state_dict(state)
+    net = model.like(state)
     x = {k: torch.from_numpy(d[k]) for k in CLIPS}
     x.update(midi=torch.from_numpy(d["pitch"]).long(), fret=torch.from_numpy(d["pitch"][:, None] - d["opens"]).long())
     np.save(path, model.says(net.eval(), x, np.arange(len(d["pitch"]))))

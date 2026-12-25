@@ -103,12 +103,16 @@ def main():
     ask.add_argument("--first", action="store_true", help="one network that hears no songs, for others to start from; tested on all")
     ask.add_argument("--folds", type=int, nargs="+", default=list(range(data.FOLDS)))
     ask.add_argument("--threads", type=int, default=4)
+    ask.add_argument("--gpu", action="store_true", help="train on the graphics card (CUDA)")
+    ask.add_argument("--size", type=int, nargs=2, default=[48, 256], metavar=("CHANNELS", "HIDDEN"), help="of the network")
+    ask.add_argument("--batch", type=int, default=128, help="clips in a step")
     ask.add_argument("--why", default="")
     ask.add_argument("--show", action="store_true")
     a = ask.parse_args()
     if a.show or not a.name:
         return show()
-    os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
+    if not a.gpu:
+        os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
     import torch
     from . import model
     torch.set_num_threads(a.threads)
@@ -117,7 +121,9 @@ def main():
         ask.error("--first learns from no songs, or the five networks would have heard the artists they are tested on")
     mix, into = data.Mixture(shares, a.evenly), RUNS / a.name
     into.mkdir(parents=True, exist_ok=True)
-    setup = {"shares": shares, "evenly": a.evenly, "steps": a.steps, "from": "nothing" if a.first else a.start, "why": a.why, "commit": commit(),
+    where = "cuda" if a.gpu else "cpu"
+    mix.notes = {k: v.to(where) for k, v in mix.notes.items()}
+    setup = {"shares": shares, "evenly": a.evenly, "steps": a.steps, "size": a.size, "batch": a.batch, "from": "nothing" if a.first else a.start, "why": a.why, "commit": commit(),
              "clips": int(sum(len(mix.at[k]) for k in shares))}
     (into / "setup.json").write_text(json.dumps(setup, indent=1) + "\n")
     for k in [None] if a.first else a.folds:
@@ -125,11 +131,11 @@ def main():
         if out.with_suffix(".npy").exists():
             continue
         torch.manual_seed(k or 0)
-        net = model.StringNet()
+        net = model.StringNet(channels=a.size[0], hidden=a.size[1])
         if setup["from"] != "nothing":
             net.load_state_dict(torch.load(RUNS / a.start / "net.pt"))
-        net = model.fit(mix.notes, mix.weights(-1 if a.first else k), net, a.steps, seed=k or 0)
-        torch.save(net.state_dict(), out.with_suffix(".pt"))
+        net = model.fit(mix.notes, mix.weights(-1 if a.first else k), net, a.steps, size=a.batch, seed=k or 0, where=where)
+        torch.save({n: v.cpu() for n, v in net.state_dict().items()}, out.with_suffix(".pt"))
         rows = mix.at["songs"] if a.first else mix.heard_later(k)
         said = model.says(net, mix.notes, rows)
         np.save(out.with_suffix(".npy"), said)

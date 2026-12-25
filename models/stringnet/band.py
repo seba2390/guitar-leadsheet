@@ -42,18 +42,20 @@ BAND = ("drums", "bass", "vocals", "piano")
 SAME = 5  # clips of one place on the neck in a song
 
 
-def separator(threads):
+def separator(threads, gpu=False):
     """A function that keeps the named sources of a mix (2 x samples), with the engine's six-source model."""
     import torch
     from leadsheet.sound import separate
     torch.set_num_threads(threads)
     (net,), _ = separate._separator("htdemucs_6s")
+    where = "cuda" if gpu else "cpu"
+    net = net.to(where)
 
     def keep(mix, names):
         y = torch.from_numpy(mix.astype(np.float32))
         middle, spread = y.mean(0).mean(), y.mean(0).std() + 1e-8
         wanted = torch.tensor([[float(s in names) for s in net.sources]])
-        return (separate._overlapped(net, (y - middle) / spread, wanted, "cpu", 1)[0] * spread).numpy()
+        return (separate._overlapped(net, (y - middle) / spread, wanted, where, 4 if gpu else 1)[0] * spread).numpy()
     return keep
 
 
@@ -342,12 +344,14 @@ def main():
     ask.add_argument("which", type=int, nargs="*", default=[0, 240], help="the first practice song, and the one after the last")
     ask.add_argument("--part", type=int, nargs=2, default=[0, 1], metavar=("I", "N"), help="every Nth, to run several at once")
     ask.add_argument("--threads", type=int, default=1)
+    ask.add_argument("--gpu", action="store_true", help="separate on the graphics card (CUDA)")
     a = ask.parse_args()
-    os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
+    if not a.gpu:
+        os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
     part, parts = a.part
     if a.what == "pack":
         return pack()
-    keep = separator(a.threads)
+    keep = separator(a.threads, a.gpu)
     if a.what == "backs":
         for s in catalog.train_songs():
             if zlib.crc32(s.id.encode()) % parts == part and recordings.audio_of(s.id):

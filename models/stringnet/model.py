@@ -35,38 +35,47 @@ class StringNet(nn.Module):
         return self.o(x).masked_fill(~can, NO)
 
 
+def like(state):
+    """An empty network of the size these weights were trained in, with the weights in it."""
+    sound = "conv.0.weight" in state
+    net = StringNet(sound, *((len(state["conv.0.weight"]), len(state["a.2.weight"])) if sound else ()))
+    net.load_state_dict(state)
+    return net
+
+
 def shaken(picture, envelope):
     """As another amplifier, room and pickup would give them: overtones louder or softer, a little noise."""
     n = len(picture)
 
     def tilt(size):
-        k = torch.linspace(0, 1, size)
-        return sum(torch.randn(n, 1) * 0.09 * torch.cos(np.pi * j * k[None]) for j in range(5))
+        k = torch.linspace(0, 1, size, device=picture.device)
+        return sum(torch.randn(n, 1, device=picture.device) * 0.09 * torch.cos(np.pi * j * k[None]) for j in range(5))
 
-    picture = picture + tilt(24)[:, None, :, None] + (torch.rand(n, 1, 1, 1) - 0.5) * 0.1 + torch.randn_like(picture) * 0.02
+    picture = picture + tilt(24)[:, None, :, None] + (torch.rand(n, 1, 1, 1, device=picture.device) - 0.5) * 0.1 + torch.randn_like(picture) * 0.02
     envelope = envelope + tilt(48)[:, None] + torch.randn_like(envelope) * 0.02
     return picture.clamp(0, 1.2), envelope.clamp(0, 1.2)
 
 
-def batch(notes, rows):
-    return [notes[k][rows].float() if notes[k].dtype == torch.float16 else notes[k][rows] for k in INPUTS]
+def batch(notes, rows, where="cpu"):
+    x = [notes[k][rows.to(notes[k].device)].to(where) for k in INPUTS]
+    return [a.float() if a.dtype == torch.float16 else a for a in x]
 
 
-def fit(notes, weights, net, steps, pace=1e-3, size=128, smooth=0.1, seed=0):
+def fit(notes, weights, net, steps, pace=1e-3, size=128, smooth=0.1, seed=0, where="cpu"):
     """Train on `notes` (data.py), each drawn as often as `weights` says. `smooth`: how much of the answer is spread over
-    the strings that could play the note, as some tabs are a guess."""
+    the strings that could play the note, as some tabs are a guess. `where`: cpu or cuda, where the notes should lie already."""
     torch.manual_seed(seed)
-    weights = torch.as_tensor(weights, dtype=torch.float)
+    weights, net = torch.as_tensor(weights, dtype=torch.float, device=where), net.to(where)
     best = torch.optim.AdamW(net.parameters(), pace, weight_decay=0.02)
     slope = torch.optim.lr_scheduler.OneCycleLR(best, pace, total_steps=steps)
     net.train()
     for _ in range(steps):
         rows = torch.multinomial(weights, size, replacement=True)
-        x = batch(notes, rows)
+        x = batch(notes, rows, where)
         if net.sound:
             x[0], x[1] = shaken(x[0], x[1])
         said, can = torch.log_softmax(net(*x), 1), (x[5] >= 0) & (x[5] <= FRETS)
-        right = said.gather(1, notes["string"][rows][:, None])[:, 0]
+        right = said.gather(1, notes["string"][rows].to(where)[:, None])[:, 0]
         loss = -((1 - smooth) * right + smooth * said.masked_fill(~can, 0).sum(1) / can.sum(1)).mean()
         best.zero_grad()
         loss.backward()
@@ -78,4 +87,5 @@ def fit(notes, weights, net, steps, pace=1e-3, size=128, smooth=0.1, seed=0):
 @torch.no_grad()
 def says(net, notes, rows):
     """rows x 6: the logarithm of how likely the network finds each string."""
-    return torch.cat([torch.log_softmax(net(*batch(notes, i)), 1).clamp(min=-12) for i in torch.as_tensor(rows).split(2048)]).numpy()
+    where = next(net.parameters()).device
+    return torch.cat([torch.log_softmax(net(*batch(notes, i, where)), 1).clamp(min=-12).cpu() for i in torch.as_tensor(rows).split(2048)]).numpy()
