@@ -109,7 +109,6 @@ between-the-buried-and-me-selkies-the-endless-obsession,Between the Buried and M
 black-sabbath-children-of-the-grave,Black Sabbath,Children of the Grave,metal,1971,4/4,A major,146,lower,no,train,file,,even
 black-sabbath-into-the-void,Black Sabbath,Into the Void,metal,1971,4/4,C# major,79,lower,no,test,file,,even
 black-sabbath-sweet-leaf,Black Sabbath,Sweet Leaf,metal,1971,4/4,A major,74,lower,no,train,file,,even
-bullet-for-my-valentine-hand-of-blood,Bullet for My Valentine,Hand of Blood,metal,2005,4/4,C minor,220,drop,no,train,file,key chords,even
 bullet-for-my-valentine-waking-the-demon,Bullet for My Valentine,Waking the Demon,metal,2008,4/4,E minor,125,drop,no,test,file,,even
 death-crystal-mountain,Death,Crystal Mountain,metal,1995,4/4,G minor,180,whole-step down,no,test,file,,even
 death-spirit-crusher,Death,Spirit Crusher,metal,1998,mixed,D minor,128,whole-step down,no,train,file,,even
@@ -117,7 +116,6 @@ disturbed-down-with-the-sickness,Disturbed,Down with the Sickness,metal,2000,4/4
 dream-theater-metropolis-part-1-the-miracle-and-the-sleeper,Dream Theater,Metropolis Part 1 the Miracle and the Sleeper,metal,1992,mixed,E minor,117,standard,no,train,file,key,even
 ghost-cirice,Ghost,Cirice,metal,2015,4/4,D minor,90,whole-step down,no,train,file,,even
 ghost-satanized,Ghost,Satanized,metal,2025,12/8,E minor,115,whole-step down,no,train,file,chords,even
-killswitch-engage-rose-of-sharyn,Killswitch Engage,Rose of Sharyn,metal,2004,4/4,G# major,182,drop,no,train,file,key chords,even
 korn-blind,Korn,Blind,metal,1994,4/4,D major,92,7 or 8 strings,no,train,file,chords,even
 linkin-park-numb,Linkin Park,Numb,metal,2003,4/4,F# minor,110,drop,no,validation,file,,even
 mastodon-oblivion,Mastodon,Oblivion,metal,2009,mixed,C minor,136,drop,no,test,file,,even
@@ -401,44 +399,28 @@ peso-pluma-lady-gaga,Peso Pluma,Lady Gaga,latin,2023,3/4,F minor,140,half-step d
 peso-pluma-lagunas,Peso Pluma,Lagunas,latin,2023,6/8,E major,80,standard,no,test,file,chords,even
 shakira-hips-dont-lie,Shakira,Hips Don't Lie,latin,2006,4/4,Bb minor,102,standard,no,train,file,,even
 soda-stereo-signos,Soda Stereo,Signos,latin,1986,4/4,A minor,125,standard,no,train,file,chords,even
-martin-tallstrom-forever-young,Martin Tallstrom,Forever Young (Alphaville),folk,2008,4/4,A# major,130,open/other,yes,train,file,key chords,tuned
-architects-animals,Architects,Animals,metal,2020,4/4,A major,95,drop,no,train,file,key chords,tuned
-architects-meteor,Architects,Meteor,metal,2021,4/4,E major,136,drop,no,train,file,key chords,tuned
-architects-whiplash,Architects,Whiplash,metal,2024,4/4,A minor,180,drop,no,train,file,key chords,tuned
-as-i-lay-dying-blinded,As I Lay Dying,Blinded,metal,2024,4/4,C minor,200,drop,no,validation,file,key chords,tuned
-as-i-lay-dying-the-sound-of-truth,As I Lay Dying,The Sound of Truth,metal,2007,4/4,A# major,165,drop,no,validation,file,key chords,tuned
-as-i-lay-dying-torn-between,As I Lay Dying,Torn Between,metal,2019,4/4,C minor,230,drop,no,validation,file,key chords,tuned
-august-burns-red-provision,August Burns Red,Provision,metal,2013,4/4,B minor,220,drop,no,train,file,key chords,tuned
-before-the-dawn-deadsong,Before the Dawn,Deadsong,metal,2011,4/4,C minor,79,drop,no,train,file,key chords,tuned
-martin-tallstrom-the-rose,Martin Tallstrom,The Rose (Bette Midler),folk,2008,4/4,B major,70,open/other,yes,train,file,key chords,tuned
-bring-me-the-horizon-teardrops,Bring Me The Horizon,Teardrops,metal,2020,4/4,F major,192,drop,no,train,file,key chords,tuned
-bullet-for-my-valentine-all-these-things-i-hate,Bullet for My Valentine,All These Things I Hate,metal,2005,6/8,A major,63,drop,no,train,file,key chords,tuned
-bullet-for-my-valentine-room-409,Bullet for My Valentine,Room 409,metal,2005,4/4,C minor,92,drop,no,train,file,key chords,tuned
-carljohan-danling-how-great-thou-art,Carljohan Danling,How Great Thou Art,folk,2026,4/4,D major,50,open/other,yes,validation,file,key chords,tuned
-converge-homewrecker,Converge,Homewrecker,metal,2001,4/4,C minor,191,drop,no,train,file,key chords,tuned
-martin-tallstrom-foggy-mountain-breakdown,Martin Tallstrom,Foggy Mountain Breakdown (Flatt & Scruggs),folk,2009,4/4,G major,160,open/other,no,train,file,key chords,tuned
-martin-tallstrom-silent-night,Martin Tallstrom,Silent Night (Franz Xaver Gruber),folk,2009,3/4,D# major,70,open/other,yes,train,file,key chords,tuned
-luca-stricagnoli-feel-good-inc,Luca Stricagnoli,Feel Good Inc.,folk,2017,4/4,B minor,150,open/other,no,train,file,key chords,tuned
-killrbuckeye-arrival,KillrBuckeye,Arrival,metal,,4/4,A# major,180,drop,no,train,file,key chords,tuned
-killrbuckeye-disillusion,KillrBuckeye,Disillusion,metal,2020,4/4,Ab major,200,drop,no,train,file,key chords,tuned
-killrbuckeye-the-rising,KillrBuckeye,The Rising,metal,,mixed,F major,200,drop,no,train,file,key chords,tuned
-lyrehound-royal-on-your-terms,Lyrehound,Royal on Your Terms,metal,2020,4/4,D major,192,drop,no,train,file,key chords,tuned
-martin-tallstrom-heartbeat,Martin Tallstrom,Heartbeat,folk,2015,4/4,D major,80,drop,no,train,file,key chords,tuned
-martin-tallstrom-mark-lee-had-a-great-idea,Martin Tallstrom,Mark Lee Had a Great Idea,folk,2014,4/4,D major,150,open/other,no,train,file,key chords,tuned
-metalhonic-rhythm-of-the-war,Metalhonic,Rhythm Of The War,metal,2020,4/4,D minor,107,drop,no,train,file,key chords,tuned
-martin-tallstrom-fool-about-you,Martin Tallstrom,Fool About You (Nazareth),folk,2014,4/4,G major,110,open/other,no,train,file,key chords,tuned
-parkway-drive-five-months,Parkway Drive,Five Months,metal,2007,4/4,D major,170,drop,no,validation,file,key chords,tuned
-parkway-drive-frostbite,Parkway Drive,Frostbite,metal,2007,4/4,B major,156,drop,no,validation,file,key chords,tuned
-parkway-drive-idols-and-anchors,Parkway Drive,Idols and Anchors,metal,2007,4/4,B minor,158,drop,no,validation,file,key chords,tuned
-psycroptic-echoes-to-come,Psycroptic,Echoes to Come,metal,2015,4/4,G minor,220,drop,no,train,file,key chords,tuned
-rob-scallon-rain,Rob Scallon,Rain,folk,2011,4/4,F major,120,open/other,no,validation,file,key chords,tuned
-martin-tallstrom-the-sound-of-silence,Martin Tallstrom,The Sound of Silence (Simon & Garfunkel),folk,2018,4/4,G major,90,open/other,no,train,file,key chords,tuned
-state-champs-just-sound,State Champs,Just Sound,punk,2021,4/4,E major,190,drop,no,train,file,key chords,tuned
-van-larkins-eye-of-the-tiger,Van Larkins,Eye of the Tiger,folk,2018,4/4,C minor,107,open/other,no,train,file,key chords,tuned
-the-ethereal-the-hourglass,The Ethereal,The Hourglass,metal,2019,4/4,A# minor,125,drop,no,train,file,key chords,tuned
-the-helix-nebula-crystal-plains,The Helix Nebula,Crystal Plains,metal,2014,mixed,D minor,110,drop,no,train,file,key chords,tuned
-martin-tallstrom-he-aint-heavy-hes-my-brother,Martin Tallstrom,"He Ain't Heavy, He's My Brother (The Hollies)",folk,2014,4/4,G major,80,open/other,no,train,file,key chords,tuned
-martin-tallstrom-auld-lang-syne,Martin Tallstrom,Auld Lang Syne (Traditional),folk,2013,4/4,D major,100,drop,no,train,file,key chords,tuned
-trivium-ascendancy,Trivium,Ascendancy,metal,2005,4/4,D major,212,drop,no,train,file,key chords,tuned
-trivium-dying-in-your-arms,Trivium,Dying in Your Arms,metal,2005,4/4,C major,157,drop,no,train,file,key chords,tuned
-trivium-like-light-to-the-flies,Trivium,Like Light to the Flies,metal,2005,4/4,A# major,107,drop,no,train,file,key chords,tuned
+whiskey-myers-stone,Whiskey Myers,Stone,country,2016,4/4,A minor,69,standard,no,train,file,,even
+green-day-when-i-come-around,Green Day,When I Come Around,punk,1994,4/4,F# major,100,half-step down,no,test,file,,even
+nick-drake-from-the-morning,Nick Drake,From the Morning,folk,1972,4/4,C major,107,open/other,yes,train,file,,even
+avenged-sevenfold-nightmare,Avenged Sevenfold,Nightmare,metal,2010,mixed,D minor,128,drop,no,train,file,,even
+commodores-easy,Commodores,Easy,soul,1977,4/4,Ab major,132,standard,no,train,file,chords,even
+genesis-watcher-of-the-skies,Genesis,Watcher of the Skies,rock,1973,mixed,F# major,120,standard,no,train,file,,even
+killswitch-engage-my-curse,Killswitch Engage,My Curse,metal,2006,3/4,C minor,178,drop,no,test,file,,even
+james-arthur-say-you-wont-let-go,James Arthur,Say You Won't Let Go,pop,2016,4/4,Bb major,94,standard,yes,train,file,,even
+slayer-south-of-heaven,Slayer,South of Heaven,metal,1988,4/4,Eb minor,136,half-step down,no,train,file,,even
+blind-blake-police-dog-blues,Blind Blake,Police Dog Blues,blues,1929,4/4,E major,180,open/other,no,train,file,,even
+led-zeppelin-in-my-time-of-dying,Led Zeppelin,In My Time of Dying,blues,1975,4/4,A major,101,open/other,no,test,file,,even
+patti-smith-because-the-night,Patti Smith,Because the Night,punk,1978,4/4,B minor,120,standard,no,test,file,chords,even
+tool-pneuma,Tool,Pneuma,metal,2019,mixed,D minor,116,drop,no,validation,file,,even
+simon-garfunkel-the-sound-of-silence,Simon & Garfunkel,The Sound of Silence,folk,1965,4/4,D# minor,106,standard,yes,train,file,,even
+fall-out-boy-sugar-were-going-down,Fall Out Boy,Sugar Were Going Down,punk,2005,4/4,D major,82,drop,no,test,file,,even
+the-smashing-pumpkins-bodies,The Smashing Pumpkins,Bodies,alt,1995,4/4,G# minor,107,drop,no,test,file,,even
+omar-apollo-evergreen,Omar Apollo,Evergreen,latin,2022,6/8,A major,55,standard,no,train,file,chords,even
+streetlight-manifesto-a-better-place-a-better-time,Streetlight Manifesto,A Better Place a Better Time,reggae,2003,4/4,G major,165,standard,no,test,file,,even
+randy-travis-amazing-grace,Randy Travis,Amazing Grace,country,2003,3/4,C major,60,standard,no,test,file,,even
+queens-of-the-stone-age-first-it-giveth,Queens of the Stone Age,First It Giveth,alt,2002,4/4,Bb major,221,lower,no,test,file,,even
+leonard-cohen-famous-blue-raincoat,Leonard Cohen,Famous Blue Raincoat,folk,1971,12/8,A minor,81,whole-step down,no,train,file,,even
+conan-gray-memories,Conan Gray,Memories,pop,2022,4/4,B major,114,standard,yes,test,file,chords,even
+no-doubt-spiderwebs,No Doubt,Spiderwebs,reggae,1995,4/4,Bb major,142,standard,no,train,file,,even
+coldplay-yellow,Coldplay,Yellow,alt,2000,4/4,B major,87,open/other,no,test,file,,even
+ocean-colour-scene-the-riverboat-song,Ocean Colour Scene,The Riverboat Song,alt,1996,mixed,B minor,106,standard,no,train,file,,even
