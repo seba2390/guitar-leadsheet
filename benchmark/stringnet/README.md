@@ -14,8 +14,8 @@ and fades differently. It is not in the engine yet. **The goal is 92% of the not
    just beside it, at eight moments around the attack. With it go the sound's overall colour at three moments, the notes that
    sound at the same time, where their overtones cover this note's, and the tuning.
 3. A small convolutional network (`model.py`, 0.4 million numbers) says how likely each of the six strings is.
-4. Its answer is weighed against the engine's own, and against what it says of the same note elsewhere in the song. That part
-   is still in [`lab/string_sound`](../lab/string_sound/README.md) (`stack2.py`) and moves here when it is settled.
+4. Its answer is weighed against the engine's own, against what it says of the same note elsewhere in the song, and against where
+   the hand is (`whole.py`). Then the engine places the notes as it always does.
 
 ## What it learns from
 
@@ -41,6 +41,10 @@ python -m benchmark.stringnet.band pack
 python -m benchmark.stringnet.train first --first --share guitarset=.3 made=.7 --steps 8000
 python -m benchmark.stringnet.train NAME --share songs=.55 guitarset=.15 made=.3 --why "what this should show"
 python -m benchmark.stringnet.train --show                     # every run so far
+
+python -m benchmark.stringnet.whole notes                      # all notes of whole songs
+python -m benchmark.stringnet.whole hear NAME
+python -m benchmark.stringnet.whole weigh ALL --runs NAME ...  # the score that counts
 ```
 
 A run is five networks, each without a fifth of the artists, some 15 minutes each on four threads. **Every number is of artists

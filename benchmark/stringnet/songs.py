@@ -49,18 +49,18 @@ def prepare(song, threads=4):
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(guitar), "-ac", "1", str(sound)], check=True)
 
 
-def of_note(sound, loud, start, end, midi, others, crowded=False):
+def of_note(sound, loud, start, end, midi, others, crowded=False, certain=False):
     """The clip of a note as a dict, or why it is not clear enough. `others`: the pitches that sound with it;
-    `crowded`: some of them are another player's."""
+    `crowded`: some of them are another player's; `certain`: it is known to be there, so it only has to be heard at all."""
     alone = not others
     at, rise = clips.attack(sound, start, midi)
-    if rise < (4 if alone else 3):
+    if rise < (1 if certain else 4 if alone else 3):
         return "no attack"
     picture, envelope, known = clips.clip(sound, at, midi)
     if known["level"] < loud + QUIETEST:
         return "faint"
     clear = clips.clearness(sound, at, midi, others)
-    if clear < (1 if alone or crowded else 0.85) or (alone and known["share"] < 0.45):
+    if clear < 0.35 if certain else clear < (1 if alone or crowded else 0.85) or (alone and known["share"] < 0.45):
         return "not clear"
     return {"P": picture, "M": envelope, "O": clips.overlap(midi, others), "near": clips.neighbours(midi, others), "pitch": midi,
             "n": len(others) + 1, "t": at, "dur": end - start, "off": known["off"], "share": known["share"], "rise": rise, "rel": clear}

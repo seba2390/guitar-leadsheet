@@ -12,6 +12,11 @@ high on the neck. Recordings with certain strings are clean, and a network that 
 guessing from the pitch. So known strings go through what our songs go through: an amplifier, a room, a real band, the separator.
 If this doesn't help either, the difference lies elsewhere (players, techniques), and more real songs are the way.
 
+**Unclear notes stay in the practice songs.** Of the real songs only clear notes teach, because an unclear one may not be where the tab says.
+In a practice song it certainly is, and in a whole song the network has to judge the unclear ones too. (From the second batch on.)
+
+**Scales of Guitar-TECHS in the practice songs.** Half of their 7,000 notes are at fret 10 or higher, where our songs have fewest.
+
 **Draw each pitch evenly from every string (`--evenly`).** Otherwise the network learns that a middle C is mostly on the B string, which
 the engine knows already, and stops listening. It costs 2 points overall and gives 8 at the high frets; weighed with the
 engine it is a gain. More clips of the rare places should make it one by itself.

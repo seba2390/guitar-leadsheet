@@ -91,7 +91,7 @@ class Mixture:
             if "artist" in d:
                 rows = rows[np.array([fold(a) for a in d["artist"]]) != k]
                 w = fair(d, rows - self.at[name][0])
-            elif "song" in d and name == "band":
+            elif name.startswith("band"):
                 _, which, count = np.unique(d["song"], return_inverse=True, return_counts=True)
                 w = 1 / np.sqrt(count[which])
             else:

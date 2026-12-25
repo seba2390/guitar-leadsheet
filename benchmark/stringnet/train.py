@@ -38,7 +38,9 @@ def scores(right, d):
 
 
 def answers(name, d):
-    """What each fold's network says of the artists it never heard, all clips of songs.npz; None until all five are there."""
+    """What a network that never heard the artist says of each clip of songs.npz; None until all five folds are there."""
+    if (RUNS / name / "net.npy").exists():  # one that heard no songs at all
+        return np.load(RUNS / name / "net.npy")
     folds = np.array([data.fold(a) for a in d["artist"]])
     out = np.zeros((len(folds), 6), np.float32)
     for k in range(data.FOLDS):
@@ -98,7 +100,7 @@ def main():
     ask.add_argument("--evenly", action="store_true", help="draw each pitch as often from every string (data.even)")
     ask.add_argument("--steps", type=int, default=5000)
     ask.add_argument("--from", dest="start", default="first", help="the run to start from, or 'nothing'")
-    ask.add_argument("--first", action="store_true", help="one network instead of five, for others to start from")
+    ask.add_argument("--first", action="store_true", help="one network that hears no songs, for others to start from; tested on all")
     ask.add_argument("--folds", type=int, nargs="+", default=list(range(data.FOLDS)))
     ask.add_argument("--threads", type=int, default=4)
     ask.add_argument("--why", default="")
@@ -120,7 +122,7 @@ def main():
     (into / "setup.json").write_text(json.dumps(setup, indent=1) + "\n")
     for k in [None] if a.first else a.folds:
         out, began = into / ("net" if a.first else f"fold{k}"), time.time()
-        if out.with_suffix(".pt").exists() and (a.first or out.with_suffix(".npy").exists()):
+        if out.with_suffix(".npy").exists():
             continue
         torch.manual_seed(k or 0)
         net = model.StringNet()
@@ -128,14 +130,12 @@ def main():
             net.load_state_dict(torch.load(RUNS / a.start / "net.pt"))
         net = model.fit(mix.notes, mix.weights(-1 if a.first else k), net, a.steps, seed=k or 0)
         torch.save(net.state_dict(), out.with_suffix(".pt"))
-        if not a.first:
-            rows = mix.heard_later(k)
-            said = model.says(net, mix.notes, rows)
-            np.save(out.with_suffix(".npy"), said)
-            print(f"{a.name} without fold {k}: {100 * (said.argmax(1) == mix.songs['string'][rows]).mean():.1f}% of its clips, "
-                  f"{time.time() - began:.0f} s", flush=True)
-    if not a.first:
-        print(record(a.name, setup, mix.songs) or "the other folds are still to come")
+        rows = mix.at["songs"] if a.first else mix.heard_later(k)
+        said = model.says(net, mix.notes, rows)
+        np.save(out.with_suffix(".npy"), said)
+        print(f"{a.name} {'' if a.first else f'without fold {k}'}: {100 * (said.argmax(1) == mix.songs['string'][rows]).mean():.1f}% of the "
+              f"clips it never heard, {time.time() - began:.0f} s", flush=True)
+    print(record(a.name, setup, mix.songs) or "the other folds are still to come")
 
 
 if __name__ == "__main__":
