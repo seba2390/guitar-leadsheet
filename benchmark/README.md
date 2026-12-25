@@ -6,6 +6,8 @@ The songs the engine is measured on, what they are like, and how each version sc
 | File | What it is |
 |---|---|
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
+| `passes.csv` | What the [checklist](admission/README.md) measured of every song. A song without a valid pass can't be used. |
+| `waiting.csv` | Songs that failed it, as in `songs.csv`. A better file brings them back. |
 | `scores.csv` | What each version scored: date, version, metric, value. |
 | `progress.txt` | The 91 train and validation songs those scores are the means of. Always the same, so that versions compare. |
 | `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
@@ -21,6 +23,8 @@ python -m benchmark             # check both files and print the balance
 python -m benchmark overview    # rewrite OVERVIEW.md and the data_statistics.md of each split
 python -m benchmark missing     # songs whose files aren't in data/ yet
 python -m benchmark import DIR  # take in the .gp, .gpx and .json files of a folder and the folders in it
+python -m benchmark admit       # run the checklist on every song whose files or rules changed
+python -m benchmark prune       # take the songs that fail it off the list
 python -m benchmark audio       # find, check and keep the recording of each of them
 python -m benchmark fetch       # get the recordings already found, on another machine
 python -m benchmark.run         # run the engine on the train and validation songs and score it
@@ -36,7 +40,9 @@ finds the song by `source_url` in the `.json`, so file names don't matter; `X.gp
 Tabs of Guitar Pro 3 to 5 (`.gp3`, `.gp4`, `.gp5`) work too, with `pip install PyGuitarPro`. The originals stay where they are. It prints what
 changed, marks with `!` where the two files disagree, and skips what it can't read.
 
-**A song needs a guitar part.** `import` looks for a guitar with six strings or more that plays in at least 5% of the
+**Every song must pass the [checklist](admission/README.md)** before anything may learn from it or be scored on it.
+
+**A song needs a guitar part.** Before the checklist, `import` looks for a guitar with six strings or more that plays in at least 5% of the
 bars. Without one there is nothing to compare a guitar lead sheet with: tabs of such songs come with a track
 "@$Chords$@" that nobody plays, and up to 0.1.3 they were scored against that. Such a song is taken off `songs.csv`,
 and what `data/` has of it goes to `data/no-guitar/`. Of the first 259 songs with a tab 17 left that way.
@@ -100,7 +106,7 @@ songs with its five-fold ones, as it does the train songs.
 
 - **Test songs never guide anything.** They are scored for a release, not while trying things out.
   Every time they are scored counts, and is mentioned with the result.
-- **Every song has a guitar part**, which `import` checks. No exceptions by hand.
+- **Every song has passed the [checklist](admission/README.md).** The code refuses any other. No exceptions by hand.
 - **Models learn from train songs only**, and validation chooses between them.
 - **A song keeps its split.** A new song goes where its artist's train or validation songs are. Of new artists half go to
   test, and of the rest a fifth to validation, drawn without looking at how the engine does on them.

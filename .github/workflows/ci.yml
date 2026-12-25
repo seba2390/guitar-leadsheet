@@ -66,6 +66,19 @@ jobs:
           python-version: "3.11"
       - run: python -m compileall -q leadsheet
 
+  # The checklist every song must pass (benchmark/admission/README.md). Once songs.csv holds only songs that passed,
+  # add: python -m benchmark check
+  songs:
+    name: the songs' checklist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q numpy
+      - run: python -m unittest benchmark.admission.tests.test_admission
+
   # Installs the engine the way the app does on first launch (Ubuntu 24.04, Python 3.12) and
   # transcribes a test tone, so an engine that no longer installs or runs fails here, before a
   # release. release.yml runs it again on the tagged commit.

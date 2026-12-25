@@ -6,6 +6,7 @@ import sys
 import numpy as np
 import torch
 
+from benchmark.admission import passes
 from leadsheet.guitar import stringnet, tuningfinder, tuningnet
 from leadsheet.guitar.tuning import STANDARD
 from ..common.folds import fold
@@ -21,6 +22,7 @@ def songs():
     for path in sorted(HEARD.glob("*.npz")):
         with np.load(path) as f:
             out.append({**{k: f[k] for k in f.files}, "id": path.stem, "fold": fold(str(f["artist"]))})
+    passes.demand([d["id"] for d in out], str(HEARD))
     listen(out)
     return out
 

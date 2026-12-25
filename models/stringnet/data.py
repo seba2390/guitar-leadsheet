@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from benchmark.admission import limits, passes
 from ..common.folds import FOLDS, fold
 
 FOLDER = Path(__file__).with_name("data")
@@ -29,6 +30,8 @@ def load(name, folder=FOLDER):
     """(what the network sees of each note, the rest that is known of it)"""
     with np.load(folder / f"{name}.npz", allow_pickle=False) as f:
         d = {k: f[k] for k in f.files}
+    if folder == FOLDER and name not in limits.OUTSIDE:  # cut from our songs: only from those that have passed
+        passes.demand(d["song"], f"{name}.npz")
     keep = d["n"] <= MOST if name == "guitarset" else np.ones(len(d["pitch"]), bool)
     d = {k: v[keep] if len(v) == len(keep) else v for k, v in d.items()}
     opens = d.get("tuning", d.get("open"))

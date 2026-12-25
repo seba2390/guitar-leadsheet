@@ -111,10 +111,11 @@ def _follow(t, a, pace, start, room):
     return float(match), y
 
 
-def align(tab, audio, room=10.0):
+def align(tab, audio, room=10.0, heard=None):
     """The Fit of a tab to a recording, which may start earlier and end later than the tab. The tab's
-    tempo may be off by 15%, and the player may drift `room` seconds from a constant pace."""
-    a = audio_features(audio)
+    tempo may be off by 15%, and the player may drift `room` seconds from a constant pace. `heard`: the recording's
+    audio_features, when they are known already."""
+    a = audio_features(audio) if heard is None else heard
     t = tab_features(tab)
     keys = _straight(t, a)
     _, pace, start = keys[0]

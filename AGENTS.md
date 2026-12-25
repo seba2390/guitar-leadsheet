@@ -2,6 +2,10 @@
 
 Leadsheet turns a recording into a guitar lead sheet.
 
+> **No song trains, chooses or tests a model before it has passed the checklist in
+> [benchmark/admission/README.md](benchmark/admission/README.md).** The code refuses any other song (`NotAdmitted`). Never
+> work around it, never loosen a limit and never edit `passes.csv` by hand; only the maintainer changes the rules.
+
 | Folder | What is in it |
 |---|---|
 | `leadsheet/` | The engine (Python). It ships with the app, so only what runs a song belongs here. [DEVELOPING.md](DEVELOPING.md) explains it. |
@@ -21,13 +25,14 @@ The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benc
 
 The maintainer hands over new songs once in a while; there is no list of songs still to get.
 
-1. Give each song its row in `songs.csv` (benchmark/README.md, Rules, says which split). `python -m benchmark import DIR` then takes in a folder of `X.gp` or `X.gpx`, each with its `X.gp.meta.json`.
-   **Every song must have a real guitar part**, and the import checks it: a guitar with six strings or more that plays
-   in at least 5% of the bars (`tabs.guitar_share`, `tabs.LITTLE`). Ultimate Guitar adds a track `@$Chords$@` to tabs
-   without a guitar; nobody plays it, so it doesn't count. A song that fails is taken off `songs.csv`, and its files go to `benchmark/data/no-guitar/`. Don't put it back, and don't work around the check.
-2. `python -m benchmark audio` finds the recording. Only a song whose recording is `confirmed` may be scored. If
-   YouTube asks whether you are a person, stop and try another day.
-3. Read what the import prints: `!` marks doubts, `REMOVED` the songs that left the list.
+1. Give each new song its row in `songs.csv` (benchmark/README.md, Rules, says which split). A song in `waiting.csv` has one
+   already: it failed before, and a better file brings it back.
+2. `python -m benchmark import DIR` takes in a folder of `X.gp` or `X.gpx`, each with its `X.gp.meta.json`, and runs the
+   checklist on every new or changed file. Where only the recording fails it looks for a better video itself. It needs
+   the recordings and a graphics card, so run it on the machine that has them. If YouTube asks whether you are a person,
+   stop and try another day.
+3. Read what the import prints: `!` marks doubts, `NOT ADMITTED` the songs that failed, each with the reason. Give the
+   maintainer that list. Commit `passes.csv` and `waiting.csv` with `songs.csv`.
 4. Update the statistics: `benchmark/train/data_statistics.md`, `benchmark/validation/data_statistics.md` and
    `benchmark/test/data_statistics.md` say how genres, time signatures, keys, tempos, tunings, capos and decades are
    spread in each split. **They must be updated whenever songs are added, removed or changed**: the import does it, and

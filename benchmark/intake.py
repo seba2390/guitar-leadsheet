@@ -43,9 +43,9 @@ def true_key(tab, meta):
     return (a if fit_a > fit_b else b), abs(fit_a - fit_b) > 0.15
 
 
-def put_aside(sid, data=catalog.DATA):
-    """Move what data/ has of a song that left the list to data/no-guitar/."""
-    aside = data / "no-guitar"
+def put_aside(sid, data=catalog.DATA, to="no-guitar"):
+    """Move what data/ has of a song that left the list to data/no-guitar/, or another folder there."""
+    aside = data / to
     for f in [f for f in data.glob(f"{sid}.*") if f.is_file()]:
         aside.mkdir(exist_ok=True)
         f.replace(aside / f.name)

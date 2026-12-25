@@ -9,6 +9,7 @@ import unicodedata
 from pathlib import Path
 
 from . import catalog, tabs
+from .admission import passes
 
 COLUMNS = ["id", "url", "title", "channel", "seconds", "reference", "confidence", "official", "why"]
 AUDIO = (".m4a", ".webm", ".opus", ".mp3", ".wav", ".flac")
@@ -23,6 +24,13 @@ def _plain(text):
 
 
 def audio_of(sid, data=catalog.DATA):
+    """The recording of a song that has passed, or None when it isn't here."""
+    file = file_of(sid, data)
+    return passes.same_file(sid, file, "audio") if file and data is catalog.DATA else file
+
+
+def file_of(sid, data=catalog.DATA):
+    """The song's recording, whether it has passed or not: for finding and checking recordings only."""
     return next((data / f"{sid}{e}" for e in AUDIO if (data / f"{sid}{e}").exists()), None)
 
 
@@ -88,7 +96,7 @@ def find(song, row=None, data=catalog.DATA, search=search, download=download, al
     """(the song's new row for youtube.csv, one line to print). Keeps the audio when it is right."""
     if align is None:
         from .align import align
-    tab = tabs.read(catalog.tab_of(song.id, data))
+    tab = tabs.read(catalog.file_of(song.id, data))
     artist = tab.artist if song.artist.startswith("Misc") and tab.artist else song.artist
     videos = []
     if row and row.get("url"):
@@ -135,7 +143,7 @@ def find_all(songs, data=catalog.DATA, say=print, jobs=4):
     """Every song that has its tab and wasn't looked for yet, a few at a time."""
     import multiprocessing
     rows = links(data)
-    todo = [(s, rows.get(s.id), data) for s in songs if catalog.tab_of(s.id, data)
+    todo = [(s, rows.get(s.id), data) for s in songs if catalog.file_of(s.id, data)
             and rows.get(s.id, {}).get("confidence") not in ("confirmed", "none")]
     with multiprocessing.get_context("spawn").Pool(jobs) as pool:
         for sid, row, line in pool.imap_unordered(_find, todo):
@@ -151,7 +159,7 @@ def find_all(songs, data=catalog.DATA, say=print, jobs=4):
 def fetch(data=catalog.DATA, say=print, jobs=3):
     """Get the confirmed recordings this machine doesn't have, from the links already found."""
     from concurrent.futures import ThreadPoolExecutor
-    want = [r for r in links(data).values() if r["confidence"] == "confirmed" and not audio_of(r["id"], data)]
+    want = [r for r in links(data).values() if r["confidence"] == "confirmed" and not file_of(r["id"], data)]
 
     def get(row):
         with tempfile.TemporaryDirectory() as d:

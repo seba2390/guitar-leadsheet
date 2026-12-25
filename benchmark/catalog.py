@@ -1,4 +1,7 @@
-"""songs.csv: one line per song. The only definition of what is in the benchmark."""
+"""songs.csv: one line per song. The only definition of what is in the benchmark.
+
+`load`, `tab_of` and `recordings.audio_of` are the only ways to a song, and they give none that hasn't passed the checklist
+of admission/. Don't read songs.csv or data/ past them."""
 import csv
 import json
 import re
@@ -6,8 +9,11 @@ from collections import defaultdict
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from .admission import passes
+
 HERE = Path(__file__).resolve().parent
 SONGS = HERE / "songs.csv"
+WAITING = HERE / "waiting.csv"  # songs that didn't pass the checklist, as in songs.csv: a better file brings them back
 LEARNED = HERE / "learned.json"  # which songs each of the app's models learned from, since there is a train split
 DATA = HERE / "data"  # the tab, .json and audio of each song; local, never committed
 
@@ -79,17 +85,36 @@ class Song:
 FIELDS = [f.name for f in fields(Song)]
 
 
-def tab_of(sid, data=DATA):
-    """The song's Guitar Pro file, or None."""
+def file_of(sid, data=DATA):
+    """The song's Guitar Pro file, or None, whether the song has passed or not: for taking in and checking songs only."""
     return next((f for f in (data / f"{sid}{e}" for e in TABS) if f.exists()), None)
 
 
-def load(path=SONGS):
+def tab_of(sid, data=DATA):
+    """The Guitar Pro file of a song that has passed, or None when it isn't here."""
+    file = file_of(sid, data)
+    return passes.same_file(sid, file, "tab") if file and data is DATA else file
+
+
+def load():
+    """The songs, all of which have passed. Raises passes.NotAdmitted when one hasn't."""
+    songs = listed()
+    passes.demand([s.id for s in songs], "songs.csv")
+    return songs
+
+
+def listed(path=SONGS):
+    """Every line of songs.csv, passed or not: for taking in and checking songs only."""
     with open(path, newline="", encoding="utf-8") as f:
         rows = csv.DictReader(f)
         if rows.fieldnames != FIELDS:
             raise ValueError(f"{path}: the columns must be {', '.join(FIELDS)}")
         return [Song(**{**r, "year": int(r["year"]) if r["year"] else None, "bpm": int(r["bpm"])}) for r in rows]
+
+
+def waiting():
+    """The songs that didn't pass, for `import` to take in again when a better file comes."""
+    return listed(WAITING) if WAITING.exists() else []
 
 
 def train_songs():
@@ -107,6 +132,7 @@ def keep_learned(model, songs, path=LEARNED):
     wrong = [s.id for s in songs if s.split != "train"]
     if wrong:
         raise ValueError(f"{model} learned from songs outside the train split: {', '.join(wrong)}")
+    passes.demand([s.id for s in songs], model)
     lines = [f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted({**learned(path), model: sorted(s.id for s in songs)}.items())]
     path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
 

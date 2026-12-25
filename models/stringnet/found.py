@@ -20,6 +20,7 @@ import numpy as np
 import torch
 
 from benchmark import catalog
+from benchmark.admission import passes
 from leadsheet.guitar import fingering, stringnet, tab
 from leadsheet.guitar.reader import in_order, kinds
 from ..common import synthtab
@@ -151,6 +152,7 @@ def save(name, runs):
         torch.save(dict(listeners=listeners, readers=[read], usual=usual, runs=runs),
                    stringnet.WEIGHTS if k is None else catalog.DATA / f"stringnet-fold{k}.pt")
     clips = {str(s) for part in ("songs", "new") for s in data.load(part)[1]["song"]}
+    passes.demand(clips, name)  # not only those still in songs.csv: a song that left it must not stay in a model
     catalog.keep_learned("string_model", [s for s in catalog.load() if s.id in clips | set(known())])
 
 
