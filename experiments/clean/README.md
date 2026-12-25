@@ -58,6 +58,22 @@ The tuning and capo gains are on train only. On validation both versions got
 from 73.5 to 69.0 on four songs (paired change -4.4 points, sample SD 14.9).
 These are not results of retraining.
 
+Use `python -m benchmark.compare v017 current` for the matched means and
+`python -m experiments.clean.paired v017 current` for the two splits.
+The latter refuses missing songs or different metric coverage. SD is the
+sample standard deviation of paired changes in percentage points. Intervals
+resample whole artists 10,000 times, retaining the song weighting. These
+describe the measured set, not uncertainty from training or repeated selection.
+Six validation songs represent just four artists.
+
+| Historical change (points) | Train, 95% artist interval | Validation, 95% artist interval |
+|---|---:|---:|
+| Notes F | +0.6 [-0.3, +1.5] | -1.1 [-3.1, 0.0] |
+| String | +1.9 [-3.9, +8.0] | -1.5 (one artist) |
+| Tuning | +8.1 [-2.8, +20.6] | 0.0 (no changes) |
+| Capo | +10.8 [+2.6, +22.2] | 0.0 (no changes) |
+| String and fret | +5.9 [-4.7, +16.4] | -4.4 [-19.3, +6.6] |
+
 ## First clean fit
 
 Start in an empty training workspace. Keep the checked tabs, recordings and
