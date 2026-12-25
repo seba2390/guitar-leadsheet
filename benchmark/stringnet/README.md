@@ -1,0 +1,55 @@
+# The string network
+
+The same note can be played at up to six places on a guitar. The engine picks one from the notes alone (`leadsheet/fingering.py`)
+and is right for 82% of them. This network **listens**: a thick string stretches its overtones more than a thin one, and rings
+and fades differently. It is not in the engine yet. **The goal is 92% of the notes on the right string, over the whole neck.**
+
+- [RUNS.md](RUNS.md): what every training run gave. `runs.csv` has the numbers, written by `train.py`.
+- [DECISIONS.md](DECISIONS.md): what was decided and why, and what didn't work.
+
+## How it works
+
+1. The recording is separated as the engine does it, and the guitar is kept.
+2. Each note becomes a **picture of its overtones** (`clips.py`): how loud each of the first 24 is, exactly where it should be and
+   just beside it, at eight moments around the attack. With it go the sound's overall colour at three moments, the notes that
+   sound at the same time, where their overtones cover this note's, and the tuning.
+3. A small convolutional network (`model.py`, 0.4 million numbers) says how likely each of the six strings is.
+4. Its answer is weighed against the engine's own, and against what it says of the same note elsewhere in the song. That part
+   is still in [`lab/string_sound`](../lab/string_sound/README.md) (`stack2.py`) and moves here when it is settled.
+
+## What it learns from
+
+| Source | Strings known from | Sounds like our songs | Made by |
+|---|---|---|---|
+| `songs`, `new` | the tab, which is sometimes wrong | yes | `songs.py` |
+| `band` | certain | nearly: real band, real separator | `band.py` |
+| `guitarset` | a pickup on each string | no: clean acoustic guitar | `guitarset.py` |
+| `made` | certain, computed | no | `made.py` |
+
+All clips lie in `benchmark/data/stringnet/`, which is local and never committed: they are cut from recordings.
+
+## Training
+
+```bash
+python -m benchmark.stringnet.songs songs                      # clips of the train songs
+python -m benchmark.stringnet.guitarset FOLDER                 # of GuitarSet
+python -m benchmark.stringnet.made 9000                        # made-up notes
+python -m benchmark.stringnet.band backs                       # and practice songs (--part I N runs several at once)
+python -m benchmark.stringnet.band songs 0 240
+python -m benchmark.stringnet.band pack
+
+python -m benchmark.stringnet.train first --first --share guitarset=.3 made=.7 --steps 8000
+python -m benchmark.stringnet.train NAME --share songs=.55 guitarset=.15 made=.3 --why "what this should show"
+python -m benchmark.stringnet.train --show                     # every run so far
+```
+
+A run is five networks, each without a fifth of the artists, some 15 minutes each on four threads. **Every number is of artists
+the network never heard**, and only of train songs. Validation songs choose what goes into the engine, by their averages; test
+songs are for a release (../README.md).
+
+## Rules
+
+- Every run gets a `--why` and stays in `runs.csv`, also when it lost. Say in RUNS.md what it taught us.
+- Change one thing at a time, and compare on the same clips. `songs.npz` stays as it is; songs added later go to `new.npz`.
+- Clips say how well it hears. What counts is whole songs through the engine's own placing.
+- Mind the computer: look at free memory and disk before starting, and leave a few GB free.

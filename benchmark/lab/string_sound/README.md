@@ -1,7 +1,7 @@
 # Which string is it? Hearing it in the sound
 
 A test of whether a small network can tell from the sound alone which string a note was played on. Not in the engine yet.
-Trained on another machine; the clips and recordings are not in this repository.
+**What lasts of this is in [`benchmark/stringnet`](../../stringnet/README.md), with the log of all runs.** Trained on another machine; the clips and recordings are not in this repository.
 
 - `clips.py`: a note as a picture of its overtones, from just before the attack to 0.3 s after. A thicker string
   stretches its overtones slightly more, and that shows here.
@@ -72,3 +72,7 @@ larger network. Single notes are no better (75.4%), whole songs a little. Throug
 
 The share was picked on these same songs, so it is a little flattering. Not measured yet: the engine's own notes of the
 recordings (`found.py`), which have mistakes and other players among them.
+
+**25 December.** `stack.py`, `stack2.py` (several networks, the stretch and a note's repeats weighed together), `fourth.py` (even drawing),
+`inputs.py` (inputs prepared), `lots.py`, `passage.py`, `handlayer.py` (a layer over the passage), `decay.py` (how overtones fade), `curve.py`
+(do more songs help?), `band.py`, `sixth.py` (practice songs): results in `../../stringnet/RUNS.md`.

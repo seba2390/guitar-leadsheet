@@ -13,6 +13,8 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
 | `learned.json` | Which songs each of the app's models learned from. Written by `train_*.py --save`. |
 | `results/` | What each version got on every song, the test songs too, one file per version. |
+| `stringnet/` | The network that hears which string a note is on: code, training runs, decisions. Not in the engine yet. |
+| `lab/` | Experiments, with what they gave. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
@@ -27,7 +29,7 @@ python -m benchmark fetch       # get the recordings already found, on another m
 python -m benchmark.run         # run the engine on the train and validation songs and score it
 benchmark/spark.sh HOST --jobs 14 --tag NAME   # the same on a DGX Spark
 python -m benchmark.run --set test             # the test songs: for a release only
-python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align benchmark.test_score
+python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align benchmark.test_score benchmark.test_stringnet
 ```
 
 `import` copies each file to `data/` and replaces the song's estimates with what the tab says. It
