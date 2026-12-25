@@ -2,11 +2,11 @@
 
 Written by `python -m benchmark overview`; don't edit it by hand.
 
-**2057 songs** by 749 artists.
+**2055 songs** by 749 artists.
 
-- **1175 spread evenly** over genres, time signatures, keys, tempos, tunings and decades: 472 train, 117 validation, 586 test. The tables count these; their last column or row counts the rest.
+- **1173 spread evenly** over genres, time signatures, keys, tempos, tunings and decades: 472 train, 117 validation, 584 test. The tables count these; their last column or row counts the rest.
 - **841 extra**, mostly 4/4 in standard tuning: 525 train, 131 validation, 185 test. Scored apart from the even ones.
-- The traits of 413 are read from the song's own files; the other 1644 are estimates.
+- The traits of 443 are read from the song's own files; the other 1612 are estimates.
 
 ## Genre and time signature
 
@@ -15,61 +15,61 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | Classic rock | 45 | 8 | 14 | 33 | 100 |
 | Alternative & indie | 47 | 8 | 11 | 33 | 99 |
 | Metal | 57 | 1 | 6 | 36 | 100 |
-| Punk & emo | 87 | 1 | 9 | 3 | 100 |
+| Punk & emo | 88 | 1 | 8 | 3 | 100 |
 | Pop | 25 | 4 | 58 | 5 | 92 |
 | Folk & singer-songwriter | 60 | 15 | 21 | 3 | 99 |
-| Country | 70 | 10 | 16 | 4 | 100 |
-| Blues | 63 | 1 | 34 | 2 | 100 |
-| Soul, funk & disco | 62 | 0 | 33 | 0 | 95 |
-| Jazz & standards | 82 | 7 | 3 | 2 | 94 |
+| Country | 71 | 9 | 16 | 4 | 100 |
+| Blues | 62 | 1 | 34 | 3 | 100 |
+| Soul, funk & disco | 63 | 0 | 32 | 0 | 95 |
+| Jazz & standards | 80 | 7 | 3 | 2 | 92 |
 | Reggae & ska | 99 | 0 | 0 | 0 | 99 |
-| Latin | 63 | 12 | 21 | 1 | 97 |
-| **All** | 760 | 67 | 226 | 122 | 1175 |
+| Latin | 63 | 12 | 20 | 2 | 97 |
+| **All** | 760 | 66 | 223 | 124 | 1173 |
 | Extra | 770 | 2 | 52 | 17 | 841 |
 
 ## Mode
 
 | Mode | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| major | 707 | 60% | 64 | 344 | 697 |
-| minor | 468 | 40% | 53 | 242 | 144 |
+| major | 705 | 60% | 65 | 341 | 697 |
+| minor | 468 | 40% | 52 | 243 | 144 |
 
 ## Tonic
 
 | Tonic | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| C | 132 | 11% | 12 | 73 | 143 |
-| C# | 62 | 5% | 6 | 28 | 15 |
-| D | 146 | 12% | 11 | 71 | 155 |
-| D# | 86 | 7% | 5 | 49 | 28 |
-| E | 142 | 12% | 14 | 74 | 147 |
-| F | 83 | 7% | 9 | 42 | 46 |
-| F# | 62 | 5% | 8 | 28 | 7 |
-| G | 121 | 10% | 11 | 59 | 115 |
-| G# | 43 | 4% | 5 | 17 | 4 |
-| A | 147 | 13% | 24 | 70 | 144 |
-| A# | 61 | 5% | 3 | 28 | 13 |
-| B | 90 | 8% | 9 | 47 | 24 |
+| C | 132 | 11% | 13 | 74 | 143 |
+| C# | 62 | 5% | 6 | 27 | 15 |
+| D | 144 | 12% | 10 | 71 | 155 |
+| D# | 87 | 7% | 5 | 50 | 28 |
+| E | 143 | 12% | 14 | 75 | 147 |
+| F | 81 | 7% | 8 | 42 | 46 |
+| F# | 63 | 5% | 9 | 28 | 7 |
+| G | 120 | 10% | 11 | 58 | 115 |
+| G# | 42 | 4% | 5 | 16 | 4 |
+| A | 149 | 13% | 24 | 69 | 144 |
+| A# | 63 | 5% | 3 | 29 | 13 |
+| B | 87 | 7% | 9 | 45 | 24 |
 
 ## Tempo (BPM)
 
 | Tempo (BPM) | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| under 70 | 219 | 19% | 25 | 103 | 70 |
-| 70-89 | 239 | 20% | 20 | 139 | 193 |
-| 90-109 | 231 | 20% | 24 | 116 | 233 |
-| 110-139 | 273 | 23% | 29 | 127 | 244 |
-| 140 and up | 213 | 18% | 19 | 101 | 101 |
+| under 70 | 217 | 18% | 24 | 103 | 70 |
+| 70-89 | 240 | 20% | 20 | 136 | 193 |
+| 90-109 | 227 | 19% | 24 | 114 | 233 |
+| 110-139 | 273 | 23% | 29 | 129 | 244 |
+| 140 and up | 216 | 18% | 20 | 102 | 101 |
 
 ## Tuning
 
 | Tuning | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| standard | 899 | 77% | 92 | 445 | 811 |
+| standard | 897 | 76% | 92 | 443 | 811 |
 | half-step down | 84 | 7% | 8 | 41 | 7 |
-| whole-step down | 16 | 1% | 1 | 8 | 0 |
-| lower | 10 | 1% | 1 | 4 | 0 |
-| drop | 88 | 7% | 8 | 49 | 20 |
+| whole-step down | 15 | 1% | 1 | 7 | 0 |
+| lower | 11 | 1% | 1 | 5 | 0 |
+| drop | 88 | 8% | 8 | 49 | 20 |
 | open/other | 74 | 6% | 6 | 38 | 3 |
 | 7 or 8 strings | 4 | 0% | 1 | 1 | 0 |
 
@@ -77,8 +77,8 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 | Capo | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| no | 1098 | 93% | 109 | 549 | 826 |
-| yes | 77 | 7% | 8 | 37 | 15 |
+| no | 1092 | 93% | 108 | 545 | 826 |
+| yes | 81 | 7% | 9 | 39 | 15 |
 
 ## Released
 
@@ -86,8 +86,8 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | --- | --- | --- | --- | --- | --- |
 | before 1960 | 60 | 5% | 8 | 27 | 22 |
 | 1960s | 139 | 12% | 11 | 71 | 119 |
-| 1970s | 184 | 16% | 19 | 89 | 186 |
-| 1980s | 145 | 12% | 15 | 70 | 75 |
+| 1970s | 183 | 16% | 19 | 88 | 186 |
+| 1980s | 144 | 12% | 15 | 69 | 75 |
 | 1990s | 176 | 15% | 17 | 86 | 136 |
 | 2000s | 202 | 17% | 23 | 107 | 151 |
 | 2010s | 173 | 15% | 19 | 84 | 107 |
