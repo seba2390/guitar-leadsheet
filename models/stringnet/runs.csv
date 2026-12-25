@@ -4,3 +4,5 @@ date,run,commit,shares,evenly,steps,from,clips,songs,all,0-4,5-7,8-9,10+,single,
 2026-12-25,pilot-band,,guitarset=0.1 made=0.3 band=0.6,,5000,nothing,231815,100,63.2,68.7,60.5,53.2,47.3,63.8,Do practice songs carry over to real ones? The first 45 of them
 2026-12-25,today15,,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,5000,first,287295,100,75.5,83.3,74.6,59.8,45.7,74.7,today with 15 new songs
 2026-12-25,g48-5k,661699a,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,5000,nothing,287295,100,75.7,82.2,75.0,61.7,47.4,75.5,"larger steps, from nothing"
+2026-12-25,all,,songs=0.4 new=0.07 band=0.25 guitarset=0.08 made=0.2,,5000,first,300804,100,75.3,82.7,73.6,59.6,46.1,75.9,"songs, new songs and practice songs"
+2026-12-25,allevenly,,songs=0.4 new=0.07 band=0.25 guitarset=0.08 made=0.2,yes,5000,first,300804,100,72.9,81.8,62.5,56.7,54.5,70.3,"songs, new songs and practice songs, evenly"

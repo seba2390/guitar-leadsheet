@@ -36,10 +36,15 @@ By place on the neck, before the placing: open to fret 7 85.0, frets 8 to 9 72.2
 | `today15`: `today` with 15 new songs, 7,900 clips | 75.5 | 83.3 | 74.6 | 59.8 | 45.7 | 74.7 | 0.2 more: too few songs to tell |
 | `g48-5k` | 75.7 | 82.2 | 75.0 | 61.7 | 47.4 | 75.5 | Batch 512 from scratch, 5,000 steps. A small gain over today15 except at frets 0–4 |
 | `pilot-band`: no songs, but 45 practice songs over real bands | 63.2 | 68.7 | 60.5 | 53.2 | 47.3 | 63.8 | Practice songs carry over: fret 10 and up from 35.4 to 47.3 without one real song. Low frets lose, as 42% of the practice notes are high ones |
+| `all` | 75.3 | 82.7 | 73.6 | 59.6 | 46.1 | 75.9 | 108 practice songs mixed with the real ones. No overall gain |
+| `allevenly` | 72.9 | 81.8 | 62.5 | 56.7 | 54.5 | 70.3 | Same overall as even. Above fret 9 up 0.6, single notes down 2.7 |
 | only from the pitch | 66.8 | | | | | | What habit alone gives |
 | a network of its own for one note alone | | | | | | 73.4 | One shared network is better (75.5 on the same clips) |
 | a network of its own for two notes | | | | | | | 69.7 against 73.4 |
 | + how the overtones fade, measured apart | 74.6 | | | | | | Nothing gained (74.8 without, in the same test) |
+
+The three early practice runs (`pilot-band`, `all`, `allevenly`) predate the backing-artist check.
+Use only the later, grouped runs for comparisons with held-out artists.
 
 The rows with a name are in `runs.csv`. The others were made with the scripts in `experiments/string_sound`.
 

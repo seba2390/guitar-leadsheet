@@ -2,7 +2,7 @@
 
 The same note can be played at up to six places on a guitar. The engine picks one from the notes alone (`leadsheet/guitar/fingering.py`)
 and is right for 82% of them. This network **listens**: a thick string stretches its overtones more than a thin one, and rings
-and fades differently. It is not in the engine yet. **The goal is 92% of the notes on the right string, over the whole neck.**
+and fades differently. The engine can use it with an explicit model file during validation. **The goal is 92% of the notes on the right string, over the whole neck.**
 
 - [RUNS.md](RUNS.md): what every training run gave. `runs.csv` has the numbers, written by `train.py`.
 - [DECISIONS.md](DECISIONS.md): what was decided and why, and what didn't work.
@@ -10,10 +10,10 @@ and fades differently. It is not in the engine yet. **The goal is 92% of the not
 ## How it works
 
 1. The recording is separated as the engine does it, and the guitar is kept.
-2. Each note becomes a **picture of its overtones** (`clips.py`): how loud each of the first 24 is, exactly where it should be and
+2. Each note becomes a **picture of its overtones** (`leadsheet/guitar/overtones.py`): how loud each of the first 24 is, exactly where it should be and
    just beside it, at eight moments around the attack. With it go the sound's overall colour at three moments, the notes that
    sound at the same time, where their overtones cover this note's, and the tuning.
-3. A small convolutional network (`model.py`, 0.4 million numbers) says how likely each of the six strings is.
+3. A small convolutional network (`leadsheet/guitar/stringnet.py`, 0.4 million numbers) says how likely each of the six strings is.
 4. Its answer is weighed against the engine's own, against what it says of the same note elsewhere in the song, and against where
    the hand is (`whole.py`). Then the engine places the notes as it always does.
 
@@ -51,6 +51,16 @@ python -m models.stringnet.train --show                     # every run so far
 python -m models.stringnet.whole notes                      # all notes of whole songs
 python -m models.stringnet.whole hear NAME
 python -m models.stringnet.whole weigh ALL --runs NAME ...  # the score that counts
+```
+
+To compare with the current app on the validation split, fit the final weighers on out-of-fold train
+predictions. The exported ensemble has seen train artists, so never use this file to score train songs.
+
+```bash
+python -m models.stringnet.whole weigh --runs g48-5k even --export models/stringnet/data/trial.pt
+python -m benchmark.run --set validation --tag before
+python -m benchmark.run --set validation --tag after --opt string_model=models/stringnet/data/trial.pt
+python -m benchmark.compare before after --set validation
 ```
 
 A run is five networks, each without a fifth of the artists, some 15 minutes each on four threads. **Every number is of artists

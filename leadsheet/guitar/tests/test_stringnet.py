@@ -1,0 +1,46 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+import soundfile as sf
+import torch
+
+from .. import stringnet
+from ..tuning import Guitar
+
+
+class Hearing(unittest.TestCase):
+    def test_sounding_pitch_and_capo_in_time_order(self):
+        # The hand model sees pitches shifted down by two. The ear needs the recording's pitches.
+        notes = [dict(pitch=p, start=t, end=t + .25) for t, p in ((.6, 62), (.3, 42), (1., 95))]
+        base = np.zeros((3, 6))
+        held = Guitar((42, 47, 52, 57, 61, 66), 2)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "guitar.wav"
+            sf.write(path, np.zeros((44100, 2)), 44100)
+            with mock.patch.object(stringnet, "load"), mock.patch.object(stringnet, "costs") as costs:
+                costs.return_value = np.repeat([[1.], [2.]], 6, axis=1)
+                result = stringnet.listen(notes, base, held, path, "weights")
+        d = costs.call_args.args[0]
+        self.assertEqual(d["pitch"].tolist(), [42, 62])
+        self.assertEqual(stringnet.inputs(d)["fret"][0, 0].item(), 0)
+        self.assertEqual(result[:, 0].tolist(), [2., 1., 0.])
+        self.assertFalse(base.any())
+
+    def test_bundle_runs_without_training_code(self):
+        torch.manual_seed(0)
+        nets = [stringnet.StringNet(sound=s).eval() for s in (False, True)]
+        weigher = stringnet.Weigher(13, 8)
+        d = stringnet.pictures(np.zeros(44100), np.array([.3]), np.array([.5]), np.array([42]))
+        d.update(pitch=np.array([42]), start=np.array([.3]), opens=np.array(Guitar().open), engine=np.zeros((1, 6)))
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "bundle.pt"
+            torch.save(dict(listeners=[[net.half().state_dict()] for net in nets], weighers=[weigher.state_dict()],
+                            usual=torch.zeros(2, 6, 16)), path)
+            costs = stringnet.costs(d, stringnet.load(path), .7)
+        self.assertEqual(costs.shape, (1, 6))
+        self.assertTrue(np.isfinite(costs).all())
+        self.assertEqual(costs.argmin(1).item(), 0)
+        self.assertGreater(costs[0, 1], 10)

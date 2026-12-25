@@ -4,6 +4,11 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Use the separated guitar in the engine.** Only enable it with an explicit model file until validation.
+The experiment uses the six-source guitar stem and the sounding pitches, with capo and tuning included.
+Average the five listeners of each kind. Fit the final two weighers on predictions from held-out train
+artists, then use their average on validation. Keep the existing placing and the default engine unchanged.
+
 **Compare sound inside a passage.** The previous layer only received six guesses per note from each
 network. Try 32 successive clips of one guitar, with the frozen sound features of `first`, attack, decay,
 overtone shape and the change in tone relative to the passage. Train a bidirectional recurrent network
