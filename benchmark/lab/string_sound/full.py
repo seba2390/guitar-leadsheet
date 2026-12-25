@@ -8,7 +8,7 @@ from multiprocessing import Pool
 B=Path.home()/"leadsheet-bench/strings"; sys.path.insert(0,str(B/"repo"))
 from clips import clip,attack,SR,salience,spec,LONG,_l
 from many import over,near
-D=pickle.load(open("d.pkl","rb")); F=Path("full"); F.mkdir(exist_ok=True)
+D=pickle.load(open("d.pkl","rb")); F=Path("full"); F.mkdir(exist_ok=True); TAG=os.environ.get("TAG","")
 def cut(k):
     import soundfile as sf
     d=D[k]; g=B/"stems"/f"{k}.pkl"; f=B/"stems"/f"{k}.flac"
@@ -24,8 +24,8 @@ def hear(a):
     import torch,many as A,st
     k,name=a; torch.set_num_threads(1); f=F/f"{k}.npz"
     if not f.exists(): return
-    d=np.load(f); w=Path(name+".pt") if name.startswith("zero") else st.OUT/(f"{name}_{st.fold(D[k]['artist'])}.pt" if name!="gset" else "gset.pt"); net=A.Net("pitch" not in name); net.load_state_dict(torch.load(w)); net.eval(); fr=d["pitch"][:,None]-d["strings"]
-    E={q:torch.from_numpy(d[q]) for q in("P","M","O","near")}; E.update(midi=torch.from_numpy(d["pitch"]).long(),fret=torch.from_numpy(fr).long()); np.save(F/f"{k}.{name}.npy",A.logp(net,E,np.arange(len(fr))))
+    d=np.load(f); w=Path(name+".pt") if name.startswith("zero") else st.OUT/(f"{name.replace(" ","_")}_{st.fold(D[k]['artist'])}.pt" if name!="gset" else "gset.pt"); net=A.Net("pitch" not in name); net.load_state_dict(torch.load(w)); net.eval(); fr=d["pitch"][:,None]-d["strings"]
+    E={q:torch.from_numpy(d[q]) for q in("P","M","O","near")}; E.update(midi=torch.from_numpy(d["pitch"]).long(),fret=torch.from_numpy(fr).long()); np.save(F/f"{k}.{TAG}{name}.npy",A.logp(net,E,np.arange(len(fr))))
 def mix(name,plain="pitch"):
     sys.path.insert(0,str(B/"repo")); 
     H={k:(np.load(F/f"{k}.{name}.npy"),np.load(F/f"{k}.{plain}.npy"),{q:v for q,v in np.load(F/f"{k}.npz").items() if q in("n","rise","rel","share","level")}) for k in D if (F/f"{k}.{name}.npy").exists() and (F/f"{k}.{plain}.npy").exists()}

@@ -29,8 +29,8 @@ def one(s):
             o=np.minimum(X[:,1],min(e,t+.2))-np.maximum(X[:,0],t-.03)>.03; mine=X[:,3]==k; same=X[:,2]==n.midi
             if (o&same&((X[:,4]!=n.string)|(X[:,5]!=n.fret))).any(): no("same pitch elsewhere too"); continue
             band=len({int(m) for m in X[o&~mine&~same&~np.isin(X[:,2],X[o&mine,2]),2]}); oth=sorted({int(m) for m in X[o&~same,2]}); N=len(oth)+1
-            if N>3: no("4 or more at once"); continue
-            if seen.get((n.string,n.fret,N),0)>=(30 if not band else 12): no("enough of it"); continue
+            if N>MOST: no("too many at once"); continue
+            if seen.get((n.string,n.fret,N),0)>=((30 if not band else 12) if N<=3 else 12): no("enough of it"); continue
             t2,r=attack(y,t,n.midi)
             if r<(4 if N==1 else 3): no("no attack"); continue
             P,M,q=clip(y,t2,n.midi)
@@ -42,6 +42,7 @@ def one(s):
     if out:
         m=np.median([o[11] for o in out]); keep=[o for o in out if abs(o[11]-m)<=30]; why["out of tune"]=len(out)-len(keep); out=keep
     why["kept"]=len(out); return s.id,info,out
+MOST=int(os.environ.get("MOST","3"))
 NAMES=("P","M","O","near","pitch","string","fret","capo","tuning","t","dur","off","share","rise","rel","program","main","start","track","n","stroke","size","band")
 if __name__=="__main__":
     S=catalog.train_songs(); by={s.id:s for s in S}
@@ -52,5 +53,5 @@ if __name__=="__main__":
     print(len(R),"songs,",sum(bool(o) for *_,o in R),"give notes",tot)
     X=[(i,by[i].artist,by[i].genre,*o) for i,_,O in R for o in O]
     np.savez(sys.argv[1],song=np.array([x[0] for x in X]),artist=np.array([x[1] for x in X]),genre=np.array([x[2] for x in X]),**{q:np.stack([x[j] for x in X]) if j<7 else np.array([x[j] for x in X]) for j,q in enumerate(NAMES,3)})
-    s,n=np.array([x[8] for x in X]),np.array([x[22] for x in X]); print(len(X),"clips"); [print(k,"at once: by string EADGBe",np.bincount(s[n==k],minlength=6)) for k in(1,2,3)]
+    s,n=np.array([x[8] for x in X]),np.array([x[22] for x in X]); print(len(X),"clips"); [print(k,"at once: by string EADGBe",np.bincount(s[n==k],minlength=6)) for k in range(1,MOST+1)]
     for i,f,o in R: print("  %-46s fit %5.1f tight %4.2f kept %5d of %5d"%(i,f["score"],f["tight"],len(o),f["why"].get("notes",0)))

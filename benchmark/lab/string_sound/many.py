@@ -29,7 +29,7 @@ def cut():
     with Pool(6) as q: X=[(n,*o) for n,L in q.map(one,sorted(R.iterdir()),chunksize=2) for o in L]
     np.savez("many.npz",song=np.array([x[0] for x in X]),**{k:np.stack([x[i] for x in X]) for i,k in enumerate(("P","M","O","near"),1)},**{k:np.array([x[i] for x in X]) for i,k in enumerate(("pitch","string","n","stroke","size","share","t"),5)}); print(len(X),"notes; sounding at once",np.bincount([x[7] for x in X]))
 class Net(nn.Module):
-    def __init__(s,sound=True,ch=32,hid=160,drop=.25):
+    def __init__(s,sound=True,ch=int(os.environ.get("NET_CH",32)),hid=int(os.environ.get("NET_HID",160)),drop=.25):
         super().__init__(); s.sound=sound
         if sound:
             bn=nn.BatchNorm2d; s.conv=nn.Sequential(nn.Conv2d(9,ch,3,stride=(1,2),padding=1),bn(ch),nn.ReLU(),nn.Conv2d(ch,ch,3,stride=(2,1),padding=1),bn(ch),nn.ReLU(),nn.Conv2d(ch,2*ch,3,stride=(1,2),padding=1),bn(2*ch),nn.ReLU(),nn.Conv2d(2*ch,16,1),nn.ReLU())

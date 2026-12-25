@@ -8,7 +8,7 @@ from multiprocessing import Pool
 from scipy.signal import lfilter,butter,fftconvolve
 from clips import clip,SR
 from many import over,near
-OPEN=np.array([40,45,50,55,59,64]); IN=.0254
+OPEN=np.array([40,45,50,55,59,64]); IN=.0254; MANY=[float(x) for x in os.environ.get("SYNTH_MANY",".42,.28,.2,.1,0,0").split(",")]
 # thickness in inches from the high e; how many are plain
 ELECTRIC=[((9,11,16,24,32,42),3),((10,13,17,26,36,46),3),((9.5,11.5,16,24,34,44),3),((11,14,18,28,38,49),3),((10,13,17,30,42,52),3),((12,16,20,32,42,54),3),((12,16,24,32,42,52),2),((8,10,15,21,30,38),3),((11,15,22,30,40,50),2)]
 ACOUSTIC=[((10,14,23,30,39,47),2),((11,15,22,32,42,52),2),((12,16,24,32,42,53),2),((13,17,26,35,45,56),2),((12,16,25,32,42,54),2)]
@@ -44,7 +44,7 @@ def string(G,s,fret,n,at,r,ring=False):
     x*=np.minimum(t/r.uniform(.0005,.004),1); e=int(r.uniform(.002,.012)*SR); x[:e]+=r.normal(0,1,e)*np.hanning(2*e)[e:]*np.abs(x).max()*r.uniform(0,.5); y=np.zeros(n); y[at:]=x/(np.sqrt(np.mean(x[:4000]**2))+1e-9); return y,m
 def chord(G,r):
     """strings and frets one hand can hold"""
-    n=int(r.choice([1,2,3,4],p=[.42,.28,.2,.1]))
+    n=int(r.choice(6,p=MANY))+1
     while True:
         s=np.sort(r.choice(6,n,replace=False)); low=int(r.choice([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16])); f=low+r.integers(0,5,n)
         if r.random()<.35: f=np.where(r.random(n)<.4,0,f)
