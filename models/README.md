@@ -13,6 +13,7 @@ Everything that is learned: each folder here makes one of the app's models and t
 | [`shapes/`](shapes/README.md) | the shapes guitarists hold | `leadsheet/guitar/shapenet.py` | `shapes.pt` |
 | [`voicing/`](voicing/README.md) | which of those is held in each chord | `leadsheet/guitar/voicing.py` | `voicing.pt` |
 | [`stringnet/`](stringnet/README.md) | the string of each note, **by listening** | `leadsheet/guitar/stringnet.py`, `reader.py` | `stringnet.pt` |
+| [`tuningnet/`](tuningnet/README.md) | the tuning, **by listening**: being built, not in the app yet | | |
 
 `common/synthtab.py` reads the 20,000 tabs of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m models.common.synthtab all_jams.zip`), without the
 songs on our list. `common/folds.py` parts the artists in five.

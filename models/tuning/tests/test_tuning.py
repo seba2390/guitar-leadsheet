@@ -11,12 +11,12 @@ class Tuning(unittest.TestCase):
     def test_songs_can_be_played_in_open_tunings(self):
         """To practise on: the same rhythm, with the chords as they lie in the other tuning."""
         kinds = list(tuningfinder.KINDS)
-        dadgad, open_g = (tuning.shapes(kinds.index(k)) for k in ("DADGAD", "open G"))
+        player = tuning.Player()
+        dadgad, open_g = (player.shapes[kinds.index(k)] for k in ("DADGAD", "open G"))
         self.assertIn([38, 45, 50, 55, 57, 62], dadgad[2, 2][0].tolist())        # D5: all strings open
         self.assertTrue(any(s[1:] == [43, 50, 55, 59, 62] for s in open_g[7, 0][0].tolist()))  # G, the same
         chords = ([48, 52, 55, 60, 64], [43, 47, 50, 55, 59, 67])
         notes = np.array([(k + 0.0, 5 - n, p, 0.9) for k in range(40) for n, p in enumerate(reversed(chords[k // 4 % 2]))], np.float32)
-        player = tuning.Player()
         for kind, steps in enumerate(tuning.STEPS):
             played, _ = player(np.random.default_rng(kind), notes, kind)
             self.assertEqual(set(played[:, 0]), set(notes[:, 0]))

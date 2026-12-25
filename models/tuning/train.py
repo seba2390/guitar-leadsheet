@@ -83,10 +83,11 @@ def _look(song):
 
 # ---- SynthTab's guitars, some of them in tunings it doesn't have
 
-def shapes(kind, keep=6):
+def shapes(steps, keep=6, extra=()):
     """For each root and major, minor and fifth: ({the pitches of a shape, -1 where a string is silent}, how likely each
-    is) of the shapes that lie best in a tuning, or None. Down the neck, and further up with open strings left to ring."""
-    opens, down = np.add(STANDARD, STEPS[kind]), np.arange(-1, 5)
+    is) of the shapes that lie best in a tuning, or None. Down the neck, and further up with open strings left to ring.
+    `steps`: how far each string is from standard tuning; `extra`: tones the tuning's chords have besides."""
+    opens, down = np.add(STANDARD, steps), np.arange(-1, 5)
     every = lambda frets: np.stack(np.meshgrid(*[frets] * 6, indexing="ij"), -1).reshape(-1, 6)
     grips = [g[(g >= 0).sum(1) >= 4] for g in [every(down)]]
     for n in range(5, 13):
@@ -105,7 +106,7 @@ def shapes(kind, keep=6):
     for root in range(12):
         step = np.where(pitches >= 0, (pitches - root) % 12, -1)
         for q, triad in enumerate(TRIADS):
-            k = np.flatnonzero(np.isin(step, (-1, *triad, *((2, 5) if kind == 2 else ()))).all(1))
+            k = np.flatnonzero(np.isin(step, (-1, *triad, *extra)).all(1))
             third = (step[k] == triad[1]).any(1) if q < 2 else 1
             added = ((step[k] >= 0) & ~np.isin(step[k], triad)).sum(1)
             good = ((g[k] == 0).sum(1) + 0.6 * (g[k] >= 0).sum(1) + 2.0 * (bass[k] % 12 == root) - 0.32 * height[k]
@@ -130,20 +131,21 @@ def chords_of(notes):
 class Player:
     """Plays a song in another tuning: the same rhythm on the same strings, with the chords as they lie there."""
 
-    def __init__(self):
-        self.shapes = [shapes(k) for k in range(len(STEPS))]
+    def __init__(self, steps=STEPS, home=HOME, anew=ANEW):
+        self.steps, self.home, self.anew = steps, home, anew
+        self.shapes = [shapes(s, extra=(2, 5) if tuple(s) == finder.KINDS["DADGAD"] else ()) for s in steps]
 
     def __call__(self, rng, notes, kind):
         """(the notes, by how many semitones the song moved to suit the tuning)."""
         part, root, triad = chords_of(notes)
         count = np.bincount(root[part], minlength=12)
         key = int(np.argmax(count + 0.5 * np.roll(count, -7) + 0.4 * np.roll(count, -5)))
-        if HOME[kind] is None:
+        if self.home[kind] is None:
             by = int(rng.integers(-5, 7))
         else:
-            by = (HOME[kind] + (0 if rng.random() < 0.7 else int(rng.choice([5, 7, 2, 10, 9]))) - key + 5) % 12 - 5
+            by = (self.home[kind] + (0 if rng.random() < 0.7 else int(rng.choice([5, 7, 2, 10, 9]))) - key + 5) % 12 - 5
         _, at, together = np.unique(np.round(notes[:, 0], 2), return_inverse=True, return_counts=True)
-        lowest, melody, hand, out = STANDARD[0] + STEPS[kind][0], rng.random() * 0.5, {}, notes.copy()
+        lowest, melody, hand, out = STANDARD[0] + self.steps[kind][0], rng.random() * 0.5, {}, notes.copy()
         for i, k in enumerate(part):
             chord, string, pitch = (int(root[k] + by) % 12, int(triad[k])), int(notes[i, 1]), notes[i, 2] + by
             if chord not in hand or rng.random() < 0.002:
@@ -160,7 +162,7 @@ class Player:
 
 
 def as_heard(rng, song, k, start, end, sure):
-    """Rows of start, end, pitch, chance: guitar `k` of `song` between two times, as the engine hears a guitar in a band.
+    """Rows of start, end, pitch, chance, string (-1: not this guitar's note): guitar `k` of `song` between two times, as the engine hears a guitar in a band.
     For every note of its own there are about one and a half of the others' and three that nobody played.
     `sure`: for each of our recordings, the chances its own, the others' and the wrong notes got."""
     guitars, basses = song[1], song[2]
@@ -194,16 +196,16 @@ def as_heard(rng, song, k, start, end, sure):
     wrong[odd, 2] += rng.choice([-2, 2, 1, -1, 3, -3, 5, -7, 7, 4, 0], odd.sum())
     wrong[:, 3] *= rng.uniform(0.1, 1, m)
     out = []
-    for rows, chance in zip((own, others, wrong), sure[rng.integers(len(sure))]):
+    for who, (rows, chance) in enumerate(zip((own, others, wrong), sure[rng.integers(len(sure))])):
         chance = np.sort(rng.choice(chance, len(rows)))  # long notes are surer
         rank = np.argsort(np.argsort(rows[:, 3] + rng.normal(0, 1.5, len(rows)) * (rows[:, 3].std() if len(rows) else 0)))
         out.append(np.c_[rows[:, 0] + rng.normal(0, 0.015, len(rows)), rows[:, 0] + rows[:, 3] * rng.uniform(0.4, 1.1, len(rows)),
-                         rows[:, 2], chance[rank]])
+                         rows[:, 2], chance[rank], rows[:, 1] if who == 0 else np.full(len(rows), -1)])
     return np.concatenate(out)
 
 
 def practice(job):
-    """[(which of finder.KINDS, rows of start, end, pitch, chance)] of a song of SynthTab, as if none was moved."""
+    """[(which of finder.KINDS, rows as `as_heard` gives them)] of a song of SynthTab, as if none was moved."""
     seed, song, sure, player = job
     rng, out = np.random.default_rng(seed), []
     for k, (notes, _, strings) in enumerate(song[1]):
@@ -214,14 +216,14 @@ def practice(job):
             if len(own) < 30:
                 continue
             if view % 2:
-                kind = int(rng.choice(len(ANEW), p=ANEW))
+                kind = int(rng.choice(len(player.anew), p=player.anew))
                 own, moved = player(rng, own, kind)
                 guitars = [(own if j == k else n + np.array([0, 0, moved, 0], np.float32), b, s) for j, (n, b, s) in enumerate(song[1])]
                 basses = [np.c_[b[:, :2], b[:, 2] + moved + 12 * (b[:, 2] + moved < 26), b[:, 3:]] for b in song[2]]
                 heard = (song[0], guitars, basses)
             rows = as_heard(rng, heard, k, start, end, sure)
             if rows is not None:
-                out.append((kind, (rows - (start, start, 0, 0)).astype(np.float32)))
+                out.append((kind, (rows - (start, start, 0, 0, 0)).astype(np.float32)))
     return out
 
 
