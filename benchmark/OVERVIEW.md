@@ -2,11 +2,11 @@
 
 Written by `python -m benchmark overview`; don't edit it by hand.
 
-**2060 songs** by 750 artists.
+**2057 songs** by 749 artists.
 
-- **1178 spread evenly** over genres, time signatures, keys, tempos, tunings and decades: 473 train, 119 validation, 586 test. The tables count these; their last column or row counts the rest.
+- **1175 spread evenly** over genres, time signatures, keys, tempos, tunings and decades: 472 train, 117 validation, 586 test. The tables count these; their last column or row counts the rest.
 - **841 extra**, mostly 4/4 in standard tuning: 525 train, 131 validation, 185 test. Scored apart from the even ones.
-- The traits of 334 are read from the song's own files; the other 1726 are estimates.
+- The traits of 413 are read from the song's own files; the other 1644 are estimates.
 
 ## Genre and time signature
 
@@ -14,83 +14,83 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 | --- | --- | --- | --- | --- | --- |
 | Classic rock | 45 | 8 | 14 | 33 | 100 |
 | Alternative & indie | 47 | 8 | 11 | 33 | 99 |
-| Metal | 58 | 1 | 6 | 35 | 100 |
-| Punk & emo | 88 | 2 | 9 | 1 | 100 |
-| Pop | 24 | 6 | 59 | 4 | 93 |
-| Folk & singer-songwriter | 60 | 17 | 20 | 3 | 100 |
-| Country | 68 | 14 | 17 | 1 | 100 |
-| Blues | 63 | 1 | 35 | 1 | 100 |
-| Soul, funk & disco | 61 | 0 | 34 | 0 | 95 |
-| Jazz & standards | 80 | 9 | 4 | 2 | 95 |
+| Metal | 57 | 1 | 6 | 36 | 100 |
+| Punk & emo | 87 | 1 | 9 | 3 | 100 |
+| Pop | 25 | 4 | 58 | 5 | 92 |
+| Folk & singer-songwriter | 60 | 15 | 21 | 3 | 99 |
+| Country | 70 | 10 | 16 | 4 | 100 |
+| Blues | 63 | 1 | 34 | 2 | 100 |
+| Soul, funk & disco | 62 | 0 | 33 | 0 | 95 |
+| Jazz & standards | 82 | 7 | 3 | 2 | 94 |
 | Reggae & ska | 99 | 0 | 0 | 0 | 99 |
 | Latin | 63 | 12 | 21 | 1 | 97 |
-| **All** | 756 | 78 | 230 | 114 | 1178 |
+| **All** | 760 | 67 | 226 | 122 | 1175 |
 | Extra | 770 | 2 | 52 | 17 | 841 |
 
 ## Mode
 
 | Mode | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| major | 712 | 60% | 67 | 349 | 697 |
-| minor | 466 | 40% | 52 | 237 | 144 |
+| major | 707 | 60% | 64 | 344 | 697 |
+| minor | 468 | 40% | 53 | 242 | 144 |
 
 ## Tonic
 
 | Tonic | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| C | 135 | 11% | 12 | 76 | 143 |
-| C# | 60 | 5% | 6 | 27 | 15 |
-| D | 148 | 13% | 14 | 70 | 155 |
-| D# | 82 | 7% | 4 | 46 | 28 |
-| E | 143 | 12% | 14 | 73 | 147 |
-| F | 82 | 7% | 7 | 43 | 46 |
-| F# | 68 | 6% | 9 | 30 | 7 |
-| G | 121 | 10% | 13 | 58 | 115 |
-| G# | 39 | 3% | 4 | 16 | 4 |
-| A | 149 | 13% | 24 | 72 | 144 |
-| A# | 62 | 5% | 3 | 30 | 13 |
-| B | 89 | 8% | 9 | 45 | 24 |
+| C | 132 | 11% | 12 | 73 | 143 |
+| C# | 62 | 5% | 6 | 28 | 15 |
+| D | 146 | 12% | 11 | 71 | 155 |
+| D# | 86 | 7% | 5 | 49 | 28 |
+| E | 142 | 12% | 14 | 74 | 147 |
+| F | 83 | 7% | 9 | 42 | 46 |
+| F# | 62 | 5% | 8 | 28 | 7 |
+| G | 121 | 10% | 11 | 59 | 115 |
+| G# | 43 | 4% | 5 | 17 | 4 |
+| A | 147 | 13% | 24 | 70 | 144 |
+| A# | 61 | 5% | 3 | 28 | 13 |
+| B | 90 | 8% | 9 | 47 | 24 |
 
 ## Tempo (BPM)
 
 | Tempo (BPM) | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| under 70 | 223 | 19% | 24 | 104 | 70 |
-| 70-89 | 235 | 20% | 23 | 137 | 193 |
-| 90-109 | 238 | 20% | 27 | 118 | 233 |
-| 110-139 | 271 | 23% | 26 | 127 | 244 |
-| 140 and up | 211 | 18% | 19 | 100 | 101 |
+| under 70 | 219 | 19% | 25 | 103 | 70 |
+| 70-89 | 239 | 20% | 20 | 139 | 193 |
+| 90-109 | 231 | 20% | 24 | 116 | 233 |
+| 110-139 | 273 | 23% | 29 | 127 | 244 |
+| 140 and up | 213 | 18% | 19 | 101 | 101 |
 
 ## Tuning
 
 | Tuning | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| standard | 904 | 77% | 94 | 448 | 811 |
-| half-step down | 83 | 7% | 8 | 41 | 7 |
-| whole-step down | 14 | 1% | 1 | 7 | 0 |
-| lower | 10 | 1% | 0 | 5 | 0 |
-| drop | 88 | 7% | 8 | 46 | 20 |
-| open/other | 75 | 6% | 7 | 38 | 3 |
+| standard | 899 | 77% | 92 | 445 | 811 |
+| half-step down | 84 | 7% | 8 | 41 | 7 |
+| whole-step down | 16 | 1% | 1 | 8 | 0 |
+| lower | 10 | 1% | 1 | 4 | 0 |
+| drop | 88 | 7% | 8 | 49 | 20 |
+| open/other | 74 | 6% | 6 | 38 | 3 |
 | 7 or 8 strings | 4 | 0% | 1 | 1 | 0 |
 
 ## Capo
 
 | Capo | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
-| no | 1108 | 94% | 111 | 555 | 826 |
-| yes | 70 | 6% | 8 | 31 | 15 |
+| no | 1098 | 93% | 109 | 549 | 826 |
+| yes | 77 | 7% | 8 | 37 | 15 |
 
 ## Released
 
 | Released | Songs | Share | Validation | Test | Extra |
 | --- | --- | --- | --- | --- | --- |
 | before 1960 | 60 | 5% | 8 | 27 | 22 |
-| 1960s | 140 | 12% | 12 | 71 | 119 |
+| 1960s | 139 | 12% | 11 | 71 | 119 |
 | 1970s | 184 | 16% | 19 | 89 | 186 |
 | 1980s | 145 | 12% | 15 | 70 | 75 |
 | 1990s | 176 | 15% | 17 | 86 | 136 |
 | 2000s | 202 | 17% | 23 | 107 | 151 |
-| 2010s | 175 | 15% | 20 | 84 | 107 |
+| 2010s | 173 | 15% | 19 | 84 | 107 |
 | 2020s | 92 | 8% | 4 | 51 | 31 |
 | not known | 4 | 0% | 1 | 1 | 14 |
 
