@@ -4,6 +4,14 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Read whole songs, learned from other people's tabs with borrowed sounds.** Most of what is wrong is wrong for a whole passage, so
+something must weigh a passage as one. Our songs are too few for that and SynthTab has no sound, so its notes borrow what the listeners
+heard of real ones: from one song for a whole passage, so that mistakes come together. A lender is never of the fold that is tested.
+The loans are blurred, as the network otherwise learns every single one by heart. It takes the place of the small weigher once it is
+better alone; until then the two are averaged.
+
+**No more practice songs for the listeners.** They hear clips better with them and whole songs no better.
+
 **Do not enable the first ensemble.** The app's own notes and tuning gave worse string and voicing
 averages on validation. Test the same listeners on the engine's transcriptions of the train songs.
 Keep every neighbour when describing a passage. Give no weight in training to a note without a

@@ -18,6 +18,14 @@ picked on the same songs, so those numbers are a little flattering.
 | 25 Dec | The same two networks, weighed by this module (`whole.py`) | 84.3 | 53 / 19 | 64.7 |
 | 25 Dec | `repeat25`, same pair at 0.7 on the new setup | 84.25 | 55 / 20 | 64.2 |
 | 25 Dec | `gridshort`, `g48-5k` and `even` at 0.7 | 84.49 | 51 / 25 | 65.1 |
+| 25 Dec | `fast48` and `even` | 84.80 | 54 / 20 | 66.4 |
+| 25 Dec | + extra evidence (`fast-evidence`) | 84.89 | 53 / 24 | 67.5 |
+| 25 Dec | `mix4k` (3,990 practice songs) for `fast48` | 84.57 | 50 / 24 | 65.8 |
+| 25 Dec | the same drawn evenly (`mix4keven`) with `fast48` | 84.56 | 52 / 21 | 65.0 |
+| 25 Dec | `mix4k` and `mix4keven` | 84.55 | 52 / 19 | 65.1 |
+| 25 Dec | `fast48`, `even` and the 32-note passage with 3,990 practice songs | 83.99 | 49 / 24 | 64.9 |
+| 25 Dec | **the reader** alone (`reader.py`) | 85.22 | 59 / 25 | 67.6 |
+| 25 Dec | **the reader** and `fast-evidence`, half and half | **86.56** | 66 / 14 | 68.1 |
 
 For `gridshort` against `repeat25`, 32 songs gained more than half a point and 26 lost that much.
 The gain of 0.24 points is uncertain. Resampling the 75 artists as groups 10,000 times gave a 95%
@@ -144,6 +152,25 @@ With `even` on whole songs it got **84.80** at 0.7, 54 songs up, 20 down against
 `g48-20k` gave 75.4 (82.0 / 75.1 / 60.5 / 46.3, alone 76.9), `g192-15k` 75.0
 (81.3 / 75.7 / 60.3 / 46.6, alone 74.0). Stay with 48 channels and 5,000 steps.
 
+## Practice songs don't help whole songs
+
+3,990 practice songs (431,694 clips) raised the clips from 75.7 to 76.5 (82.2 / 76.0 / 62.3 / 49.9) and drawn evenly gave 73.6
+(81.7 / 66.1 / 59.1 / 53.3), but whole songs lost 0.2. What limits those is no longer how well one clear note is heard.
+
+## Reading the whole song: the reader
+
+A network that reads whole passages had always learned our 100 songs by heart. `reader.py` learns from SynthTab's 34,000 guitars
+instead (38 million notes), and each of their notes borrows what the listeners heard of a real note on that string and pitch.
+
+| Before the placing, 100 songs | Right string |
+|---|---|
+| Only the notes, only SynthTab, nothing heard | 81.0 |
+| + borrowed sounds, 4,000 steps | 83.7 |
+| + 1,000 steps of our own songs | 84.3 |
+
+Its loss in training fell from 0.19 to 0.09 while real songs gained little: it seems to learn the lenders' 130,000 sounds by heart. Blurring them by 0.3
+gives 83.7 / 84.2 / 84.9 after 500 / 1,000 / 1,500 steps. A blur of 0.6 is too much (82.5 / 82.8 / 83.6).
+
 ## More evidence from the faster listener
 
 `fast-evidence` adds 0.35 of the difference from habit to `fastmix`. At share 0.7, 84.80 to 84.89.
@@ -156,6 +183,20 @@ in order (extra vote, input to hand model) single/passage 85.05, single/single 8
 85.11, passage/single **85.15**. At 0.5 of the change and a single-note vote, 85.09 and 84.98.
 These are exploratory settings picked on the same 100 songs. The cached set includes 262 notes at
 frets 20–22. The engine can place notes only through fret 19. All comparisons retain these notes.
+
+## On the notes the engine finds
+
+98 train songs as the app hears them, weighers trained on those notes (`experiments/string_sound/transcribed.py`), on the notes that
+match the tab, by the share of the sound:
+
+| Songs | 0 | 0.3 | 0.5 | 0.7 | 1 |
+|---|---|---|---|---|---|
+| all 98 | 65.4 | 66.5 | 67.4 | 68.0 | 67.5 |
+| tuning found right, 61 | 70.6 | 71.4 | 71.8 | 72.2 | 70.5 |
+| tuning found wrong, 37 | 56.8 | 58.5 | 60.0 | 61.1 | 62.5 |
+
+So the sound helps there too once it is weighed on such notes. The first try on validation (below) was weighed on the tabs' notes.
+Not the tab's own notes but the engine's costs 11 points, as much as the way to 92%.
 
 ## Validation with the engine's own notes
 

@@ -11,3 +11,6 @@ date,run,commit,shares,evenly,steps,from,clips,songs,all,0-4,5-7,8-9,10+,single,
 2026-12-25,g96-15k,661699a,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,15000,nothing,287295,100,75.0,81.1,74.4,60.7,46.7,74.7,twice as wide
 2026-12-25,g48-20k,661699a,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,20000,nothing,287295,100,75.4,82.0,75.1,60.5,46.3,76.9,four times as long
 2026-12-25,g192-15k,661699a,songs=0.47 new=0.08 guitarset=0.15 made=0.3,,15000,nothing,287295,100,75.0,81.3,75.7,60.3,46.6,74.0,four times as wide
+2026-12-25,mix4k,,songs=0.4 new=0.07 band=0.25 guitarset=0.08 made=0.2,,5000,nothing,718989,100,76.5,82.2,76.0,62.3,49.9,77.1,4000 practice seeds with backing artists held out 
+2026-12-25,mix4keven,,songs=0.4 new=0.07 band=0.25 guitarset=0.08 made=0.2,yes,5000,nothing,718989,100,73.6,81.7,66.1,59.1,53.3,73.1,4000 practice seeds with backing artists held out --evenly
+2026-12-25,passage4k,,songs=0.32 new=0.06 band=0.54 guitarset=0.08,,1200,first,554019,100,76.8,83.5,73.4,65.8,51.2,78.3,Same passage recipe on all nonempty practice seeds from 4000 to 7999

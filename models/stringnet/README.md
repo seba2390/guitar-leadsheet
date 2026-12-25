@@ -17,6 +17,9 @@ and fades differently. The engine can use it with an explicit model file during 
 4. Its answer is weighed against the engine's own, against what it says of the same note elsewhere in the song, and against where
    the hand is (`whole.py`). Then the engine places the notes as it always does.
 
+5. `reader.py` reads the whole song with all that was heard, instead of step 4. It learned from SynthTab's tabs, whose notes borrow
+   the sounds of real ones. `found.py` does the same for the notes the engine finds itself, with the rest of the band in between.
+
 ## What it learns from
 
 | Source | Strings known from | Sounds like our songs | Made by |
@@ -52,6 +55,9 @@ python -m models.stringnet.train --show                     # every run so far
 python -m models.stringnet.whole notes                      # all notes of whole songs
 python -m models.stringnet.whole hear NAME
 python -m models.stringnet.whole weigh ALL --runs NAME ...  # the score that counts
+python -m models.stringnet.reader before --steps 12000 --pace 4e-4        # reads tabs, hears nothing (graphics card)
+python -m models.stringnet.reader NAME --fold K --blur 0.3 --own 1000    # K from 0 to 4
+python -m models.stringnet.reader NAME --score --also OTHER
 python -m models.stringnet.compare OLD NEW                 # after placement, by fret and by artist
 ```
 
