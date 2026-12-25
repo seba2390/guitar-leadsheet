@@ -42,11 +42,6 @@ changed, marks with `!` where the two files disagree, and skips what it can't re
 
 **Every song must pass the [checklist](admission/README.md)** before anything may learn from it or be scored on it.
 
-**A song needs a guitar part.** Before the checklist, `import` looks for a guitar with six strings or more that plays in at least 5% of the
-bars. Without one there is nothing to compare a guitar lead sheet with: tabs of such songs come with a track
-"@$Chords$@" that nobody plays, and up to 0.1.3 they were scored against that. Such a song is taken off `songs.csv`,
-and what `data/` has of it goes to `data/no-guitar/`. Of the first 259 songs with a tab 17 left that way.
-
 `tabs.py` reads a tab: bars, chords and notes in playing order (repeats, endings and codas followed),
 in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
 

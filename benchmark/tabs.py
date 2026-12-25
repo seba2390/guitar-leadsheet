@@ -486,7 +486,6 @@ def tuning(pitches):
     return "drop" if len(set(d[1:])) == 1 and d[0] == d[1] - 2 and d[1] <= 0 else "open/other"
 
 
-LITTLE = 0.05  # a guitar heard in fewer of the bars than this is no guitar part
 
 
 def main_guitar(tab):

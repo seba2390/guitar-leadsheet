@@ -1,5 +1,5 @@
 """Take in the Guitar Pro file and .json of songs: copy them to data/ and write what the tab says in songs.csv.
-A song whose tab has no guitar part leaves the list."""
+Whether a song may be used is for admission/ to say."""
 import json
 import re
 import shutil
@@ -43,8 +43,8 @@ def true_key(tab, meta):
     return (a if fit_a > fit_b else b), abs(fit_a - fit_b) > 0.15
 
 
-def put_aside(sid, data=catalog.DATA, to="no-guitar"):
-    """Move what data/ has of a song that left the list to data/no-guitar/, or another folder there."""
+def put_aside(sid, data=catalog.DATA, to="not-admitted"):
+    """Move what data/ has of a song that left the list to a folder of its own there."""
     aside = data / to
     for f in [f for f in data.glob(f"{sid}.*") if f.is_file()]:
         aside.mkdir(exist_ok=True)
@@ -53,8 +53,7 @@ def put_aside(sid, data=catalog.DATA, to="no-guitar"):
 
 def take(songs, folder, data=catalog.DATA):
     """(the songs with what their files say, one line per file). Files keep their place in `folder`, where
-    each song may have a folder of its own. A song without a guitar part is left out: there is nothing in its tab to
-    compare a guitar lead sheet with."""
+    each song may have a folder of its own."""
     songs, lines = {s.id: s for s in songs}, []
     for gp in sorted(f for f in Path(folder).expanduser().rglob("*") if f.suffix in catalog.TABS):
         info = _json_of(gp)
@@ -68,13 +67,6 @@ def take(songs, folder, data=catalog.DATA):
                 lines.append(f"{gp.name}: skipped, add its row to songs.csv first")
                 continue
             tab = tabs.read(gp)
-            share = tabs.guitar_share(tab)
-            if share < tabs.LITTLE:
-                put_aside(sid, data)
-                del songs[sid]
-                lines.append(f"{sid}: REMOVED from the list, " + (f"a guitar plays in only {100 * share:.0f}% of the bars"
-                                                                  if share else "no guitar with six strings in the tab"))
-                continue
             found = tabs.traits(tab)
             found["key"], key_sure = true_key(tab, meta)
             chords_sure = tabs.sure_chords(tab) is not None
@@ -84,6 +76,9 @@ def take(songs, folder, data=catalog.DATA):
             continue
         old, new = songs[sid], replace(songs[sid], traits="file", **found)
         data.mkdir(exist_ok=True)
+        before = catalog.file_of(sid, data)
+        if before and before.read_bytes() != gp.read_bytes():  # where it lies in the recording has to be worked out again
+            (data / "runs" / sid / "timing.npz").unlink(missing_ok=True)
         for f in catalog.TABS:
             (data / f"{sid}{f}").unlink(missing_ok=True)
         shutil.copyfile(gp, data / f"{sid}{gp.suffix}")

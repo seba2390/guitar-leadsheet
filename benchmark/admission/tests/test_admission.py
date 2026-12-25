@@ -42,7 +42,7 @@ class Limits(unittest.TestCase):
     def test_a_good_song_passes_and_each_rule_can_fail_it(self):
         self.assertEqual(limits.broken(GOOD), [])
         self.assertEqual(set(GOOD), set(limits.NUMBERS))
-        bad = {"guitars": 2, "bars": 0.49, "strings": 7, "notes": 99, "unplayable": 0.1, "other_version": 1, "level": -30, "length": 7.5,
+        bad = {"guitars": 2, "bars": 0.29, "strings": 7, "notes": 99, "unplayable": 0.1, "other_version": 1, "level": -30, "length": 7.5,
                "pitch": -0.01, "jump": 5, "in_time": 0.5, "heard": 0.3}
         for name in limits.NUMBERS:
             self.assertEqual(len(limits.broken({**GOOD, name: bad[name]})), 1, name)
@@ -256,7 +256,7 @@ class TheGate(unittest.TestCase):
 
     def test_nothing_goes_round_the_gate(self):
         """Only the code that takes in and checks songs may see songs that haven't passed."""
-        may = {"benchmark/catalog.py", "benchmark/recordings.py", "benchmark/__main__.py", "benchmark/admission/check.py"}
+        may = {"benchmark/catalog.py", "benchmark/intake.py", "benchmark/recordings.py", "benchmark/__main__.py", "benchmark/admission/check.py"}
         files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=REPO, capture_output=True, text=True).stdout.split()
         around = re.compile(r"\bfile_of\(|\.listed\(|catalog\.SONGS|NotAdmitted\b|open\([^)]*songs\.csv")
         found = [f for f in files if f not in may and "/tests/" not in f and f != "benchmark/admission/passes.py"

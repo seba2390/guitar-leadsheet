@@ -8,7 +8,7 @@ Limits change only when the maintainer says so.
 | # | Rule | Limit |
 |---|---|---|
 | 1 | The tab has a real guitar (not the track `@$Chords$@`) | |
-| 2 | The guitar plays in enough bars | 50% |
+| 2 | The guitar plays in enough bars | 30% (50% for the first hours, lowered by the maintainer) |
 | 3 | It is the only guitar: no lead and rhythm guitar | exactly 1 |
 | 4 | It has six strings | 6 |
 | 5 | A hand can play it, and there is enough of it | 2% impossible at most, 100 notes |

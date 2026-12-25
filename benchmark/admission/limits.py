@@ -24,7 +24,7 @@ ANY = float("inf")
 RULES = (
     # the tab
     Rule("guitars", 1, 1, "tab", "{:.0f} guitars in the tab, it must be one"),
-    Rule("bars", 0.5, 1, "tab", "the guitar plays in {:.0%} of the bars, it must be half"),
+    Rule("bars", 0.3, 1, "tab", "the guitar plays in {:.0%} of the bars, it must be 30%"),
     Rule("strings", 6, 6, "tab", "a guitar with {:.0f} strings, it must be six"),
     Rule("notes", 100, ANY, "tab", "only {:.0f} notes, it must be 100"),
     Rule("unplayable", 0, 0.02, "tab", "{:.0%} of what the guitar plays can't be played by a hand"),

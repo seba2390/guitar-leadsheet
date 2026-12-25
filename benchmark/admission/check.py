@@ -164,7 +164,7 @@ def prune(songs, data=catalog.DATA, waiting=catalog.WAITING):
         if why:
             out.append(s)
             if catalog.file_of(s.id, data):
-                intake.put_aside(s.id, data, "not-admitted")
+                intake.put_aside(s.id, data)
                 lines.append(f"{s.id}: NOT ADMITTED, {'; '.join(why)}")
         else:
             kept.append(s)

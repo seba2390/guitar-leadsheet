@@ -196,25 +196,25 @@ class Tabs(unittest.TestCase):
         self.assertEqual(([s.traits for s in new], len(lines)), (["file", "file"], 2))
         self.assertEqual(sorted(f.name for f in data.iterdir()), sorted(f"{s.id}.{e}" for s in some for e in ("gp", "json")))
 
-    def test_a_song_without_a_guitar_is_left_out(self):
+    def test_a_song_without_a_guitar(self):
         note, rest = ("4/4", "", 0, [G]), ("4/4", "", 0, [])
         share = lambda bars, **more: tabs.guitar_share(tabs.read(gp(self.dir / "t.gp", bars, **more)))
         self.assertEqual(share([note, note, rest, rest]), 0.5)
         self.assertEqual(share([note] * 4, track="@$Chords$@"), 0.0)       # what a tab without guitar comes with
         self.assertEqual(share([note] * 4, tuning="33 38 43 50 55"), 0.0)  # five strings
-        (self.dir / "t.gp").unlink()
-        some = [s for s in catalog.load() if s.split == "train"][:4]
-        urls = ["https://tabs.ultimate-guitar.com/tab/{}/{}-official-1".format(*s.id.split("-", 1)) for s in some]
-        for s, url, (bars, track) in zip(some, urls, [([note] * 4, "Guitar"), ([note] * 4, "@$Chords$@"), ([note] + [rest] * 39, "Guitar")]):
-            gp(self.dir / f"{s.id}.gp", bars, track=track)
-            (self.dir / f"{s.id}.json").write_text(json.dumps({"source_url": url}))
-        data = self.dir / "data"
-        data.mkdir()
-        (data / f"{some[1].id}.gp").write_text("from an earlier import")
-        kept, lines = intake.take(some, self.dir, data)
-        self.assertEqual([s.id for s in kept], [some[0].id, some[3].id])
-        self.assertEqual(sum("REMOVED" in x for x in lines), 2)
-        self.assertEqual(sorted(f.name for f in data.iterdir()), sorted([f"{some[0].id}.gp", f"{some[0].id}.json", "no-guitar"]))
+        self.assertEqual(intake.tabs.traits(tabs.read(self.dir / "t.gp"))["capo"], "no")  # it can be read, and the checklist fails it
+
+    def test_a_better_tab_is_lined_up_again(self):
+        song = next(s for s in catalog.load() if s.split == "train")
+        data, folder = self.dir / "data", self.dir / "new"
+        (data / "runs" / song.id).mkdir(parents=True), folder.mkdir()
+        timing = data / "runs" / song.id / "timing.npz"
+        for bars, there in ((1, False), (1, True), (2, False)):  # the first one, the same again, a changed one
+            timing.write_text("where it lies") if there or bars == 2 else None
+            gp(folder / "a.gp", [("4/4", "", 0, [G])] * bars)
+            (folder / "a.json").write_text(json.dumps({"id": song.id}))
+            intake.take([song], folder, data)
+            self.assertEqual(timing.exists(), there)
 
     def test_recordings(self):
         song = next(s for s in catalog.waiting() + catalog.load() if s.id == "eagles-hotel-california")
