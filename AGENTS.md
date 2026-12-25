@@ -1,13 +1,21 @@
 # For agents working on this repository
 
-Leadsheet turns a recording into a guitar lead sheet. `leadsheet/` is the engine (Python), `app/` the desktop
-app (Rust, GPUI), `benchmark/` the songs it is measured on and the training of its models. [DEVELOPING.md](DEVELOPING.md) explains
-how the engine works, [benchmark/README.md](benchmark/README.md) the benchmark; read that one before you touch a score.
+Leadsheet turns a recording into a guitar lead sheet.
+
+| Folder | What is in it |
+|---|---|
+| `leadsheet/` | The engine (Python). It ships with the app, so only what runs a song belongs here. [DEVELOPING.md](DEVELOPING.md) explains it. |
+| `app/` | The desktop app (Rust, GPUI). |
+| `benchmark/` | The songs the engine is measured on, and the scoring. Read [benchmark/README.md](benchmark/README.md) before you touch a score. |
+| `models/` | How each network and small model is trained and tested, a folder each: [models/README.md](models/README.md). |
+| `experiments/` | Tries that may not last, with what they gave. |
+
+Tests are in a `tests/` folder of what they test.
 
 ## Never commit
 
 The repository is public. Recordings, tabs (`.gp`, `.gpx`, their `.json`), `benchmark/links.txt`, `benchmark/data/`,
-and the names of people's machines stay out of it. Never fetch tabs from Ultimate Guitar: the maintainer supplies the files.
+`models/stringnet/data/` and the names of people's machines stay out of it. Never fetch tabs from Ultimate Guitar: the maintainer supplies the files.
 
 ## Adding songs to the benchmark
 
@@ -34,16 +42,16 @@ A song on the list whose traits are still `estimate` has no tab here yet, so its
 - Validation songs choose between versions, by their averages. Never learn from them.
 - Test songs are scored for a release only (`--set test`). Never tune on them, and never look at them one by one. Say
   every time they were scored.
-- A train song is scored with models that never saw its artist (the five-fold models of `benchmark/train_*.py`).
+- A train song is scored with models that never saw its artist (the five-fold models of `models/`).
 - Compare versions on the same songs, with `python -m benchmark.compare OLD NEW`. A score may fall by about a point
   only if others gain several; name each such trade.
-- Retrain in the order given in benchmark/README.md: each model learns from what the ones before it make of the songs.
+- Retrain in the order given in models/README.md: each model learns from what the ones before it make of the songs.
 - A song must still take only a few minutes on a laptop.
 
 ## Tests
 
 ```bash
-for t in leadsheet/test_*.py benchmark/test_*.py; do python -m unittest "$(echo "${t%.py}" | tr / .)"; done
+for t in $(git ls-files '*/tests/test_*.py'); do python -m unittest "$(echo "${t%.py}" | tr / .)"; done
 python -m benchmark check
 cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```

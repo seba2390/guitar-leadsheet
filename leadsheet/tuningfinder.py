@@ -11,7 +11,7 @@ Three things give them away, and what is usual counts too, as a song seldom sett
   guitar only if it is strong enough there, next to the bass, and its overtones say how likely it is the guitar's;
 * the sort of song: capos go with light, high playing, low tunings with heavy, low playing.
 
-How much each counts was learned from the train songs (benchmark/train_tuning.py).
+How much each counts was learned from the train songs (models/tuning/train.py).
 
 A recording can't tell a guitar tuned down with a capo from one that isn't. What is found is what the open
 strings sound; a guitar that sounds higher than standard is said to have a capo.

@@ -2,7 +2,7 @@
 
 Two steps:
 
-* a little network, learned (benchmark/train_chords.py), weighs everything heard on a beat and
+* a little network, learned (models/chords/train.py), weighs everything heard on a beat and
   around it: the chord networks, the notes, the bass and the rules' own scores (`chords`). It sees
   each of the 12 roots the same way, with every note counted from that root, so that a song in C
   also teaches it about songs in E;
@@ -107,7 +107,7 @@ def load(path=WEIGHTS):
 
 def judge(x, model):
     """The log-probability of every root and name, and last of no chord, on every beat: the mean of the
-    model's networks (benchmark.train_chords builds the same one to train it)."""
+    model's networks (models.chords builds the same one to train it)."""
     total = 0
     for net in range(len(model["in_w"])):
         w = {k: model[k][net] for k in ("in_w", "in_b", "near_w", "near_b", "mix_w", "mix_b", "name_w", "name_b")}

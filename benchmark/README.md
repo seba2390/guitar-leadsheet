@@ -11,10 +11,8 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
-| `learned.json` | Which songs each of the app's models learned from. Written by `train_*.py --save`. |
+| `learned.json` | Which songs each of the app's models learned from. Written by [models/](../models/README.md). |
 | `results/` | What each version got on every song, the test songs too, one file per version. |
-| `stringnet/` | The network that hears which string a note is on: code, training runs, decisions. Not in the engine yet. |
-| `lab/` | Experiments, with what they gave. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `links.txt` | Where each song's tab is, in the best order to collect them: wherever one stops, the songs so far are about as even as they can be. Local only. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
@@ -29,7 +27,7 @@ python -m benchmark fetch       # get the recordings already found, on another m
 python -m benchmark.run         # run the engine on the train and validation songs and score it
 benchmark/spark.sh HOST --jobs 14 --tag NAME   # the same on a DGX Spark
 python -m benchmark.run --set test             # the test songs: for a release only
-python -m unittest benchmark.test_benchmark benchmark.test_tabs benchmark.test_align benchmark.test_score benchmark.test_stringnet
+python -m unittest discover -s benchmark/tests -t .
 ```
 
 `import` copies each file to `data/` and replaces the song's estimates with what the tab says. It
@@ -81,17 +79,6 @@ genre, time signature, tuning, capo and mode, without looking at scores.
 **The models in the app are older than this split** (0.1.6 and before): they learned from the validation songs too.
 `learned.json` says which model learned from what, and until a model is in it `benchmark.run` scores the validation
 songs with its five-fold ones, as it does the train songs.
-
-## Training
-
-`train_*.py` make the small models in `leadsheet/data/` from the train songs, and some first from the 20,000 tabs
-of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m benchmark.synthtab all_jams.zip` reads them, without
-the songs on our list). Each learns from what the ones before it make of the songs, so the order is: `train_notes`,
-`train_chords`, `train_key`, `train_tuning`, `train_fingering`, `train_shapes`, `train_voicing`. Without `--save` they
-make five models, each without a fifth of the artists, and those score the train songs: nothing is scored with a
-model that saw the artist. `train_shapes` has only SynthTab to learn from and so needs one model. So does the network of `train_tuning`, which is
-only made anew with `--net`; what our songs teach is how much it, the lowest notes and the sort of song count.
-`--save` learns from all train songs, writes the app's model and puts the songs in `learned.json`: commit both together.
 
 ## Columns of songs.csv
 

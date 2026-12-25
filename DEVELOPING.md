@@ -1,6 +1,6 @@
 # Developing Leadsheet
 
-`leadsheet/` is the engine (Python), `app/` the desktop app (Rust, GPUI), and [benchmark/](benchmark/README.md) the songs it is measured on and the training of its models.
+`leadsheet/` is the engine (Python), `app/` the desktop app (Rust, GPUI), [benchmark/](benchmark/README.md) the songs it is measured on, [models/](models/README.md) the training of its models and `experiments/` tries that may not last.
 
 ## From source
 

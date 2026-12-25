@@ -6,7 +6,7 @@ of being one that a transcriber would write: from how clearly each listener hear
 fifths, what else starts with it, where it falls in the beat, and how the same place sounds in the other
 verses. The first two also listen to the guitar as a separator hears it by itself, which tells its notes from
 the piano's. Many small decision trees learned that from tabs lined up with their recordings
-(benchmark/train_notes.py); they are evaluated here without scikit-learn. Then every note is looked at again, now
+(models/notes/train.py); they are evaluated here without scikit-learn. Then every note is looked at again, now
 that something is known of the others: of the same place in the bars like this one, and of what is struck with it.
 """
 from functools import lru_cache

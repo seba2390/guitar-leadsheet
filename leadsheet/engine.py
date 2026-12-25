@@ -310,7 +310,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
         under = [{**s, "root": (s["root"] - by) % 12} for s in segs]
         sound = [fretnet.shape_probs(frets, s["start"], s["end"]) for s in segs]
         sound = sound if all(p is not None for p in sound) else None
-        if "clues" in options:  # for benchmark.train_voicing
+        if "clues" in options:  # for models.voicing
             clues = voicing.clues(under, tab_notes, ringing, sound, strings)
         else:
             surer = [n for n in tab_notes if n.get("conf", 1) > notechooser.SURER]
@@ -449,7 +449,7 @@ def _string_costs(notes, frets, options, strings):
     """What each string costs for each note: how it sounds (FretNet) and where guitarists play such notes
     (fingering; another model of it with "hand_model", a file)."""
     heard = np.array([fretnet.string_costs(n, frets, strings) for n in notes])
-    if "clues" in options:  # for benchmark.train_fingering
+    if "clues" in options:  # for models.fingering
         for n, costs in zip(notes, heard):
             n["heard"] = costs
     net = Path(options.get("hand_model") or fingering.WEIGHTS)

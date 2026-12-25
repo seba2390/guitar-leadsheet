@@ -2,7 +2,7 @@
 
 Every key is described by a few clues (how much of the song its chords cover, cadences, the chord that
 phrases start and end on, madmom's key network, the notes heard), each with one weight, learned from
-songs whose key is known (benchmark/train_key.py).
+songs whose key is known (models/key/train.py).
 """
 import json
 from functools import lru_cache

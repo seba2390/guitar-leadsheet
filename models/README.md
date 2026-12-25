@@ -1,0 +1,43 @@
+# Models
+
+Everything that is learned: each folder here makes one of the app's models and tests it. The code that **runs** a model is in
+[`leadsheet/`](../leadsheet), as it ships with the app, and the finished weights are in `leadsheet/data/`.
+
+| | What it decides | Runs in | Weights |
+|---|---|---|---|
+| [`notes/`](notes/README.md) | which of the notes heard belong in the tab | `leadsheet/notechooser.py` | `notes.npz` |
+| [`chords/`](chords/README.md) | the name of each chord | `leadsheet/chordnamer.py` | `chords.npz` |
+| [`key/`](key/README.md) | the key | `leadsheet/keyfinder.py` | `key.json` |
+| [`tuning/`](tuning/README.md) | the guitar's tuning and capo | `leadsheet/tuningfinder.py` | `tuning.npz` |
+| [`fingering/`](fingering/README.md) | the string of each note, from the notes alone | `leadsheet/fingering.py` | `fingering.pt` |
+| [`shapes/`](shapes/README.md) | the shapes guitarists hold | `leadsheet/shapenet.py` | `shapes.pt` |
+| [`voicing/`](voicing/README.md) | which of those is held in each chord | `leadsheet/voicing.py` | `voicing.pt` |
+| [`stringnet/`](stringnet/README.md) | the string of each note, **by listening** | not in the app yet | |
+
+`common/synthtab.py` reads the 20,000 tabs of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m models.common.synthtab all_jams.zip`), without the
+songs on our list. `common/folds.py` parts the artists in five.
+
+## Training
+
+They learn from the train songs of the [benchmark](../benchmark/README.md), never from validation or test songs, and some first from
+SynthTab. Each learns from what the ones before it make of the songs, so the order is
+
+```bash
+python -m models.notes.train
+python -m models.chords.train
+python -m models.key.train
+python -m models.tuning.train        # --net: first its network anew, from SynthTab
+python -m models.fingering.train
+python -m models.shapes.train
+python -m models.voicing.train
+```
+
+Without `--save` each makes five models, each without a fifth of the artists, and those score the train songs: nothing is
+scored with a model that saw the artist. `models.shapes` learns from SynthTab only and so needs one model; so does the
+network of `models.tuning`, of which our songs only teach how much it, the lowest notes and the sort of song count.
+`--save` learns from all train songs, writes the app's model and puts the songs in `benchmark/learned.json`: commit both together.
+
+## A new model
+
+It gets a folder here with a README and its tests, and when it takes many tries, a log of its runs and what was decided: `stringnet/`
+shows how. Tries that may not last belong in `experiments/`.

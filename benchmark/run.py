@@ -18,7 +18,13 @@ from pathlib import Path
 
 import numpy as np
 
-from . import align, catalog, recordings, score, tabs, train_chords, train_fingering, train_key, train_notes, train_tuning, train_voicing
+from models.chords.train import unseen as unseen_chords
+from models.fingering.train import unseen as unseen_fingering
+from models.key.train import unseen as unseen_key
+from models.notes.train import unseen as unseen_notes
+from models.tuning.train import unseen as unseen_tuning
+from models.voicing.train import unseen as unseen_voicing
+from . import align, catalog, recordings, score, tabs
 from .scores import METRICS
 
 RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
@@ -77,9 +83,9 @@ def analyze(sid, options):
 
 def unseen(artist):
     """The models of the five-fold checks that never saw this artist, as engine options."""
-    return {"hand_model": train_fingering.unseen(artist), "key_weights": train_key.unseen(artist),
-            "chord_model": train_chords.unseen(artist), "shape_model": train_voicing.unseen(artist),
-            "tuning_model": train_tuning.unseen(artist), "note_model": train_notes.unseen(artist)}
+    return {"hand_model": unseen_fingering(artist), "key_weights": unseen_key(artist),
+            "chord_model": unseen_chords(artist), "shape_model": unseen_voicing(artist),
+            "tuning_model": unseen_tuning(artist), "note_model": unseen_notes(artist)}
 
 
 def models(song):
@@ -168,8 +174,8 @@ def main():
     songs = [s for s in catalog.load() if rows.get(s.id, {}).get("confidence") == "confirmed" and s.traits == "file"
              and recordings.audio_of(s.id) and wanted(s.id) and s.split in ([a.set] if a.set else ["train", "validation"])]
     if any(not m.exists() for s in songs for m in models(s).values()):
-        return print("first run python -m benchmark.train_notes, train_fingering, train_chords, "
-                     "train_key, train_tuning and train_voicing: "
+        return print("first run python -m models.notes.train, then models.fingering, .chords, "
+                     ".key, .tuning and .voicing: "
                      "a song that models learned from is scored with ones that never saw its artist")
     options = {**dict(o.split("=", 1) for o in a.opt), **({"fresh": "1"} if a.fresh else {})}
     results, start = {}, time.time()

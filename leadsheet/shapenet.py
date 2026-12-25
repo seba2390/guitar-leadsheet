@@ -1,6 +1,6 @@
 """The whole shape the guitarist holds in each chord, as guitarists play them.
 
-A network read thousands of tabs of the SynthTab collection (benchmark/train_shapes.py), made to look like
+A network read thousands of tabs of the SynthTab collection (models/shapes/train.py), made to look like
 what a listener gets: notes missing, other players' and wrong ones in between, strings and chord names partly
 wrong. For every chord of a song it looks at the notes heard in it, where they were placed on the neck, the
 same where the song has this chord again, and at the other chords around, and then says fret by fret, from the
