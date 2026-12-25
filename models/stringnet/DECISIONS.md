@@ -4,6 +4,12 @@ Newest first. Each: what, why, and what would change it.
 
 ## 25 December 2026
 
+**Compare sound inside a passage.** The previous layer only received six guesses per note from each
+network. Try 32 successive clips of one guitar, with the frozen sound features of `first`, attack, decay,
+overtone shape and the change in tone relative to the passage. Train a bidirectional recurrent network
+with a second loss on each note alone. Keep the notes of a chord in pitch order and give a held-out
+artist zero weight for the entire window, even as backing. Test on whole songs before keeping it.
+
 **Leave out the backing artist too.** Even after separation, a trace of a backing track can remain.
 Pack the artist's fold with each practice clip and exclude it from the corresponding training set.
 Older mixes need the generator logs to identify their backing. Leave out any without a known train source.
