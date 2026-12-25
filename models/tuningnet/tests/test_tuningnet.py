@@ -3,9 +3,9 @@ import unittest
 import numpy as np
 import torch
 
-from leadsheet.guitar import tuningfinder
+from leadsheet.guitar import tuningfinder, tuningnet
 from leadsheet.guitar.tuning import STANDARD
-from .. import clues, ear, judge, practice, rules, ways
+from .. import clues, practice, rules, ways
 
 DROP = tuple(int(x) for x in np.add(STANDARD, (-2, 0, 0, 0, 0, 0)))
 
@@ -41,9 +41,9 @@ class Networks(unittest.TestCase):
 
     def test_the_judge_only_sees_how_notes_lie(self):
         """A whole guitar tuned down, and its notes with it, looks the same."""
-        net = judge.Judge(width=48, layers=2, heads=2).eval()
+        net = tuningnet.Judge(width=48, layers=2, heads=2).eval()
         time, pitch = torch.arange(30.)[None] * .2, torch.randint(40, 70, (1, 30))
-        note, heard = torch.randn(1, 30, 4 + judge.SIGNS), torch.randn(1, 30, 6, ear.FRETS)
+        note, heard = torch.randn(1, 30, 4 + tuningnet.SIGNS), torch.randn(1, 30, 6, tuningnet.FRETS)
         there, opens = torch.ones(1, 30, dtype=torch.bool), torch.tensor([[STANDARD, DROP]])
         a, strings = net(time, pitch, note, heard, there, opens)
         b, _ = net(time, pitch - 3, note, heard, there, opens - 3)
@@ -52,8 +52,8 @@ class Networks(unittest.TestCase):
         self.assertGreater(abs(a[0, 0] - a[0, 1]).item(), 0)
 
     def test_the_judge_overlooks_what_is_not_there(self):
-        net = judge.Judge(width=48, layers=2, heads=2).eval()
-        x = [torch.arange(20.)[None], torch.randint(40, 70, (1, 20)), torch.randn(1, 20, 4 + judge.SIGNS), torch.randn(1, 20, 6, ear.FRETS)]
+        net = tuningnet.Judge(width=48, layers=2, heads=2).eval()
+        x = [torch.arange(20.)[None], torch.randint(40, 70, (1, 20)), torch.randn(1, 20, 4 + tuningnet.SIGNS), torch.randn(1, 20, 6, tuningnet.FRETS)]
         there = torch.arange(20)[None] < 12
         opens = torch.tensor([[STANDARD]])
         a = net(*x, there, opens)[0]
@@ -61,9 +61,9 @@ class Networks(unittest.TestCase):
         torch.testing.assert_close(a, net(*x, there, opens)[0], atol=1e-4, rtol=1e-4)
 
     def test_the_ear_only_says_what_is_possible(self):
-        net = ear.Ear(sound=False).eval()
+        net = tuningnet.Ear(sound=False).eval()
         out = net(None, None, None, torch.zeros(2, 61), torch.tensor([40, 64]))
-        on = torch.softmax(out.flatten(1), 1).view(2, 6, ear.FRETS)
+        on = torch.softmax(out.flatten(1), 1).view(2, 6, tuningnet.FRETS)
         self.assertLess(on[0, 5].sum(), 1e-6)            # a low E is on no thin string
         self.assertAlmostEqual(on[1].sum().item(), 1, 4)
 
@@ -75,13 +75,13 @@ class Lenders(unittest.TestCase):
         fret = np.arange(many) % 5
         rows = np.c_[np.arange(many), np.arange(many) + .3, np.array(STANDARD)[string] + fret, np.full(many, .8)]
         song = dict(rows=rows, string=string, opens=np.array(STANDARD), low=np.zeros((many, 11), np.float32), whose=np.full((many, 2), .5, np.float32),
-                    ear=(string * 100 + fret).astype(np.float32)[:, None, None] * np.ones((1, 6, ear.FRETS), np.float32))
+                    ear=(string * 100 + fret).astype(np.float32)[:, None, None] * np.ones((1, 6, tuningnet.FRETS), np.float32))
         lenders = practice.Lenders([song], "cpu")
         s, f = torch.tensor([[1, 4, 2]]), torch.tensor([[2, 0, 9]])
         got, about = lenders.lend(torch.tensor([[True, True, True]]), s, f, torch.tensor([[47, 59, 59]]))
         self.assertEqual(got[0, :2, 0, 0].tolist(), [102, 400])      # whatever the string is tuned to
         self.assertEqual(got[0, 2].abs().sum().item(), 0)            # nobody played that
-        self.assertEqual(about.shape[-1], 1 + judge.SIGNS)
+        self.assertEqual(about.shape[-1], 1 + tuningnet.SIGNS)
 
 
 class Clues(unittest.TestCase):

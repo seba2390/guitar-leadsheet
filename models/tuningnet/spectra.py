@@ -9,23 +9,13 @@ from multiprocessing import get_context
 import numpy as np
 
 from benchmark import catalog, run, score, tabs
+from leadsheet.guitar.tuningnet import HIGH, LOW, PER, STEP, spectrum  # noqa: F401 (PER for the others)
 from leadsheet.sound import pitch, separate
 from ..stringnet import data
 from .songs import HEARD
 
 FOLDER = data.FOLDER / "tuning-spectra"
-LOWEST, HIGHEST, PER = 22, 88, 3      # pitches, and lines to a semitone (the middle one is in tune)
-HOP = 128                             # at separate.LOW_RATE: 29 ms
-
-
-def cqt(sound, cents):
-    """lines x moments, in dB below the loudest / 80, 1 is loudest"""
-    import librosa
-    bins = (HIGHEST - LOWEST) * PER
-    first = 440 * 2 ** ((LOWEST - 69 - 1 / PER) / 12 + cents / 1200)
-    x = abs(librosa.cqt(sound, sr=separate.LOW_RATE, hop_length=HOP, fmin=first, n_bins=bins, bins_per_octave=12 * PER, filter_scale=.7, tuning=0.))
-    db = 20 * np.log10(np.maximum(x, 1e-7))
-    return db
+LOWEST, HIGHEST = LOW, HIGH
 
 
 def picture(song):
@@ -38,16 +28,14 @@ def picture(song):
     alone = resample_poly(sound.mean(1), separate.LOW_RATE, rate)
     cents = int((out / "cents.txt").read_text())
     cents = cents if abs(cents) >= pitch.MIN_CENTS else 0
-    x = [cqt(s, cents) for s in (alone, guitar, bass)]
-    n = min(v.shape[1] for v in x)
-    x = np.stack([v[:, :n] for v in x])
-    x = (x - np.percentile(x, 99.9)) / 80 + 1            # one scale for all three: how loud they are to each other tells
+    faster = pitch.speed(cents) if cents else 1.
+    x = spectrum((alone, guitar, bass), faster)
     tab, fit, _ = run.lined_up(song.id)
     main = tabs.main_guitar(tab)
     opens = score.opens(main)
     notes = np.array([(a, max(b, a + .05), opens[m.string] + m.fret, m.string, m.fret)
                       for m, a, b in zip(main.notes, fit(np.array([m.start for m in main.notes])), fit(np.array([m.end for m in main.notes])))])
-    np.savez(FOLDER / f"{song.id}.npz", x=x.clip(0, 1.2).astype(np.float16), notes=notes, step=HOP / separate.LOW_RATE, faster=pitch.speed(cents) if cents else 1.)
+    np.savez(FOLDER / f"{song.id}.npz", x=x.astype(np.float16), notes=notes, step=STEP, faster=faster)
     return f"{song.id}: {x.shape}"
 
 

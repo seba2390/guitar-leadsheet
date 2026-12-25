@@ -6,7 +6,7 @@ import sys
 import numpy as np
 import torch
 
-from leadsheet.guitar import stringnet, tuningfinder
+from leadsheet.guitar import stringnet, tuningfinder, tuningnet
 from leadsheet.guitar.tuning import STANDARD
 from ..common.folds import fold
 from . import ear
@@ -33,34 +33,29 @@ def listen(songs):
             made.update({i: f[i] for i in f.files})
     for d in songs:
         if d["id"] in made:
-            h, rows = made[d["id"]].astype(np.float32), d["rows"]
             with np.load(HEARD.with_name("tuning-spectra") / f"{d['id']}.npz") as f:
-                step, faster = float(f["step"]), float(f["faster"])
-            p = (rows[:, 2].astype(int) - 22).clip(0, h.shape[1] - 1)
-            at = (rows[:, 0] / faster / step).astype(int)
-            near = np.clip(at[:, None] + np.arange(-1, 9), 0, h.shape[2] - 1)
-            d["whose"] = np.stack([h[0][p[:, None], near[:, :5]].max(1), h[1][p[:, None], near[:, 2:]].mean(1)], 1)
+                d["whose"] = tuningnet.whose(made[d["id"]].astype(np.float32), d["rows"], float(f["faster"]))
 
 
 def heard(name, d, where):
     """notes x 6 x FRETS: chances, by the ear that never heard the artist"""
     path = ear.RUNS / name / f"fold{d['fold']}.pt"
     state = torch.load(path, map_location="cpu")
-    net = ear.Ear("a.2.weight" in state, told="blind" not in name).to(where)
+    net = tuningnet.Ear("a.2.weight" in state, told="blind" not in name).to(where)
     net.load_state_dict(state)
     pitch = d["rows"][:, 2].astype(int)
     x = stringnet.inputs({**d, "pitch": pitch, "opens": np.array(STANDARD)})
     x = {k: torch.as_tensor(np.asarray(v)).to(where) for k, v in x.items()}
     x["midi"] = torch.as_tensor(pitch).to(where)
-    return np.exp(ear.says(net.float(), x, torch.arange(len(pitch), device=where)).numpy())
+    return np.exp(net.float().says(x, torch.arange(len(pitch), device=where)).numpy())
 
 
 def votes(chance, pitch, opens):
     """notes x tunings: how likely what the ear says is under each tuning"""
     fret = pitch[:, None, None] - opens[None]
-    good = (fret >= 0) & (fret < ear.FRETS)
+    good = (fret >= 0) & (fret < tuningnet.FRETS)
     n, s = np.arange(len(pitch))[:, None, None], np.arange(6)[None, None]
-    return (chance[n, s, np.clip(fret, 0, ear.FRETS - 1)] * good).sum(2)
+    return (chance[n, s, np.clip(fret, 0, tuningnet.FRETS - 1)] * good).sum(2)
 
 
 def main():

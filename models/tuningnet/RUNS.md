@@ -44,3 +44,15 @@ The last four were measured over today's 78 tunings, the others over 190. The dr
 | judge `hears1`: 6 tunings practised, 2,500 steps | alone 58; + finder +0.05 ± 0.04 |
 | judge `hears2`: 20 tunings, told what the low-note network says, 3,000 steps | alone 65; + finder 77, +0.16 ± 0.05 |
 | `hears2` + chromagram, histogram, ring length, raw CQT + finder | **81, +0.24 ± 0.09** |
+| judge `deaf2`: as `hears2` without the ear, 2,000 steps | alone 56; + finder 73, +0.07 ± 0.04: hearing helps |
+| `hears2` + chromagram + what the low-note network hears + finder | 75, **+0.30 ± 0.08** |
+| `hears2` + chromagram + ring length + finder | 79, +0.26 ± 0.07 |
+
+With `hears2`, all clues and the finder the right tuning is first in 81 songs, in the first two in 98 and in the first three in 107 (today's
+finder: first three 96). What is left are close calls, many between tunings with the same lowest string.
+
+## Not scored yet
+
+- `hard3`: practises on the pairs that `hears2` confuses (`--hard hears2`).
+- `tabs4`: the same, with a third of the practice from real tabs in altered tunings (`--tabs`, `realtabs.py`).
+- Then: choose by sureness, compare on the validation songs, train on all songs, and call it from the engine.

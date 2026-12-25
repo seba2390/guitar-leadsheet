@@ -1,4 +1,4 @@
-"""Train the judge (judge.py), and see how often it finds the tuning of songs by artists that nothing here has heard.
+"""Train the judge (leadsheet/guitar/tuningnet.py), and see how often it finds the tuning of songs by artists that nothing here has heard.
 
 python -m models.tuningnet.train NAME EAR --fold K [--steps 6000] [--deaf]
 python -m models.tuningnet.train NAME --score"""
@@ -11,12 +11,12 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from leadsheet.guitar import tuningnet
 from leadsheet.guitar.tuning import STANDARD
+from leadsheet.guitar.tuningnet import FRETS, LENGTH, Judge
 from ..common.folds import FOLDS
 from . import practice, vote, ways
-from .ear import FRETS
-from .judge import Judge
-from .practice import LENGTH, Lenders, Passages
+from .practice import Lenders, Passages
 
 RUNS = Path(__file__).with_name("weights")
 OTHERS = 9             # wrong tunings each passage is judged under
@@ -36,6 +36,43 @@ def wrong(b, opens, many, where, pool):
     same = torch.rand(b, many, 1, device=where) < .3        # its own kind, elsewhere
     out = torch.where(same, opens[:, None] + torch.where(near == 0, 1, near)[..., None], out)
     return out
+
+
+SHIFTS = 9             # how far away a tuning may be to be confused with
+
+
+def confuse(name, fold, songs, where="cuda", many=1600):
+    """What NAME takes for what, on practice: kinds x (kinds x places nearby), how likely it holds each wrong tuning to be"""
+    known = [d for d in songs if d["fold"] != fold]
+    passages = Passages(Lenders([d for d in known if (d["string"] >= 0).sum() > 100], where), where)
+    size = json.loads((RUNS / name / "setup.json").read_text())
+    net = Judge(*size["size"], sound=not size["deaf"]).to(where).eval()
+    net.load_state_dict(torch.load(RUNS / name / f"fold{fold}.pt"))
+    kinds, standard = torch.from_numpy(ways.STEPS).to(where), torch.tensor(STANDARD, device=where)
+    near = torch.arange(-SHIFTS, SHIFTS + 1, device=where)
+    out, seen = torch.zeros(len(kinds), len(kinds), len(near), device=where), torch.zeros(len(kinds), device=where)
+    passages.weight = 1 / torch.bincount(passages.kinds).float()[passages.kinds]          # every kind as often
+    with torch.no_grad(), torch.autocast(where, torch.bfloat16):
+        for _ in range(many // 4):
+            t, pitch, note, ear, there, opens, _ = passages.draw(4)
+            kind = (opens[:, None] - standard - kinds).float().std(2).argmin(1)
+            by = (opens - standard - kinds[kind])[:, 0]
+            tried = (standard + kinds[None, :, None] + (by[:, None, None] + near[None, None])[..., None]).flatten(1, 2)
+            says = torch.cat([net(t.float(), pitch, note.float(), ear.float(), there, some)[0] for some in tried.split(95, 1)], 1).float()
+            says = torch.where((tried == opens[:, None]).all(2), -1e4, says)
+            out.index_add_(0, kind, torch.softmax(says, 1).view(len(says), len(kinds), -1))
+            seen.index_add_(0, kind, torch.ones(len(says), device=where))
+    return (out / seen[:, None, None].clamp(min=1)).cpu().numpy()
+
+
+def hard(b, opens, many, where, table):
+    """b x many wrong tunings, drawn as often as they were confused with the right one"""
+    kinds, standard = torch.from_numpy(ways.STEPS).to(where), torch.tensor(STANDARD, device=where)
+    apart = (opens[:, None] - standard - kinds).float()
+    kind = (apart - apart.median(2, keepdim=True).values).abs().sum(2).argmin(1)
+    by = (opens - standard - kinds[kind]).median(1).values
+    pick = torch.multinomial(table[kind], many, replacement=True)
+    return standard + kinds[pick // (2 * SHIFTS + 1)] + (by[:, None] + pick % (2 * SHIFTS + 1) - SHIFTS)[..., None]
 
 
 def ours(songs, where, lenders):
@@ -67,20 +104,23 @@ def ours(songs, where, lenders):
     return draw
 
 
-def learn(name, fold, songs, steps, batch, pace, real, deaf, size, drop, where="cuda"):
+def learn(name, fold, songs, steps, batch, pace, real, deaf, size, drop, table=None, tabs=False, where="cuda"):
     torch.manual_seed(fold)
     known = [d for d in songs if d["fold"] != fold]
     lenders = Lenders([d for d in known if (d["string"] >= 0).sum() > 100], where)
-    passages, own = Passages(lenders, where), ours(known, where, lenders)
+    passages, own = Passages(lenders, where, fold if tabs else None), ours(known, where, lenders)
     net = Judge(*size, drop=drop, sound=not deaf).to(where)
     fast = torch.compile(net)
     best = torch.optim.AdamW(net.parameters(), pace, weight_decay=0.05, fused=True)
     slope = torch.optim.lr_scheduler.OneCycleLR(best, pace, total_steps=steps, pct_start=0.1)
+    if table is not None:
+        table = torch.from_numpy(table).to(where).flatten(1).float() ** .7
     pool, began, seen = torch.from_numpy(ways.STEPS[:-1]).to(where), time.time(), []
     for step in range(steps):
         a, b = passages.draw(batch - real), own(real) if real else None
         t, pitch, note, ear, there, opens, string = [torch.cat(x) for x in zip(a, b)] if real else a
-        tried = torch.cat((opens[:, None], wrong(batch, opens, OTHERS, where, pool)), 1)
+        easy = wrong(batch, opens, OTHERS if table is None else 3, where, pool)
+        tried = torch.cat((opens[:, None], easy) if table is None else (opens[:, None], easy, hard(batch, opens, OTHERS - 3, where, table)), 1)
         again = (tried[:, 1:] == opens[:, None]).all(2)
         ear = ear * (torch.rand(batch, 1, 1, 1, device=where) > .1)
         with torch.autocast(where, torch.bfloat16):
@@ -104,18 +144,10 @@ def learn(name, fold, songs, steps, batch, pace, real, deaf, size, drop, where="
     return net.eval()
 
 
-@torch.no_grad()
-def judged(net, d, where="cuda", ways=OPENS, silent=False):
+def judged(net, d):
     """parts x tunings: how much each part of a song looks like each tuning"""
-    t, p, note, ear, _ = practice.whole(d)
-    out = []
-    for a in range(0, max(len(p) - LENGTH // 3, 1), LENGTH):
-        n = len(p[a:a + LENGTH])
-        x = [torch.from_numpy(np.asarray(v[a:a + LENGTH])).to(where)[None] for v in (t - t[a], p, note, ear * (not silent))]
-        with torch.autocast(where, torch.bfloat16, enabled=where == "cuda"):
-            out.append(torch.cat([net(x[0].float(), x[1], x[2].float(), x[3].float(), torch.ones(1, n, dtype=torch.bool, device=where),
-                                      torch.from_numpy(some).to(where)[None])[0][0] for some in np.array_split(ways, 3)]).float().cpu().numpy())
-    return np.array(out)
+    time, pitch, note, heard, _ = practice.whole(d)
+    return tuningnet.judged(net, time, pitch, note, heard, OPENS)
 
 
 def perfect(d):
@@ -183,6 +215,8 @@ def main():
     ask.add_argument("--pace", type=float, default=6e-4)
     ask.add_argument("--size", type=int, nargs=2, default=[192, 4], metavar=("WIDTH", "LAYERS"))
     ask.add_argument("--drop", type=float, default=.1)
+    ask.add_argument("--tabs", action="store_true", help="a part of the practice from real tabs (realtabs.py)")
+    ask.add_argument("--hard", help="the run whose mistakes on practice choose the wrong tunings")
     ask.add_argument("--deaf", action="store_true")
     ask.add_argument("--score", action="store_true")
     ask.add_argument("--perfect", action="store_true", help="NAME's networks on the tab's own notes, without sound")
@@ -213,7 +247,12 @@ def main():
     usual = np.mean([d["ear"].mean(0) for d in songs if d["fold"] != a.fold], 0)
     for d in songs:
         d["ear"] = ((d["ear"] - usual) / 3).clip(-2, 2).astype(np.float32)
-    net = learn(name, a.fold, songs, a.steps, a.batch, a.pace, a.real, a.deaf, a.size, a.drop)
+    table = confuse(a.hard, a.fold, songs) if a.hard else None
+    if table is not None:
+        for k in range(3):
+            best = np.argsort(-table[k].ravel())[:4]
+            print(ways.NAMES[k], "taken for", [(ways.NAMES[i // (2 * SHIFTS + 1)], int(i % (2 * SHIFTS + 1) - SHIFTS), round(float(table[k].ravel()[i]), 2)) for i in best], flush=True)
+    net = learn(name, a.fold, songs, a.steps, a.batch, a.pace, a.real, a.deaf, a.size, a.drop, table, a.tabs)
     torch.save({k: v.half().cpu() if v.is_floating_point() else v.cpu() for k, v in net.state_dict().items()}, into / f"fold{a.fold}.pt")
     (into / "setup.json").write_text(json.dumps(vars(a) | {"fold": None}, indent=1) + "\n")
     np.savez(into / f"fold{a.fold}.npz", **{d["id"]: judged(net, d) for d in songs if d["fold"] == a.fold})

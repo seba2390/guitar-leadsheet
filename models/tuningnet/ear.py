@@ -14,55 +14,11 @@ import numpy as np
 import torch
 from torch import nn
 
-from leadsheet.guitar.stringnet import LOWEST, PITCHES
-from leadsheet.guitar.tuning import STANDARD
+from leadsheet.guitar.tuningnet import FRETS, Ear, possible
 from ..stringnet import data
 
 RUNS = Path(__file__).with_name("weights")
-FRETS = 20          # 0 is what rings with the capo on
-FAR = 8             # semitones an open string may be from standard tuning, capo included
 SHARES = {"songs": .5, "new": .1, "guitarset": .1, "band": .3}
-
-
-def possible(pitch):
-    """notes x 6 x FRETS: whether the string would be near enough to its usual pitch"""
-    opens = pitch[:, None, None] - torch.arange(FRETS, device=pitch.device)
-    return (opens - torch.tensor(STANDARD, device=pitch.device)[:, None]).abs() <= FAR
-
-
-class Ear(nn.Module):
-    def __init__(self, sound=True, channels=48, hidden=256, drop=0.25, told=True):
-        """`told`: the pitch. Without it, what is said of a string and fret holds for a guitar in any tuning."""
-        super().__init__()
-        self.sound, self.told = sound, told
-        if sound:
-            def layer(a, b, stride):
-                return [nn.Conv2d(a, b, 3, stride=stride, padding=1), nn.BatchNorm2d(b), nn.ReLU()]
-            self.conv = nn.Sequential(*layer(9, channels, (1, 2)), *layer(channels, channels, (2, 1)),
-                                      *layer(channels, 2 * channels, (1, 2)), nn.Conv2d(2 * channels, 16, 1), nn.ReLU())
-            self.a = nn.Sequential(nn.Flatten(), nn.Dropout(drop), nn.Linear(16 * 12 * 6, hidden), nn.ReLU())
-            self.m = nn.Sequential(nn.Flatten(), nn.Linear(3 * 48, 32), nn.ReLU())
-        self.p = nn.Sequential(nn.Linear(PITCHES + 61, 64), nn.ReLU())
-        self.o = nn.Sequential(nn.Dropout(drop), nn.Linear(64 + (hidden + 32 if sound else 0), 128), nn.ReLU(), nn.Linear(128, 6 * FRETS))
-
-    def forward(self, picture, envelope, overlap, near, midi):
-        index = (midi - LOWEST).clamp(0, PITCHES - 1)
-        x = self.p(torch.cat([torch.zeros(len(midi), PITCHES, device=midi.device).scatter_(1, index[:, None], float(self.told)), near], 1))
-        if self.sound:
-            x = torch.cat([x, self.a(self.conv(torch.cat([picture, overlap[:, None]], 1))), self.m(envelope)], 1)
-        x = self.o(x).view(-1, 6, FRETS)
-        return x.masked_fill(~possible(midi), -1e4) if self.told else x
-
-
-def batch(notes, rows):
-    return [notes[k][rows].float() if k != "midi" else notes[k][rows] for k in ("P", "M", "O", "near", "midi")]
-
-
-@torch.no_grad()
-def says(net, notes, rows):
-    """rows x 6 x FRETS logarithms"""
-    net.eval()
-    return torch.cat([torch.log_softmax(net(*batch(notes, i)).flatten(1).float(), 1).clamp(min=-14).cpu() for i in rows.split(4096)]).view(-1, 6, FRETS)
 
 
 def clips():
@@ -101,7 +57,7 @@ def learn(name, fold, material, deaf=False, steps=4000, pace=1e-3, size=1024, dr
     net.train()
     for rows in draws:
         with torch.autocast(where, torch.bfloat16):
-            out = net(*batch(notes, rows))
+            out = net(*(notes[k][rows].float() for k in ("P", "M", "O", "near")), notes["midi"][rows])
         loss = nn.functional.cross_entropy(out.flatten(1).float(), target[rows])
         if smooth:  # towards everything possible
             can = out.flatten(1) > -9e3
@@ -119,7 +75,7 @@ def learn(name, fold, material, deaf=False, steps=4000, pace=1e-3, size=1024, dr
         rows = first + np.flatnonzero(np.array([data.fold(a) for a in d["artist"]]) == fold)
         rows = torch.from_numpy(rows)[good[rows]]
         np.savez(into / f"{source}.fold{fold}.npz", rows=rows - first, fret=fret[rows], string=notes["string"][rows].cpu(), pitch=notes["midi"][rows].cpu(),
-                 said=says(net, notes, rows.to(where)).numpy().astype(np.float16), song=d["song"][(rows - first).numpy()])
+                 said=net.says(notes, rows.to(where)).numpy().astype(np.float16), song=d["song"][(rows - first).numpy()])
     print(name, fold, "loss", round(loss.item(), 3), flush=True)
 
 

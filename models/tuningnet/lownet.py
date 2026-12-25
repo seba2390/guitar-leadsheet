@@ -11,41 +11,18 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch import nn
 from torch.nn import functional as F
 
 from leadsheet.guitar import tuningfinder
+from leadsheet.guitar.tuningnet import LowNet
 from ..common.folds import FOLDS
 from ..stringnet import data
 from . import clues, vote
 from .spectra import FOLDER, LOWEST, PER
 
 RUNS = Path(__file__).with_name("weights") / "lownet"
-TIMES = (-12, 0, 12, 19, 24, 28, 31)       # the octave below, the note, and its overtones, in semitones
-CROP, WIDTH = 384, 48
+CROP = 384              # moments in a clip
 PITCHES = len(clues.PITCH)
-
-
-class LowNet(nn.Module):
-    """b x 3 x lines x moments -> b x 2 x pitches x moments: struck here, sounding here"""
-
-    def __init__(self, width=WIDTH, drop=.2):
-        super().__init__()
-        self.first = nn.Conv2d(3 * len(TIMES), width, (7, 5), stride=(PER, 1), padding=(2, 2))
-        self.more = nn.ModuleList(nn.Sequential(nn.GroupNorm(1, width), nn.GELU(), nn.Dropout2d(drop),
-                                                nn.Conv2d(width, width, (3, 3), padding=(1, d), dilation=(1, d))) for d in (1, 2, 4, 8, 16))
-        self.out = nn.Sequential(nn.GroupNorm(1, width), nn.GELU(), nn.Conv2d(width, 2, 1))
-
-    def forward(self, x):
-        lines = x.shape[2]
-        moved = []
-        for by in TIMES:
-            s = by * PER
-            moved.append(F.pad(x[:, :, max(s, 0):lines + min(s, 0)], (0, 0, max(-s, 0), max(s, 0))))
-        x = self.first(torch.cat(moved, 1))
-        for layer in self.more:
-            x = x + layer(x)
-        return self.out(x)
 
 
 def load():
@@ -98,13 +75,10 @@ def learn(fold, steps, where="cuda"):
     torch.save({k: v.half().cpu() for k, v in net.state_dict().items()}, RUNS / f"fold{fold}.pt")
     net.eval()
     made = {}
-    with torch.no_grad():
-        for d in vote.songs():
-            if d["fold"] == fold:
-                with np.load(FOLDER / f"{d['id']}.npz") as f:
-                    x = torch.from_numpy(f["x"]).to(where).float()[None]
-                parts = [torch.sigmoid(net(x[..., max(a - 64, 0):a + 2048 + 64])[..., min(a, 64):][..., :min(2048, x.shape[-1] - a)].float()) for a in range(0, x.shape[-1], 2048)]
-                made[d["id"]] = torch.cat(parts, -1)[0].cpu().numpy().astype(np.float16)
+    for d in vote.songs():
+        if d["fold"] == fold:
+            with np.load(FOLDER / f"{d['id']}.npz") as f:
+                made[d["id"]] = net.hears(f["x"].astype(np.float32)).astype(np.float16)
     np.savez(RUNS / f"fold{fold}.npz", **made)
 
 
