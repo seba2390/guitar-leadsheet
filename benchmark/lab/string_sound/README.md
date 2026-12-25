@@ -38,5 +38,22 @@ So clean notes carry their string, also in a band and after separation, and the 
 it. `synth.py` makes notes from that physics, with every kind of guitar in them; a network that heard only those gets 67%
 of GuitarSet's single notes, against 27% from the pitch.
 
-**Whole songs** (`full.py`: the tab's notes, 48 train songs, a network that heard no song at all): the engine's own choice
-83.7%, with the sound 84.5%. It helps most where the engine is worst: Frame by Frame 56 -> 67%.
+**Trained on the songs too**, 28,258 clear notes of 95 train songs (one in ten; `songs.py` says why the others were left
+out), tested on artists the network never heard, right string:
+
+| Notes at once | From the pitches alone | GuitarSet only | Songs only | Made-up notes, GuitarSet and songs |
+|---|---|---|---|---|
+| 1 | 70.3% | 66.8% | 73.7% | **75.9%** |
+| 2 | 63.6% | 65.4% | 70.6% | **71.8%** |
+| 3 | 63.9% | 71.5% | 75.2% | **76.6%** |
+
+**Whole songs** (`full.py`, `mixer.py`: all the tab's notes of 100 train songs, artists never heard):
+
+| | Right string | The 22 songs under 70% |
+|---|---|---|
+| The engine's fingering network | 80.1% | 52.9% |
+| With the sound, a fixed weight | 81.1% | 58.9% |
+| With the sound, `mixer.py` decides how much | **81.6%** | **61.9%** |
+
+Teaching the fingering network itself to listen to it (`refit.py`) gave less: 80.8%. Learning each song's own strings from
+the notes already placed (`adapt.py`) gave 0.3 on 48 songs, with an earlier network.
