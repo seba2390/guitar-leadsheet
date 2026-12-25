@@ -18,7 +18,7 @@ from leadsheet.guitar.tuningnet import FRETS, Ear, possible
 from ..stringnet import data
 
 RUNS = Path(__file__).with_name("weights")
-SHARES = {"songs": .5, "new": .1, "guitarset": .1, "band": .3}
+SHARES = {"songs": .6, "guitarset": .1, "made": .3}
 
 
 def clips():
@@ -38,7 +38,7 @@ def evenly(weight, pitch, is_open, most=20):
     return weight * np.minimum(want / np.maximum(now, 1e-12), most)[cell]
 
 
-def learn(name, fold, material, deaf=False, steps=4000, pace=1e-3, size=1024, drop=0.25, smooth=0., even=False, fresh=False, blind=False):
+def learn(name, fold, material, deaf=False, steps=4000, pace=1e-3, size=1024, drop=0.25, smooth=0., even=False, fresh=True, blind=False):
     mix, fret, good = material
     where = "cuda"
     notes = mix.notes
@@ -69,7 +69,7 @@ def learn(name, fold, material, deaf=False, steps=4000, pace=1e-3, size=1024, dr
     into = RUNS / name
     into.mkdir(parents=True, exist_ok=True)
     torch.save({k: v.half().cpu() if v.is_floating_point() else v.cpu() for k, v in net.state_dict().items()}, into / f"fold{fold}.pt")
-    for source in ("songs", "new"):
+    for source in (s for s in mix.at if "artist" in mix.known[s]):
         first = mix.at[source][0]
         d = mix.known[source]
         rows = first + np.flatnonzero(np.array([data.fold(a) for a in d["artist"]]) == fold)
@@ -88,7 +88,7 @@ def above(said, right):
 
 def score(name, deaf="habit"):
     def read(run):
-        parts = [np.load(RUNS / run / f"{s}.fold{k}.npz") for k in range(data.FOLDS) for s in ("songs", "new")]
+        parts = [np.load(RUNS / run / f"songs.fold{k}.npz") for k in range(data.FOLDS)]
         return {k: np.concatenate([p[k] for p in parts]) for k in parts[0].files}
     a, h = read(name), read(deaf)
     p, q, every = a["said"].astype(np.float32), h["said"].astype(np.float32), np.arange(len(a["fret"]))

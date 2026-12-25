@@ -20,16 +20,19 @@ a band around the guitar, or with few notes, the engine leaves the tuning to the
 5. `combine.py` weighs all of it, with today's finder and how usual each tuning is (`ways.py`).
 
 The judge practises on SynthTab's guitars, written anew for 20 tunings (`practice.py`). They have no sound, so each note borrows
-what the ear heard of a real note on the same string and fret.
+what the ear heard of a real note on the same string and fret. The shared practice passages
+use simulated confidence, not statistics of the train set. Each judge uses notes, low-note
+predictions and ear features from its own fold throughout. Saving the five models also
+requires their calibration arrays: rerun the trainers rather than copying older predictions.
 
 ```bash
 python -m models.tuningnet.songs SONGS.txt --jobs 24        # what the engine hears in our train songs, after benchmark.run
 python -m models.tuningnet.spectra --jobs 40                # their raw spectra
 python -m models.tuningnet.lownet train --fold 0 1 2 3 4    # then: lownet score
-python -m models.tuningnet.ear NAME:blind=1,steps=5000,drop=.5,smooth=.1 --fold K
-python -m models.tuningnet.realtabs FOLDER                  # guitar parts of real tabs, for --tabs
-python -m models.tuningnet.practice --jobs 60               # --real: only the passages of real tabs
-python -m models.tuningnet.train NAME --ear EAR --fold K    # then: --score
+python -m models.tuningnet.ear blindlong:blind=1,steps=5000,drop=.5,smooth=.1 --fold K
+python -m models.tuningnet.practice --jobs 60               # SynthTab only; --real is a separate run
+python -m models.tuningnet.train NAME --ear blindlong --fold K    # then: --score
+python -m models.tuningnet.clues --jobs 20                  # for combine, not required by save
 python -m models.tuningnet.combine NAME+chromagram+histogram
 python -m models.tuningnet.save NAME                        # the app's network, and those that score the train songs
 ```

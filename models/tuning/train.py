@@ -21,7 +21,7 @@ from benchmark import catalog, score, tabs
 from leadsheet.guitar import tuning, tuningfinder as finder
 from leadsheet.guitar.tuning import STANDARD
 from ..common import synthtab
-from ..common.folds import FOLDS, fold
+from ..common.folds import FOLDS, fold, held_artist
 
 OPENS = [g.open for _, _, g in finder.GUITARS]
 STEPS = np.array(list(finder.KINDS.values()))
@@ -45,7 +45,7 @@ def unseen(artist, data=catalog.DATA):
 
 # ---- our own songs
 
-def look(song):
+def look(song, held_artist=None):
     """What the engine hears in a song: {"fold", "part", "opens": what the tab's strings sound, "heard": rows of start, end,
     pitch, chance, "own", "anyone": which of them the main guitar, and any track, plays, "loud": finder.loudness};
     None if its tab has no guitar with six strings."""
@@ -58,7 +58,8 @@ def look(song):
     finder.find = lambda notes, low=None, *_: seen.append((notes, low)) or tuning.Guitar()
     try:
         run.analyze(song.id, {"key": "rules", "tuning_ear": "off", "second": "off", "hand_model": "none", "voicing": "library",
-                              "note_model": str(run.unseen(song.artist)["note_model"])})
+                              "note_model": str(run.unseen(held_artist or song.artist)["note_model"]), "tempo_choice": "off",
+                              "chord_names": "rules", "fretnet": "off"})
     finally:
         finder.find = real
     (notes, low), marks = seen[0], []
@@ -72,13 +73,6 @@ def look(song):
     rows = finder.table(notes)
     return {"fold": fold(song.artist), "part": song.part, "opens": score.opens(main), "heard": rows, "own": marks[0],
             "anyone": marks[1], "loud": finder.loudness(rows, low).astype(np.float32)}
-
-
-def _look(song):
-    try:
-        return look(song)
-    except Exception as e:  # one song's missing file must not cost the others
-        print(f"!! {song.id}: {e!r}"[:200], flush=True)
 
 
 # ---- SynthTab's guitars, some of them in tunings it doesn't have
@@ -164,7 +158,7 @@ class Player:
 def as_heard(rng, song, k, start, end, sure):
     """Rows of start, end, pitch, chance, string (-1: not this guitar's note): guitar `k` of `song` between two times, as the engine hears a guitar in a band.
     For every note of its own there are about one and a half of the others' and three that nobody played.
-    `sure`: for each of our recordings, the chances its own, the others' and the wrong notes got."""
+    `sure`: confidence samples for the guitarist's, the others' and the wrong notes."""
     guitars, basses = song[1], song[2]
     notes, by, _ = guitars[k]
     during = lambda rows: rows[(rows[:, 0] >= start) & (rows[:, 0] < end)][:, :4]
@@ -308,13 +302,13 @@ def batch(torch, notes, at, kinds, pick):
     return pictures(torch, rows, which, by), by - finder.LOWEST + finder.PLACES * kinds[pick]
 
 
-def learn_looks(songs, jobs, seed=0):
-    """The network's arrays. `songs`: what `look` gives of ours, for how sure the engine is of what."""
+def learn_looks(jobs, seed=0):
+    """The network's arrays, independent of all benchmark recordings."""
     import torch
-    sure = [[s["heard"][k, 3] for k in (s["own"], s["anyone"] & ~s["own"], ~s["anyone"])] for s in songs]
-    sure, player = [s for s in sure if min(map(len, s)) >= 20], Player()
+    sure, player = synthtab.confidences(), Player()
     with multiprocessing.Pool(jobs) as pool:
-        made = sum(pool.imap(practice, ((i, s, sure, player) for i, s in enumerate(synthtab.songs())), chunksize=20), [])
+        made = [item for group in pool.imap(practice, ((i, s, sure, player) for i, s in enumerate(synthtab.songs())), chunksize=20)
+                for item in group]
     print(f"{len(made)} guitars to practise on", flush=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(seed)
@@ -416,36 +410,41 @@ def main():
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
     known = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
-    spawn = multiprocessing.get_context("spawn")
-    with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        songs = [s for s in pool.map(_look, known, chunksize=1) if s]
     if args.net:
-        net = learn_looks(songs, args.jobs, args.seed)
+        net = learn_looks(args.jobs, args.seed)
     else:
         with np.load(finder.WEIGHTS) as z:
             net = {k: z[k] for k in z.files}
     ready = {k: np.asarray(v, np.float32) for k, v in net.items()}
-    for s in songs:
-        s.update(signs=finder.signs(s["heard"], s["loud"]), strings=finder.strings_heard(*finder.lowest(s["heard"], s["loud"])),
-                 song=finder.sort_of_song(s["heard"]))
-    whose = [learn_whose([s for s in songs if s["fold"] != k]) for k in range(FOLDS)]
-    with ThreadPool(args.jobs) as pool:  # every song as one hears it who never saw its artist
-        says = pool.map(lambda s: finder.looks(finder.whose(s["heard"], s["loud"], whose[s["fold"]]), ready), songs)
-    for s, x in zip(songs, says):
-        s["says"] = x
-    if args.save:
-        np.savez_compressed(finder.WEIGHTS, **{**net, **learn_whose(songs), **learn_mix(songs)})
-        catalog.keep_learned("tuning_model", known)
-        return print("wrote", finder.WEIGHTS)
-    got = [None] * len(songs)
-    for k in range(FOLDS):
-        mix = learn_mix([s for s in songs if s["fold"] != k])
-        np.savez_compressed(catalog.DATA / f"tuning-fold{k}.npz", **(net if args.net else {}), **whose[k], **mix)  # to score the engine with
-        for i, s in enumerate(songs):
-            if s["fold"] == k:
-                got[i] = OPENS[int(finder.weigh(s["says"], s["strings"], s["song"], mix).argmax())]
-    print(f"{len(songs)} songs, artists not learned from: tuning right {tell(songs, got)}")
-    print(f"always standard: {100 * np.mean([s['opens'] == STANDARD for s in songs]):.1f}%")
+    spawn = multiprocessing.get_context("spawn")
+    scored, got = [], []
+    with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool, ThreadPool(args.jobs) as workers:
+        for k in [*range(FOLDS), *([None] if args.save else [])]:
+            # Fix the upstream model for the entire outer fold, not just the scored songs.
+            artist = held_artist(known, k)
+            rows = pool.starmap(look, [(s, artist) for s in known], chunksize=1)
+            songs = [s for s in rows if s]
+            for s in songs:
+                s.update(signs=finder.signs(s["heard"], s["loud"]), strings=finder.strings_heard(*finder.lowest(s["heard"], s["loud"])),
+                         song=finder.sort_of_song(s["heard"]))
+            train = [s for s in songs if s["fold"] != k]
+            whose = [learn_whose([s for s in train if s["fold"] != j]) for j in range(FOLDS)]
+            says = workers.map(lambda s: finder.looks(finder.whose(s["heard"], s["loud"], whose[s["fold"]]), ready), songs)
+            for s, x in zip(songs, says):
+                s["says"] = x
+            mix = learn_mix(train)
+            if k is None:
+                np.savez_compressed(finder.WEIGHTS, **{**net, **learn_whose(train), **mix})
+                catalog.keep_learned("tuning_model", [s for s, row in zip(known, rows) if row])
+                print("wrote", finder.WEIGHTS)
+            else:
+                np.savez_compressed(catalog.DATA / f"tuning-fold{k}.npz", **{**net, **whose[k], **mix})
+                for s in songs:
+                    if s["fold"] == k:
+                        scored.append(s)
+                        got.append(OPENS[int(finder.weigh(s["says"], s["strings"], s["song"], mix).argmax())])
+    print(f"{len(scored)} songs, artists not learned from: tuning right {tell(scored, got)}")
+    print(f"always standard: {100 * np.mean([s['opens'] == STANDARD for s in scored]):.1f}%")
 
 
 if __name__ == "__main__":

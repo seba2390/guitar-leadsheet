@@ -16,29 +16,31 @@ from benchmark import catalog, recordings, run, score, tabs
 from leadsheet.guitar import fingering, stringnet, tab
 from leadsheet.guitar.tuning import Guitar
 from leadsheet.sound import pitch, separate
+from models.common.folds import FOLDS, fold, held_artist
 from models.stringnet import data, stretch, train, whole
 
 CACHE = data.FOLDER / "transcribed"
 
 
-def material(song):
+def material(song, held=None):
     """Match the main part after transcribing. The engine's tuning, pitches and neighbours remain unchanged."""
-    path = CACHE / f"{song.id}.npz"
-    if path.exists():
-        return
+    folder = CACHE if held is None else CACHE / f"fold{fold(held)}"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{song.id}.npz"
     torch.set_num_threads(1)
     out = run.RUNS / song.id
     track, fit, tight = run.lined_up(song.id)
     main = tabs.main_guitar(track)
     if main is None or len(main.tuning) != 6 or tight < score.TIGHT:
         return
-    result = run.analyze(song.id, {**run.models(song), "clues": "1"})
+    models = run.unseen(held or song.artist)
+    result = run.analyze(song.id, {**models, "clues": "1", "string_model": "off", "cache_pictures": "1"})
     guitar = Guitar(tuple(result["meta"]["open"]), result["meta"]["capo"])
     found = result.get("heard", [])
     matches = {id(n): ref.string for ref, n in score.match(fit, main.notes, found)}
     if len(matches) < 20:
         return
-    engine = fingering.string_costs(guitar.fretted(found), fingering.load(run.unseen(song.artist)["hand_model"]),
+    engine = fingering.string_costs(guitar.fretted(found), fingering.load(models["hand_model"]),
                                     [n["heard"] for n in found], guitar.strings)
     cents = result["meta"]["cents_off"]
     factor = pitch.speed(cents) if abs(cents) >= pitch.MIN_CENTS else 1.
@@ -57,6 +59,10 @@ def material(song):
     np.savez(path, **clips, start=start[i], end=end[i], pitch=midi[i], opens=guitar.open, engine=engine[i],
              string=[matches.get(id(found[j]), -1) for j in i], conf=[found[j].get("conf", 1.) for j in i],
              standard=tuple(main.tuning) == tabs.STANDARD and not main.capo, tuned=guitar.open == score.opens(main))
+    if held is not None and fold(song.artist) == fold(held):
+        link = CACHE / f"{song.id}.part"
+        link.hardlink_to(path)
+        link.replace(CACHE / path.name)
 
 
 def learnable(d):
@@ -118,11 +124,13 @@ def main():
         if len(songs) != len(known) or not songs:
             raise ValueError("Check the confirmed train set")
     with get_context("spawn").Pool(args.jobs, run._start, (get_context("spawn").Semaphore(1),)) as pool:
-        for i, _ in enumerate(pool.imap_unordered(material, songs)):
-            if (i + 1) % 10 == 0:
-                print(f"{i + 1} of {len(songs)} transcriptions checked", flush=True)
         if args.prepare:
+            for k in range(FOLDS):
+                artist = held_artist(songs, k)
+                pool.starmap(material, [(s, artist) for s in songs], chunksize=1)
+                print(f"fold {k}: {len(songs)} transcriptions checked", flush=True)
             return
+        pool.map(material, songs, chunksize=1)
         songs = [s for s in songs if (CACHE / f"{s.id}.npz").exists()]
         artists = {s.id: s.artist for s in songs}
         seen = dict(zip(artists, pool.map(views, [(s, args.runs) for s in songs], chunksize=1)))

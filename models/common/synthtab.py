@@ -5,7 +5,7 @@
 The tabs of the train songs are too few to learn how guitarists play. SynthTab has the tabs of some 20,000
 songs (https://synthtab.dev, "tablature" in JAMS format, CC BY-NC 4.0). They have no recordings of real bands.
 What the engine would hear is made up: notes go missing, other players' and false ones come in, and each gets
-a chance of being the guitarist's drawn from those that the notes of our recordings got (`Heard`).
+a simulated confidence (`Heard`), independent of the benchmark artists.
 Songs that are on the benchmark's list are left out, whoever's version it is.
 """
 import json
@@ -134,16 +134,20 @@ def songs():
 
 # ---- as if heard
 
+def confidences():
+    """Overlapping confidence ranges for guitar, accompaniment and false notes.
+
+    Shared pretraining cannot borrow even confidence histograms from held-out artists.
+    """
+    rng = np.random.default_rng(0)
+    return [[0.08 + 0.92 * rng.beta(a, b, 256) for a, b in ((3, 2), (2, 3), (1, 5))]]
+
+
 class Heard:
     """What a listener makes of a guitar, others playing along."""
 
-    def __init__(self, recordings):
-        """`recordings`: for each of ours (chances of the notes heard, are they the main guitar's?, anyone's?)."""
-        self.sure = []
-        for chance, own, anyone in recordings:
-            kinds = [chance[own], chance[anyone & ~own], chance[~anyone & ~own]]
-            if min(map(len, kinds)) >= 20:
-                self.sure.append(kinds)
+    def __init__(self):
+        self.sure = confidences()
 
     def __call__(self, rng, song, k, start, end, lost=0.5, false=2.0, more=()):
         """Rows of start, end, pitch, chance, string (-1: not this guitar's note) between two times: guitar `k` of

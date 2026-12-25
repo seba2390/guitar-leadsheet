@@ -41,8 +41,8 @@ def unseen(artist, folder=catalog.DATA):
     return folder / f"stringnet-fold{data.fold(artist)}.pt"
 
 
-def read(song):
-    with np.load(FOLDER / f"{song}.npz") as f:
+def read(song, folder=FOLDER):
+    with np.load(folder / f"{song}.npz") as f:
         d = {k: f[k] for k in f.files}
     fret = d["pitch"] - d["opens"][d["string"].clip(min=0)]
     d["match"] = d["string"] >= 0
@@ -51,14 +51,15 @@ def read(song):
 
 
 def hear(job):
-    song, artist, runs = job
+    song, k, runs = job
     torch.set_num_threads(1)
-    path = FOLDER / f"{song}.{'.'.join(runs)}.pkl"
-    d = read(song)
+    folder = FOLDER / f"fold{k}"
+    path = folder / f"{song}.{'.'.join(runs)}.pkl"
+    d = read(song, folder)
     x, rows = stringnet.inputs(d), np.arange(len(d["pitch"]))
 
     def of(run):
-        net = stringnet.like(torch.load(train.RUNS / run / f"fold{data.fold(artist)}.pt", map_location="cpu")).eval()
+        net = stringnet.like(torch.load(train.RUNS / run / f"fold{k}.pt", map_location="cpu")).eval()
         return stringnet.says(net, x, rows)
 
     plain, *answers = map(of, ["habit", *runs])
@@ -144,6 +145,8 @@ def save(name, runs):
         states = [torch.load(train.RUNS / run / f"fold{k}.pt", map_location="cpu") for k in folds]
         return [{k: v.half() if v.is_floating_point() else v for k, v in s.items()} for s in states]
 
+    clips = {str(s) for s in data.load("songs")[1]["song"]}
+    passes.demand(clips, name)
     with np.load(stretch.USUAL) as f:
         usual = torch.from_numpy(f["usual"])
     for k in (None, *range(data.FOLDS)):
@@ -151,8 +154,6 @@ def save(name, runs):
         listeners = [group(run, range(data.FOLDS) if k is None else [k]) for run in ("habit", *runs)]
         torch.save(dict(listeners=listeners, readers=[read], usual=usual, runs=runs),
                    stringnet.WEIGHTS if k is None else catalog.DATA / f"stringnet-fold{k}.pt")
-    clips = {str(s) for part in ("songs", "new") for s in data.load(part)[1]["song"]}
-    passes.demand(clips, name)  # not only those still in songs.csv: a song that left it must not stay in a model
     catalog.keep_learned("string_model", [s for s in catalog.load() if s.id in clips | set(known())])
 
 
@@ -184,7 +185,7 @@ def main():
     if a.name == "hear":
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
         with get_context("spawn").Pool(a.jobs) as pool:
-            return pool.map(hear, [(s, artist, a.runs) for s, artist in artists.items()], chunksize=1)
+            return pool.map(hear, [(s, k, a.runs) for k in range(data.FOLDS) for s in artists], chunksize=1)
     if a.save:
         return save(a.name, a.runs)
     if a.score:
@@ -198,7 +199,11 @@ def main():
     if (a.fold is None) != a.all:
         ask.error("one of --fold K and --all")
     torch.set_float32_matmul_precision("high")
-    songs = {s: pickle.loads((FOLDER / f"{s}.{'.'.join(a.runs)}.pkl").read_bytes()) for s in artists}
+    torch.manual_seed(a.fold if a.fold is not None else data.FOLDS)
+    songs = {}
+    for s, artist in artists.items():
+        k = data.fold(artist) if a.all else a.fold
+        songs[s] = pickle.loads((FOLDER / f"fold{k}" / f"{s}.{'.'.join(a.runs)}.pkl").read_bytes())
     seen, rest = ([s for s in songs if (data.fold(artists[s]) != a.fold) == other] for other in (True, False))
     lent = [{**songs[s], "string": np.where(songs[s]["string"] < 0, NOBODY, songs[s]["string"])} for s in seen if songs[s]["tuned"]]
     if a.practice:  # their notes are the guitarist's, and get the chances of being so that such notes got

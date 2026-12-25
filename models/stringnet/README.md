@@ -41,6 +41,7 @@ artists, `net.pt` is a single one that heard no songs. `first` is what the other
 python -m models.stringnet.songs songs                      # clips of the train songs
 python -m models.stringnet.guitarset FOLDER                 # of GuitarSet
 python -m models.stringnet.made 9000                        # made-up notes
+python -m models.stringnet.stretch                          # shared prior from made-up notes only
 python -m models.stringnet.band backs                       # and practice songs (--part I N runs several at once)
 python -m models.stringnet.band songs 0 240
 python -m models.stringnet.band pack
@@ -65,6 +66,7 @@ The app's own model learns from the notes the engine finds, among them other pla
 
 ```bash
 python -m models.stringnet.found bands
+python -m experiments.string_sound.transcribed --prepare --runs fast48 even --gpu  # one set of transcriptions per fold
 python -m models.stringnet.found hear --runs fast48 even
 python -m models.stringnet.found NAME --fold K             # K from 0 to 4, then --score
 python -m models.stringnet.found NAME --all

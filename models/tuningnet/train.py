@@ -250,7 +250,7 @@ def main():
     elif a.fold is None and not (a.score or a.perfect):
         ask.error("choose --fold K, --all, --score or --perfect")
     torch.set_float32_matmul_precision("high")
-    songs = [d for d in vote.songs()]
+    songs = vote.songs(a.fold)
     if a.perfect:
         into = RUNS / f"{a.name[0]}-perfect"
         into.mkdir(exist_ok=True)
@@ -284,7 +284,11 @@ def main():
         return
     torch.save(state, into / f"fold{a.fold}.pt")
     (into / "setup.json").write_text(json.dumps(vars(a) | {"fold": None}, indent=1) + "\n")
-    np.savez(into / f"fold{a.fold}.npz", **{d["id"]: judged(net, d) for d in songs if d["fold"] == a.fold})
+    predictions = {d["id"]: judged(net, d) for d in songs}
+    np.savez(into / f"fold{a.fold}.npz", **{d["id"]: predictions[d["id"]] for d in songs if d["fold"] == a.fold})
+    np.savez(into / f"calibration{a.fold}.npz", ids=[d["id"] for d in songs], usual=usual,
+             finder=[d["finder"] for d in songs], judge=[predictions[d["id"]].mean(0)[:, None] for d in songs],
+             chroma=[d["chroma"] for d in songs], low=[d["low_notes"] for d in songs])
 
 
 if __name__ == "__main__":

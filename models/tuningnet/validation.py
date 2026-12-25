@@ -37,10 +37,14 @@ def prepare(song):
 
 def fitted(recipe, training, hold=5.):
     """Coefficients in the original units. The spread and weights both come from train."""
+    features = [combine.widened(combine.signs(name, training)) for name in recipe.split("+")]
+    return fit_features(training, features, hold)
+
+
+def fit_features(training, features, hold=5.):
     at = {tuple(o): k for k, o in enumerate(ways.WAYS)}
     target = np.array([at.get(tuple(d["opens"]), -1) for d in training])
     base = np.stack([ways.finder(d["finder"]) for d in training])
-    features = [combine.widened(combine.signs(name, training)) for name in recipe.split("+")]
     x = np.concatenate([*features, np.broadcast_to(ways.USUAL, base.shape)[..., None]], 2)
     valid = target >= 0
     return rules.fitted(x[valid], target[valid], base[valid], hold)

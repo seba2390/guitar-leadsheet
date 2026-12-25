@@ -92,3 +92,43 @@ that could have seen the outer fold. Fit ten first-pass models that each
 omit two folds to prevent this. No gain attributed to the change. In the
 same run, thresholds 0.24 and 0.32 gave second-pass F of 66.9 and 66.6;
 leave the threshold unchanged pending end-to-end comparison.
+
+### Repeating the fit
+
+In a dedicated workspace with the checked features and rebuilt clips above:
+
+```bash
+python -m models.notes.train --jobs 10 --save
+for m in chords key; do
+    python -m models.$m.train --jobs 10
+    python -m models.$m.train --jobs 10 --save
+done
+python -m models.tuning.train --net --save --jobs 12
+python -m models.fingering.train --save --at-once 3 --jobs 10
+python -m models.shapes.train --jobs 12
+python -m models.voicing.train --jobs 10
+python -m models.voicing.train --jobs 10 --save
+python -c 'from benchmark import catalog; print(*(s.id for s in catalog.train_songs()), sep="\n")' > train.txt
+python -m models.tuningnet.songs train.txt --jobs 16
+python -m models.tuningnet.spectra --jobs 16
+python -m models.tuningnet.practice --jobs 20
+python -m experiments.clean.listeners
+```
+
+The shared tuning and shape networks now use simulated note confidence:
+beta(3,2) for guitar, beta(2,3) for other players, beta(1,5) for errors,
+scaled to 0.08–1. This is a starting hypothesis, not an optimized choice.
+There were 156,204 practice examples for the finder and 156,202 passages
+for the judge. No outside real tabs were used for the judge.
+
+To score fold k, the entire pipeline that creates that model's inputs
+excludes k, even for examples from other folds. Those examples can be
+in-sample for earlier stages. This differs from app fitting, which uses
+out-of-fold examples. Five separate sets of tuning inputs each cover the
+same 32 aligned songs. Only one set of raw spectra is needed.
+
+The tuning finder alone got 18/32 tunings right (always standard: 14/32).
+It got 13/14 standard, 1/5 capo, 2/4 lower, 0/1 drop and 2/8 open.
+Fingering, given the tuning, got 69.9% on matched main guitar notes before
+hand placement (37 tabs and 32 aligned recordings). Neither figure is
+the full engine's score.

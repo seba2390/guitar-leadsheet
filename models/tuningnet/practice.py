@@ -66,11 +66,12 @@ def write_real(jobs, songs):
     print(len(made), "passages of real tabs")
 
 
-def write(jobs, songs):
+def write(jobs):
     synthtab.FILE = next(f for f in (synthtab.FILE, data.FOLDER / "synthtab.pkl") if f.exists())
-    sure, player, every = sure_of(songs), tuning.Player(ways.STEPS, ways.HOME, ANEW), synthtab.songs()
+    sure, player, every = synthtab.confidences(), tuning.Player(ways.STEPS, ways.HOME, ANEW), synthtab.songs()
     with get_context("fork").Pool(jobs) as pool:
-        made = sum(pool.imap(tuning.practice, ((i, s, sure, player) for i, s in enumerate(every)), chunksize=20), [])
+        made = [item for group in pool.imap(tuning.practice, ((i, s, sure, player) for i, s in enumerate(every)), chunksize=20)
+                for item in group]
     made = [(k, r[(r[:, 3] > LEAST)]) for k, r in made]
     made = [(k, r[np.lexsort((r[:, 2], r[:, 0]))]) for k, r in made if len(r) >= 100]
     np.savez(FILE, notes=np.concatenate([r for _, r in made]).astype(np.float32), at=np.cumsum([0] + [len(r) for _, r in made]),
@@ -176,10 +177,10 @@ def main():
     ask.add_argument("--jobs", type=int, default=20)
     ask.add_argument("--real", action="store_true", help="only the passages of real tabs")
     a = ask.parse_args()
-    ours = songs()
-    if not a.real:
-        write(a.jobs, ours)
-    write_real(a.jobs, ours)
+    if a.real:
+        write_real(a.jobs, songs())
+    else:
+        write(a.jobs)
 
 
 if __name__ == "__main__":

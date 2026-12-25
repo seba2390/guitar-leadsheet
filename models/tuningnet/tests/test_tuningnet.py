@@ -178,6 +178,23 @@ class Clues(unittest.TestCase):
 
 
 class Saving(unittest.TestCase):
+    def test_held_out_calibration_does_not_mix_in_other_folds_listeners(self):
+        from models.tuningnet import save
+        songs = [dict(id=str(k), fold=k) for k in range(train.FOLDS)]
+        folds = [dict(ids=[s["id"] for s in songs],
+                      **{name: np.full((len(songs), 1), k) for name in ("finder", "judge", *tuningnet.CLUES)})
+                 for k in range(train.FOLDS)]
+        with patch.object(save.validation, "fit_features", return_value=np.zeros(sum(tuningnet.CLUES.values()) + 2)) as fit:
+            save.calibration(songs, folds, 2)
+            training, features = fit.call_args.args
+            self.assertEqual([d["fold"] for d in training], [0, 1, 3, 4])
+            self.assertTrue(all(d["finder"][0] == 2 for d in training))
+            for x in features:
+                self.assertEqual(x[:, 0].tolist(), [2] * 4)
+            save.calibration(songs, folds, None)
+            for x in fit.call_args.args[1]:
+                self.assertEqual(x[:, 0].tolist(), list(range(train.FOLDS)))
+
     def test_the_weights_come_apart_as_the_engine_reads_them(self):
         from models.tuningnet import save
         n = sum(tuningnet.CLUES.values())

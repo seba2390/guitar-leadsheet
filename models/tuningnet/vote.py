@@ -6,6 +6,7 @@ import sys
 import numpy as np
 import torch
 
+from benchmark import catalog
 from benchmark.admission import passes
 from leadsheet.guitar import stringnet, tuningfinder, tuningnet
 from leadsheet.guitar.tuning import STANDARD
@@ -17,13 +18,36 @@ OPENS = np.array([g.open for _, _, g in tuningfinder.GUITARS])
 OFTEN = (.3, .4, .5, .6)       # how sure a note must be the guitar's
 
 
-def songs():
+def songs(held=None):
+    folder = HEARD if held is None else HEARD / f"fold{held}"
+    paths = sorted(folder.glob("*.npz"))
+    ids = {p.stem for p in paths}
+    passes.demand(ids, str(folder))
+    artists = {s.id: s.artist for s in catalog.train_songs()}
+    if not ids or not ids <= artists.keys():
+        raise ValueError(f"Expected only train songs in {folder}")
+    if held is not None and ids != {p.stem for p in HEARD.glob("*.npz")}:
+        raise ValueError(f"Incomplete tuning inputs for fold {held}")
     out = []
-    for path in sorted(HEARD.glob("*.npz")):
+    for path in paths:
         with np.load(path) as f:
+            if str(f["artist"]) != artists[path.stem]:
+                raise ValueError(f"Artist changed for {path.stem}")
             out.append({**{k: f[k] for k in f.files}, "id": path.stem, "fold": fold(str(f["artist"]))})
-    passes.demand([d["id"] for d in out], str(HEARD))
-    listen(out)
+    if held is None:
+        listen(out)
+    else:
+        net = tuningnet.LowNet()
+        net.load_state_dict(torch.load(ear.RUNS / "lownet" / f"fold{held}.pt", map_location="cpu", weights_only=True))
+        net.cuda().eval()
+        for d in out:
+            d["listener_fold"] = held
+            with np.load(HEARD.with_name("tuning-spectra") / f"{d['id']}.npz") as f:
+                x = f["x"].astype(np.float32)
+                heard = net.hears(x)
+                d["whose"] = tuningnet.whose(heard, d["rows"], float(f["faster"]))
+                d["chroma"] = tuningnet.chroma(x)
+                d["low_notes"] = tuningnet.low_notes(heard)
     return out
 
 
@@ -41,7 +65,7 @@ def listen(songs):
 
 def heard(name, d, where):
     """notes x 6 x FRETS: chances, by the ear that never heard the artist"""
-    path = ear.RUNS / name / f"fold{d['fold']}.pt"
+    path = ear.RUNS / name / f"fold{d.get('listener_fold', d['fold'])}.pt"
     state = torch.load(path, map_location="cpu")
     net = tuningnet.Ear("a.2.weight" in state, told="blind" not in name).to(where)
     net.load_state_dict(state)

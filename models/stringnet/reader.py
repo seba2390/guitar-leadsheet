@@ -229,6 +229,7 @@ def main():
     if a.score:
         return score([a.name, *a.also], a.jobs)
     torch.set_float32_matmul_precision("high")
+    torch.manual_seed(0 if a.fold is None else a.fold + 1)
     folder = train.RUNS / a.name
     folder.mkdir(parents=True, exist_ok=True)
     tabs, net = Tabs("cuda"), Reader(1 + 2 * len(a.runs), wide=a.size[0], layers=a.size[1]).cuda()

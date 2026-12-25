@@ -63,6 +63,16 @@ class Net(unittest.TestCase):
 
 
 class Drawing(unittest.TestCase):
+    def test_admission_alone_does_not_allow_validation_or_a_stale_artist_into_a_fold(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(data, "FOLDER", Path(folder)), \
+                mock.patch.object(data.passes, "demand") as demand, mock.patch.object(data.catalog, "train_songs") as train_songs:
+            songs.save(Path(folder) / "songs.npz", some_clips(3, ["player"], np.random.default_rng(0)))
+            for allowed in ([], [mock.Mock(id="song0", artist="another player")]):
+                train_songs.return_value = allowed
+                with self.assertRaisesRegex(ValueError, "train ID and artist"):
+                    data.load("songs", Path(folder))
+            self.assertEqual(demand.call_count, 2)
+
     def test_pre_drawn_batches_never_include_zero_weight_rows(self):
         weight = np.array([0., .2, 0., .8])
         rows = model.draw(weight, 10, 512, seed=3)

@@ -38,6 +38,10 @@ Without `--save` each makes five models, each without a fifth of the artists, an
 scored with a model that saw the artist. `models.shapes` learns from SynthTab only and so needs one model; so does the
 network of `models.tuning`, of which our songs only teach how much it, the lowest notes and the sort of song count.
 `--save` learns from all train songs, writes the app's model and puts the songs in `benchmark/learned.json`: commit both together.
+For stacked models, use the same held-out artist fold for the entire upstream pipeline, including the
+predictions used as training inputs. The app fit combines out-of-fold examples. Shared SynthTab practice
+simulates note confidence rather than sampling it from benchmark songs. The [clean run](../experiments/clean/README.md)
+records the exact inputs and commands.
 
 ## A new model
 

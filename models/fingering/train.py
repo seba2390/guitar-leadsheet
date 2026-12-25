@@ -23,7 +23,7 @@ from leadsheet.guitar import fingering
 from leadsheet.guitar.tab import MAX_FRET
 from leadsheet.guitar.tuning import Guitar
 from ..common import synthtab
-from ..common.folds import FOLDS, fold
+from ..common.folds import FOLDS, fold, held_artist
 
 LENGTH = 256
 FIRST = {"steps": 3000, "batch": 48, "pace": 1e-3}  # on SynthTab
@@ -58,7 +58,7 @@ def parts(song):
     return fold(song.artist), guitars, others
 
 
-def heard(song, second):
+def heard(song, second, held=None):
     """(fold, starts, pitches, lengths, ear costs, strings, open strings) of the engine's notes of a recording,
     with or without MuScriptor's help (`second`: on or off); the pitches as in `parts`, the strings from the
     main guitar of the tab (NOBODY: not its note); None if the tab can't tell."""
@@ -70,8 +70,10 @@ def heard(song, second):
     if tight < score.TIGHT or main is None or len(main.tuning) != 6:
         return None
     guitar = Guitar(score.opens(main), main.capo)
+    models = run.unseen(held or song.artist)
     found = [n for n in run.analyze(song.id, {"clues": "1", "key": "rules", "hand_model": "none", "second": second, **run.known(tab),
-                                             "note_model": run.unseen(song.artist)["note_model"]}).get("heard", ())
+                                             "string_model": "off", "tempo_choice": "off", "tuning_ear": "off",
+                                             "note_model": models["note_model"], "chord_model": models["chord_model"]}).get("heard", ())
              if min(guitar.open) <= n["pitch"] <= max(guitar.open) + MAX_FRET]
     strings = np.full(len(found), NOBODY)
     place = {id(n): i for i, n in enumerate(found)}
@@ -197,14 +199,6 @@ def right(net, recording):
     return float((fingering.string_costs(notes, net, ear, opens).argmin(1) == string)[string >= 0].mean())
 
 
-def _heard(job):
-    song, second = job
-    try:
-        return heard(song, second)
-    except Exception as e:  # one song's missing file must not cost the others
-        print(f"!! {song.id}: {e!r}"[:200], flush=True)
-
-
 def _first():
     return train(synthtab.songs(), **FIRST).state_dict()
 
@@ -224,23 +218,30 @@ def _then(job):
 
 def main():
     from benchmark import run
+    from leadsheet.notes import muscriptor_notes
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
     ap.add_argument("--at-once", type=int, default=1, metavar="N", help="networks trained side by side, some 2 GB of graphics memory each")
     args = ap.parse_args()
     known = [s for s in catalog.train_songs() if catalog.tab_of(s.id)]
+    folds = [*range(FOLDS), *([None] if args.save else [])]
+    second_available = muscriptor_notes.available()
+    jobs = [(s, second) for s in known if (run.RUNS / s.id / "timing.npz").exists()
+            for second in ("on", "off") if second == "off" or second_available or any((run.RUNS / s.id).rglob("feat_muscriptor.npz"))]
     spawn = multiprocessing.get_context("spawn")
     # not a Pool: these start processes of their own
     with ProcessPoolExecutor(args.at_once, mp_context=spawn) as nets:
         first = nets.submit(_first)
         with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
             songs = [p for p in pool.map(parts, known) if p[1]]
-            jobs = [(s, second) for second in ("on", "off") for s in known if (run.RUNS / s.id / "timing.npz").exists()]
-            recordings = [r for r in pool.map(_heard, jobs, chunksize=1) if r]
-            print(f"{len(songs)} tabs, {len(recordings)} recordings", flush=True)
-        folds = [*range(FOLDS), *([None] if args.save else [])]
-        scores = sum(nets.map(_then, [(k, songs, recordings, first.result()) for k in folds]), [])
+            recordings = {}
+            for k in folds:
+                artist = held_artist(known, k)
+                rows = pool.starmap(heard, [(s, second, artist) for s, second in jobs], chunksize=1)
+                recordings[k] = [r for r in rows if r]
+                print(f"fold {k}: {len(songs)} tabs, {len(recordings[k])} recordings", flush=True)
+        scores = sum(nets.map(_then, [(k, songs, recordings[k], first.result()) for k in folds]), [])
     print(f"right string, artists not trained on: {100 * np.mean(scores):.1f}% of the main guitar's notes ({len(scores)} recordings)")
     if args.save:
         catalog.keep_learned("hand_model", known)

@@ -14,7 +14,7 @@ import numpy as np
 from benchmark import catalog, tabs
 from leadsheet.guitar import voicing
 from leadsheet.guitar.tuning import Guitar
-from ..common.folds import FOLDS, fold
+from ..common.folds import FOLDS, fold, held_artist
 
 EPOCHS, BATCH, LONGEST = 12, 2048, 8.0
 
@@ -24,7 +24,7 @@ def unseen(artist, data=catalog.DATA):
     return data / f"voicing-fold{fold(artist)}.pt"
 
 
-def look(song, options=()):
+def look(song, options=(), held_artist_name=None):
     """(the artist's fold, clues, which pitches are held, how much each counts), or None if the song says
     nothing. A chord of ours is held against the tab's chord it covers most; every song counts the same."""
     import torch
@@ -33,11 +33,13 @@ def look(song, options=()):
     tab, fit, tight = run.lined_up(song.id)
     if tight < score.TIGHT:
         return None
-    others = {k: str(v) for k, v in run.unseen(song.artist).items() if k != "shape_model"}
+    artist = held_artist_name or song.artist
+    others = {k: str(v) for k, v in run.unseen(artist).items() if k != "shape_model"}
     main = tabs.main_guitar(tab)
     if main is None or len(main.tuning) != 6:
         return None
-    got = run.analyze(song.id, {"clues": "1", "second": "off", **others, "string_model": "off", **run.known(tab), **run.by_fold(dict(options), song.artist)})
+    got = run.analyze(song.id, {"clues": "1", "second": "off", **others, "string_model": "off", "tuning_ear": "off",
+                                **run.known(tab), **run.by_fold(dict(options), artist)})
     x, ask = got.get("clues", (None, None))
     if x is None:
         return None
@@ -75,14 +77,6 @@ def train(found, epochs=EPOCHS, seed=0):
     return net.eval()
 
 
-def _look(job):
-    song, options = job
-    try:
-        return look(song, options)
-    except Exception as e:  # one song's missing file must not cost the others
-        print(f"!! {song.id}: {e!r}"[:200], flush=True)
-
-
 def main():
     import torch
 
@@ -95,22 +89,24 @@ def main():
     options = dict(o.split("=", 1) for o in args.opt)
     songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
-    with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        found = [f for f in pool.map(_look, [(s, options) for s in songs], chunksize=1) if f]
-    print(f"{len(found)} songs, {sum(len(f[1]) for f in found)} pitches in chords", flush=True)
     write = lambda file, net: torch.save({k: v.half() if v.is_floating_point() else v for k, v in net.state_dict().items()}, file)
-    if args.save:
-        write(voicing.WEIGHTS, train(found))
-        catalog.keep_learned("shape_model", songs)
-        return print("wrote", voicing.WEIGHTS)
     losses = []
-    for k in range(FOLDS):
-        net = train([f for f in found if f[0] != k])
-        write(catalog.DATA / f"voicing-fold{k}.pt", net)  # for scoring the engine without having seen the artist
-        for _, x, held, w in (f for f in found if f[0] == k):
-            with torch.no_grad():
-                p = torch.sigmoid(net(torch.from_numpy(x))[:, 0]).numpy()
-            losses.append(((p > 0.5) == held) @ w / w.sum())
+    with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
+        for k in [None] if args.save else range(FOLDS):
+            artist = held_artist(songs, k)
+            rows = pool.starmap(look, [(s, options, artist) for s in songs], chunksize=1)
+            found = [f for f in rows if f]
+            print(f"fold {k}: {len(found)} songs, {sum(len(f[1]) for f in found)} pitches in chords", flush=True)
+            net = train([f for f in found if f[0] != k])
+            if args.save:
+                write(voicing.WEIGHTS, net)
+                catalog.keep_learned("shape_model", [s for s, row in zip(songs, rows) if row])
+                return print("wrote", voicing.WEIGHTS)
+            write(catalog.DATA / f"voicing-fold{k}.pt", net)
+            for _, x, held, w in (f for f in found if f[0] == k):
+                with torch.no_grad():
+                    p = torch.sigmoid(net(torch.from_numpy(x))[:, 0]).numpy()
+                losses.append(((p > 0.5) == held) @ w / w.sum())
     print(f"held or not, artists not learned from: {100 * np.mean(losses):.1f}% of the pitches right")
 
 

@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from benchmark import catalog
 from benchmark.admission import limits, passes
 from ..common.folds import FOLDS, fold
 
@@ -32,6 +33,10 @@ def load(name, folder=FOLDER):
         d = {k: f[k] for k in f.files}
     if folder == FOLDER and name not in limits.OUTSIDE:  # cut from our songs: only from those that have passed
         passes.demand(d["song"], f"{name}.npz")
+        artists = {s.id: s.artist for s in catalog.train_songs()}
+        if len(d["song"]) != len(d["pitch"]) or len(d["artist"]) != len(d["pitch"]) or any(
+                artists.get(s) != a for s, a in zip(d["song"], d["artist"])):
+            raise ValueError(f"{name}.npz: every clip needs the current train ID and artist")
     keep = d["n"] <= MOST if name == "guitarset" else np.ones(len(d["pitch"]), bool)
     d = {k: v[keep] if len(v) == len(keep) else v for k, v in d.items()}
     opens = d.get("tuning", d.get("open"))

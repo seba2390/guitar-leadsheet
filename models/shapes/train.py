@@ -2,11 +2,8 @@
 
     python -m models.shapes.train            train it and write leadsheet/data/shapes.pt
 
-The train songs only lend it how sure the engine is of right and wrong notes. They were tried for practice
-too: they are so few that it learned them by heart and did worse on other songs. So there is no five-fold check,
-and `benchmark.run --set tuning --opt tuning=tab` scores what is written here. Run it after models.common.synthtab,
-and after benchmark.run has heard the songs and models.notes has made its models; validation and test
-songs are never opened. It takes half an hour with a graphics card.
+The same network scores every fold. Even the confidence of a right or wrong note is simulated.
+Run it after models.common.synthtab. It takes about half an hour with a graphics card.
 """
 import argparse
 import multiprocessing
@@ -17,7 +14,6 @@ from benchmark import catalog
 from leadsheet.guitar import shapenet
 from leadsheet.notes import notechooser
 from ..common import synthtab
-from ..tuning import train as train_tuning
 
 STEPS, BATCH, PACE, WORKERS = 27000, 64, 6e-4, 12
 LONGEST, SHORTEST, FEWEST = 6.0, 0.35, 6    # seconds of a chord, and how many a guitar must have
@@ -212,23 +208,18 @@ def right(songs, heard, net, count=400):
 def main():
     import torch
 
-    from benchmark import run
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--steps", type=int, default=STEPS)
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
-    known = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
-    spawn = multiprocessing.get_context("spawn")
-    with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        ours = [s for s in pool.map(train_tuning._look, known, chunksize=1) if s]
-    heard = synthtab.Heard([(rows[:, 3], own, anyone) for s in ours for rows, own, anyone, _ in s["heard"]])
+    heard = synthtab.Heard()
     with multiprocessing.Pool(args.jobs) as pool:
         songs = [s for s in pool.imap(with_chords, synthtab.songs(), chunksize=50) if s]
     print(f"{len(songs)} songs, {sum(len(c) for s in songs for _, c in s[3])} chords", flush=True)
     apart = slice(None, None, 50)
     net = train([s for i, s in enumerate(songs) if i % 50], heard, args.steps).cpu()
     torch.save({k: v.half() for k, v in net.state_dict().items()}, shapenet.WEIGHTS)
-    catalog.keep_learned("shape_net", known)
+    catalog.keep_learned("shape_net", [])
     print(f"the whole shape right in songs it didn't practise on: {100 * right(songs[apart], heard, net):.1f}% of the chords; wrote",
           shapenet.WEIGHTS)
 
