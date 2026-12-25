@@ -15,6 +15,10 @@ picked on the same songs, so those numbers are a little flattering.
 | 25 Dec | + the stretch of the overtones measured on its own | 84.3 | | |
 | 25 Dec | + what a note's repeats in the song say | 84.5 | 54 / 23 | 66.1 |
 | 25 Dec | + the network trained evenly (`even`) | **84.7** | 52 / 20 | 66.7 |
+| 25 Dec | The same two networks, weighed by this module (`whole.py`) | 84.3 | 53 / 19 | 64.7 |
+
+The rows above the last were weighed by the scripts in `experiments/string_sound`. New runs are compared with the **84.3** of `whole.py`.
+Telling the weighing how unsure each network is over the whole song cost about half a point, so it no longer gets that.
 
 By place on the neck, before the placing: open to fret 7 85.0, frets 8 to 9 72.2, **fret 10 and up 50.7**. That is where the rest is lost.
 
@@ -27,6 +31,7 @@ By place on the neck, before the placing: open to fret 7 85.0, frets 8 to 9 72.2
 | inputs prepared (stretch, colour, repeats laid open) | 75.0 | 82.1 | 74.0 | 59.5 | 45.3 | 77.2 | Better for single notes only |
 | both | 74.1 | 82.8 | 64.5 | 57.4 | 53.5 | 76.2 | The two gains don't add up |
 | no songs at all, only GuitarSet and made-up notes | 64.0 | | | | | | Worse than guessing from the pitch (66.8): clean recordings don't carry over to a separated band |
+| `pilot-band`: no songs, but 45 practice songs over real bands | 63.2 | 68.7 | 60.5 | 53.2 | 47.3 | 63.8 | Practice songs carry over: fret 10 and up from 35.4 to 47.3 without one real song. Low frets lose, as 42% of the practice notes are high ones |
 | only from the pitch | 66.8 | | | | | | What habit alone gives |
 | a network of its own for one note alone | | | | | | 73.4 | One shared network is better (75.5 on the same clips) |
 | a network of its own for two notes | | | | | | | 69.7 against 73.4 |
