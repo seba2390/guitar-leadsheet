@@ -15,7 +15,7 @@
  ],
  "batch": 512,
  "from": "nothing",
- "why": "Same recipe as g48-5k using pre-drawn batches and FP32 CUDA graphs",
+ "why": "The clean list of songs, as fast48 before",
  "commit": "",
- "clips": 287295
+ "clips": 294529
 }

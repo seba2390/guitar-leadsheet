@@ -1,13 +1,21 @@
 {
+ "fast": true,
+ "bf16": false,
  "shares": {
-  "songs": 0.55,
+  "songs": 0.47,
+  "new": 0.08,
   "guitarset": 0.15,
   "made": 0.3
  },
  "evenly": true,
  "steps": 5000,
+ "size": [
+  48,
+  256
+ ],
+ "batch": 512,
  "from": "first",
- "why": "Each pitch as often from every string: does it hear the rare places better?",
- "commit": "99ba379",
- "clips": 279370
+ "why": "The clean list of songs, as even before",
+ "commit": "",
+ "clips": 294529
 }

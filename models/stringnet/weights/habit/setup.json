@@ -1,0 +1,22 @@
+{
+ "deaf": true,
+ "fast": false,
+ "bf16": false,
+ "shares": {
+  "songs": 0.47,
+  "new": 0.08,
+  "guitarset": 0.15,
+  "made": 0.3
+ },
+ "evenly": false,
+ "steps": 5000,
+ "size": [
+  48,
+  256
+ ],
+ "batch": 512,
+ "from": "nothing",
+ "why": "Only the pitch and the tuning, on the clean list of songs",
+ "commit": "",
+ "clips": 294529
+}

@@ -176,5 +176,14 @@ class Clues(unittest.TestCase):
         self.assertEqual(tuple(best), tuple(np.add(STANDARD, -1)))
 
 
+
+class Saving(unittest.TestCase):
+    def test_the_weights_come_apart_as_the_engine_reads_them(self):
+        from models.tuningnet import save
+        n = sum(tuningnet.CLUES.values())
+        counts = save.parted(np.arange(n + 2))
+        self.assertEqual((float(counts["judge"]), float(counts["usual"])), (0, n + 1))
+        self.assertEqual([x for name in tuningnet.CLUES for x in counts[name].tolist()], list(range(1, n + 1)))
+
 if __name__ == "__main__":
     unittest.main()

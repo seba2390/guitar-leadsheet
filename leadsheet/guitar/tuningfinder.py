@@ -223,9 +223,10 @@ def load(path=WEIGHTS):
     return own if "shown" in own else {**load(WEIGHTS), **own}
 
 
-def chances(rows, low, net):
-    """How likely each of GUITARS is."""
-    loud = loudness(rows, low) if low is not None and len(low[0]) > WINDOW + 1 else None
+def chances(rows, low, net, loud=None):
+    """How likely each of GUITARS is. `loud`: `loudness`, where it is known."""
+    if loud is None and low is not None and len(low[0]) > WINDOW + 1:
+        loud = loudness(rows, low)
     heard = rows if loud is None else whose(rows, loud, net)
     s = weigh(looks(heard, net), strings_heard(*lowest(rows, loud)), sort_of_song(rows), net)
     return np.exp(s - np.logaddexp.reduce(s))

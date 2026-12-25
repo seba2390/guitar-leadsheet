@@ -18,6 +18,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .. import DATA
+from ..device import anywhere
 from ..sound.separate import LOW_RATE
 from . import overtones, stringnet, tuningfinder
 from .tuning import STANDARD, Guitar
@@ -244,3 +245,107 @@ def judged(net, time, pitch, note, ear, ways):
             out.append(torch.cat([net(t.float(), p, n.float(), e.float(), there, some[None])[0][0]
                                   for some in torch.from_numpy(np.asarray(ways)).to(where).split(64)]).float().cpu().numpy())
     return np.array(out)
+
+
+# ---- a whole song
+
+SHORTLIST = 80          # tunings that the judge is asked about, those that everything else finds likeliest
+CLUES = {"chroma": 14, "low": 36}   # what else counts, and how many numbers it has for each tuning
+_PITCH = np.arange(LOW, HIGH)
+
+
+def by_pitch(values, pitches):
+    """values of the pitches LOW to HIGH at any pitches, 0 outside"""
+    i = np.asarray(pitches) - LOW
+    return np.where((i >= 0) & (i < len(_PITCH)), values[np.clip(i, 0, len(_PITCH) - 1)], 0.)
+
+
+def chroma(x):
+    """WAYS x 14: the twelve notes of the guitar's spectrum, octaves folded, counted from each tuning's lowest string; and how
+    loud the notes of the open strings are"""
+    lines, c = x.reshape(3, len(_PITCH), PER, -1)[0, :, 1], np.zeros(12)
+    np.add.at(c, _PITCH % 12, (10 ** (lines * 2)).mean(1))
+    c = c / c.sum() * 12
+    return np.array([[*c[(o[0] + np.arange(12)) % 12], c[o % 12].mean(), c[sorted(set((o % 12).tolist()))].mean()] for o in WAYS])
+
+
+def low_notes(heard):
+    """tunings x numbers, from what the low-note network hears: how loud the lowest string and what lies below it are"""
+    out = []
+    for kind in (0, 1):
+        for power in (1, 2, 4):
+            h = np.log1p(3000 * (heard[kind].astype(np.float32) ** power).mean(1))
+            at = lambda k: by_pitch(h, WAYS[:, 0] + k)
+            under = np.max([at(-k) for k in (1, 2, 3, 4, 5)], 0)
+            out += [at(0), under, at(0) - under, at(2) - at(0), at(1), by_pitch(h - np.convolve(h, np.ones(7) / 7, "same"), WAYS).mean(1)]
+    return np.stack(out, 1)
+
+
+@lru_cache(maxsize=2)
+def load(path=WEIGHTS):
+    """The listeners, each with its own low-note network, ear and judge, and how much everything counts."""
+    kept = torch.load(path, map_location="cpu", weights_only=True)
+
+    def net(made, state):
+        made.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in state.items()})
+        return made.eval()
+    listeners = [(net(LowNet(), one["low"]), net(Ear(told=False), one["ear"]), one["usual"].numpy(), net(Judge(*kept["size"]), one["judge"]))
+                 for one in kept["listeners"]]
+    return listeners, {k: v.numpy() for k, v in kept["counts"].items()}
+
+
+@torch.no_grad()
+def judge(rows, low, heard, x, faster, base, trained, where="cpu"):
+    """How likely each of WAYS is, as logarithms not yet adding up to one. `rows`, `low`: of `tuningfinder.table` and `signs`; `heard`:
+    `stringnet.pictures` of the notes; `x`: `spectrum`; `base`: what `tuningfinder` finds."""
+    listeners, counts = trained
+    pitch, use = rows[:, 2].astype(int), rows[:, 3] > LEAST
+    lows, judges = [], []
+    clips = {k: torch.from_numpy(np.asarray(heard[k])).to(where) for k in stringnet.CLIPS}
+    clips["midi"] = torch.from_numpy(pitch).to(where)
+    for hears, _, _, _ in listeners:
+        lows.append(hears.to(where).hears(x))
+    out = finder(base) + counts["usual"] * USUAL + chroma(x) @ counts["chroma"] + np.mean([low_notes(h) for h in lows], 0) @ counts["low"]
+    some = np.argsort(-out)[:SHORTLIST]
+    for (_, ear, usual, net), lowest in zip(listeners, lows):
+        said = beyond(ear.to(where).says(clips, torch.arange(len(pitch), device=where)).numpy(), usual)
+        note = about(rows[use], low[use], whose(lowest, rows, faster)[use])
+        judges.append(judged(net.to(where), rows[use, 0].astype(np.float32), pitch[use], note, said[use], WAYS[some]).mean(0))
+    result = np.full(len(WAYS), -np.inf)
+    result[some] = out[some] + np.mean(judges, 0) * counts["judge"]
+    return result
+
+
+def guitar(k):
+    """The k-th of WAYS"""
+    if k < KNOWN:
+        return tuningfinder.GUITARS[k][2]
+    return Guitar(tuple(int(p) for p in WAYS[k]), max(PLACES[(k - KNOWN) % len(PLACES)], 0))
+
+
+def find(notes, low, alone, sound, path=None, finder_path=None, tuned=None, capo=None, device=None):
+    """The Guitar, as `tuningfinder.find`, by listening. `alone`: the guitar's own recording as it was separated; `sound`: the
+    same at concert pitch. Without a band around the guitar, or with few notes, `tuningfinder` decides."""
+    import soundfile as sf
+    from scipy.signal import resample_poly
+    some = tuningfinder.possible(tuned, capo)
+    if low is None or alone is None or len(low[0]) <= tuningfinder.WINDOW + 1 or len(notes) < tuningfinder.FEW or not some or (tuned and capo is not None):
+        return tuningfinder.find(notes, low, finder_path, tuned, capo)
+    rows = tuningfinder.table(sorted(notes, key=lambda n: (n["start"], n["pitch"])))
+    loud = tuningfinder.loudness(rows, low)
+    signs = np.zeros((len(rows), 11), np.float32)
+    signs[tuningfinder.among(rows)] = tuningfinder.signs(rows, loud)
+    base = np.log(tuningfinder.chances(rows, low, tuningfinder.load(finder_path or tuningfinder.WEIGHTS), loud) + 1e-12)
+    side, bass, faster = low
+    own, rate = sf.read(alone, dtype="float32", always_2d=True)
+    x = spectrum((resample_poly(own.mean(1), LOW_RATE, rate), side, bass), faster)
+    own, rate = sf.read(sound, dtype="float32", always_2d=True)
+    if rate != overtones.RATE:
+        raise ValueError(f"Expected {overtones.RATE} Hz, got {rate}")
+    heard = stringnet.pictures(own.mean(1), rows[:, 0], rows[:, 1], rows[:, 2].astype(int))
+    says = anywhere(lambda where: judge(rows, signs, heard, x, faster, base, load(path or WEIGHTS), where), device)
+    if tuned is not None or capo is not None:  # among what the player's answer leaves
+        which, usual, guitars = zip(*some)
+        which = list(which)
+        return guitars[int((says[which] - USUAL[which] + np.log(usual)).argmax())]
+    return guitar(int(says.argmax()))

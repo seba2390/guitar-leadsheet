@@ -85,7 +85,7 @@ def predict(song, models, device):
     parts, ears, lows = {}, [], []
     for k, low, ear, usual, judges in folds:
         heard = low.hears(x).astype(np.float16)
-        parts.setdefault("lownet", []).append(lownet.signs(heard))
+        parts.setdefault("lownet", []).append(tuningnet.low_notes(heard))
         if ear:
             d["fold"] = k
             d["ear"] = tuningnet.beyond(np.log(np.maximum(vote.heard(ear, d, device), 1e-6)), usual)

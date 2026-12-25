@@ -31,6 +31,16 @@ class Voicing(unittest.TestCase):
         self.assertTrue(ask[2, high_e])   # not heard there, but in the first C
         self.assertFalse(ask[1, 48 - voicing.LOW])  # G has no low C, here or elsewhere
 
+    def test_a_string_below_all_that_is_looked_at(self):
+        """a guitar in C: the first frets of its lowest string are below the lowest pitch"""
+        frets = [np.full((6, 21), .1) for _ in self.segs]
+        for f in frets:
+            f[0, 1 + 5] = .9     # the lowest string, fifth fret
+        opens = (voicing.LOW - 4, 41, 48, 53, 60, 65)
+        x, _ = voicing.clues([{**s, "shape": (0, *s["shape"][1:])} for s in self.segs], self.notes, self.guitar, frets, opens)
+        heard = next(k for k in range(x.shape[2]) if np.allclose(x[:, 1, k], .9))
+        self.assertTrue(np.allclose(x[:, 0, heard], .1))
+
     def test_a_plain_strum_is_read_as_it_is(self):
         faint = [{**n, "conf": 0.9} for n in self.notes]
         for n in self.notes:

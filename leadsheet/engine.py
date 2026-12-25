@@ -103,6 +103,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     separated = Path(guitar).resolve() != Path(mix).resolve()
     cents = options.get("cents")
     low, alone = (separate.low_end(guitar), separate.alone(guitar)) if separated else (None, None)
+    apart = alone  # as it was separated, before any retuning
     mix, guitar, out, slower, cents = pitch.in_tune(mix, guitar, out, None if cents is None else int(cents))
     if alone is not None and slower != 1.0:
         alone = pitch.retune(alone, out / "alone.wav", cents)
@@ -187,7 +188,12 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = [s for s in segs if s["root"] is not None]
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
-    held = tuningfinder.find(for_tuning, low and (*low, slower), options.get("tuning_model"), *tuning.asked(options))
+    deep, asked = low and (*low, slower), tuning.asked(options)
+    if options.get("tuning_ear") == "off":
+        held = tuningfinder.find(for_tuning, deep, options.get("tuning_model"), *asked)
+    else:
+        from .guitar import tuningnet
+        held = tuningnet.find(for_tuning, deep, apart, alone or guitar, options.get("tuning_ear"), options.get("tuning_model"), *asked, options.get("nn_device"))
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}

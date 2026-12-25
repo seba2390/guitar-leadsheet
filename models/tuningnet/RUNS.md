@@ -130,3 +130,20 @@ does not establish that one architecture will keep winning on new recordings.
 Use the single `hears2` judge as the next comparison point. The larger five-judge model tied it on
 these measures. With the histogram recipe instead, `big2` lost 3.9 points on exact standard voicings,
 1.7 on correct string and fret and 1.7 on exact voicing across tunings. The app still uses the original finder.
+
+## On the clean list, 25 December 2026, night: in the app
+
+43 songs with bad tabs left the benchmark and 25 came, so everything was trained anew: the low-note network, the ear and the judge,
+from 150 train songs (121 before, 29 of which are gone). The judge is `big2`: `--ear blindlong --size 256 5 --steps 5000 --batch 32 --real 4 --drop .15`.
+With the older weights all judges gave the same on the clean songs (62 to 66 of 99), so the one that was surest of the right tuning was kept.
+
+| | Train, five-fold (150) | Validation (42) | Right one among the first two, validation | Surer than the finder, validation |
+|---|---:|---:|---:|---:|
+| The finder alone | 90 | 30 | 36 | |
+| + `big2`, chromagram | 97 | 32 | 36 | +0.25 |
+| + `big2`, chromagram, low-note signs | **107** | 31 | 38 | **+0.28** |
+
+The last is what `find` in `leadsheet/guitar/tuningnet.py` does. By kind, train songs: standard 66 of 75 (finder 65), capo 19 of 26 (8),
+lower 14 of 23 (13), drop 6 of 12 (4), open 2 of 6 (0), tunings on no list 0 of 8. Open tunings are what is left: few songs have one.
+
+The engine tries the judge only on the 80 tunings the rest holds likeliest; on 30 songs it chose the same as all tunings did.

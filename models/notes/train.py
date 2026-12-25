@@ -41,7 +41,7 @@ def look(song):
         seen, real = [], notechooser.choose
         notechooser.choose = lambda *heard, **_: seen.append(heard) or []
         try:
-            run.analyze(song.id, {"key": "rules", "second": second, "hand_model": "none", "voicing": "library"})
+            run.analyze(song.id, {"key": "rules", "tuning_ear": "off", "second": second, "hand_model": "none", "voicing": "library"})
         finally:
             notechooser.choose = real
         net, heard, others, beats, places, alone, *_ = seen[0]

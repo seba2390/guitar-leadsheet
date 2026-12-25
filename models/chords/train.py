@@ -69,7 +69,7 @@ def look(song):
 
     chordnamer.hear, chordnamer.name = hear, name
     try:
-        meta = run.analyze(song.id, {"key": "rules", "notes": "merged"})["meta"]
+        meta = run.analyze(song.id, {"key": "rules", "tuning_ear": "off", "notes": "merged"})["meta"]
     finally:
         chordnamer.hear, chordnamer.name = real
     if abs(meta["cents_off"]) >= pitch.MIN_CENTS:  # back to the recording's own clock

@@ -8,6 +8,7 @@ import numpy as np
 
 from leadsheet.guitar import stretch
 from leadsheet.guitar.tuning import STANDARD
+from leadsheet.guitar.tuningnet import by_pitch, chroma
 from ..common.folds import FOLDS
 from ..stringnet import data
 from . import rules, vote, ways
@@ -16,12 +17,6 @@ from .spectra import FOLDER, HIGHEST, LOWEST, PER
 OPENS = WAYS = ways.WAYS
 PITCH = np.arange(LOWEST, HIGHEST)
 SURE = .4
-
-
-def by_pitch(values, pitches):
-    """values of PITCH at any pitches, 0 outside"""
-    i = np.asarray(pitches) - LOWEST
-    return np.where((i >= 0) & (i < len(PITCH)), values[np.clip(i, 0, len(PITCH) - 1)], 0.)
 
 
 def peaks(x):
@@ -135,15 +130,6 @@ def inharmonic(pitch, x, sharp, usual, near):
         tilt = own.argmax(1)
         out.append([value((y * usual).sum(2) / stretch.KEPT), value(fit), -np.abs(np.diff(tilt[:4]) - np.diff(usual.argmax(1)[:4])).mean(), own.max(1).mean()])
     return np.array(out)
-
-
-def chroma(x):
-    """the twelve notes, octaves folded, counted from each tuning's lowest string"""
-    lines = x.reshape(3, len(PITCH), PER, -1)[0, :, 1]
-    c = np.zeros(12)
-    np.add.at(c, PITCH % 12, (10 ** (lines * 2)).mean(1))
-    c = c / c.sum() * 12
-    return np.array([[*c[(o[0] + np.arange(12)) % 12], c[o % 12].mean(), c[sorted(set((o % 12).tolist()))].mean()] for o in OPENS])
 
 
 def of_song(job):

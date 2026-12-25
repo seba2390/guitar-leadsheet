@@ -1,7 +1,7 @@
 """Train the app's fingering model (leadsheet/guitar/fingering.py) on SynthTab's tabs, then on the tabs and recordings of the train songs.
 
     python -m models.fingering.train            five-fold check, by artist: how often is the string right?
-    python -m models.fingering.train --save     train on all of them and write leadsheet/data/fingering.pt
+    python -m models.fingering.train --save     the same, and train on all of them and write leadsheet/data/fingering.pt
 
 It first learns how guitarists play from SynthTab's guitars, without any sound. What the model gets in the
 app is not one guitarist's notes: two thirds are other players' or wrong. So part of what it then learns from
@@ -9,10 +9,12 @@ is the engine's own notes of the recordings, with and without MuScriptor's help,
 them; the rest is the tabs' guitars with the tab's other players mixed in, notes left out and false ones added,
 each with the sound of a real note of that pitch on that string.
 Run it after models.common.synthtab, and after benchmark.run has heard the songs and models.notes has made its five
-models; validation and test songs are never opened. It takes ten minutes with a graphics card.
+models; validation and test songs are never opened. It takes ten minutes with a graphics card,
+less with --at-once 6 when there is room on it.
 """
 import argparse
 import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -175,7 +177,8 @@ def train(songs, recordings=(), before=None, steps=0, batch=0, pace=0.0, seed=0)
         net.load_state_dict(before)
     best = torch.optim.AdamW(net.parameters(), pace, weight_decay=1e-2)
     speed = torch.optim.lr_scheduler.OneCycleLR(best, pace, total_steps=steps, pct_start=0.1)
-    batches = iter(torch.utils.data.DataLoader(Practice(), batch_size=None, num_workers=WORKERS, prefetch_factor=4))
+    batches = iter(torch.utils.data.DataLoader(Practice(), batch_size=None, num_workers=WORKERS, prefetch_factor=4,
+                                                   multiprocessing_context="fork"))
     for _ in range(steps):
         whole, real, want = (x.to(device) for x in next(batches))
         loss = torch.nn.functional.cross_entropy(net(whole, real).reshape(-1, 6), want.reshape(-1), ignore_index=NOBODY)
@@ -202,33 +205,46 @@ def _heard(job):
         print(f"!! {song.id}: {e!r}"[:200], flush=True)
 
 
-def main():
-    import torch
+def _first():
+    return train(synthtab.songs(), **FIRST).state_dict()
 
+
+def _then(job):
+    """The network without fold `k`, written, and how it does on that fold's recordings; with no `k` the app's."""
+    import torch
+    k, songs, recordings, first = job
+    if k is None:
+        torch.save({k: v.half() for k, v in train(songs, recordings, first, **THEN).state_dict().items()}, fingering.WEIGHTS)
+        return []
+    net = train([s for s in songs if s[0] != k], [r for r in recordings if r[0] != k], first, **THEN, seed=k)
+    torch.save(net.state_dict(), catalog.DATA / f"strings-fold{k}.pt")  # for scoring the engine without having seen the artist
+    net = net.to("cuda" if torch.cuda.is_available() else "cpu")
+    return [right(net, r) for r in recordings if r[0] == k]
+
+
+def main():
     from benchmark import run
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
+    ap.add_argument("--at-once", type=int, default=1, metavar="N", help="networks trained side by side, some 2 GB of graphics memory each")
     args = ap.parse_args()
     known = [s for s in catalog.train_songs() if catalog.tab_of(s.id)]
     spawn = multiprocessing.get_context("spawn")
-    with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
-        songs = [p for p in pool.map(parts, known) if p[1]]
-        jobs = [(s, second) for second in ("on", "off") for s in known if (run.RUNS / s.id / "timing.npz").exists()]
-        recordings = [r for r in pool.map(_heard, jobs, chunksize=1) if r]
-        print(f"{len(songs)} tabs, {len(recordings)} recordings", flush=True)
-    first = train(synthtab.songs(), **FIRST).state_dict()
-    if args.save:
-        torch.save({k: v.half() for k, v in train(songs, recordings, first, **THEN).state_dict().items()}, fingering.WEIGHTS)
-        catalog.keep_learned("hand_model", known)
-        return print("wrote", fingering.WEIGHTS)
-    scores = []
-    for k in range(FOLDS):
-        net = train([s for s in songs if s[0] != k], [r for r in recordings if r[0] != k], first, **THEN, seed=k)
-        torch.save(net.state_dict(), catalog.DATA / f"strings-fold{k}.pt")  # for scoring the engine without having seen the artist
-        scores += [right(net, r) for r in recordings if r[0] == k]
-        print(f"part {k + 1} of {FOLDS} done", flush=True)
+    # not a Pool: these start processes of their own
+    with ProcessPoolExecutor(args.at_once, mp_context=spawn) as nets:
+        first = nets.submit(_first)
+        with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
+            songs = [p for p in pool.map(parts, known) if p[1]]
+            jobs = [(s, second) for second in ("on", "off") for s in known if (run.RUNS / s.id / "timing.npz").exists()]
+            recordings = [r for r in pool.map(_heard, jobs, chunksize=1) if r]
+            print(f"{len(songs)} tabs, {len(recordings)} recordings", flush=True)
+        folds = [*range(FOLDS), *([None] if args.save else [])]
+        scores = sum(nets.map(_then, [(k, songs, recordings, first.result()) for k in folds]), [])
     print(f"right string, artists not trained on: {100 * np.mean(scores):.1f}% of the main guitar's notes ({len(scores)} recordings)")
+    if args.save:
+        catalog.keep_learned("hand_model", known)
+        print("wrote", fingering.WEIGHTS)
 
 
 if __name__ == "__main__":

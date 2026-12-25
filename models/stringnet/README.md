@@ -33,7 +33,7 @@ All clips lie in `models/stringnet/data/`, which is local and never committed: t
 
 The **trained networks** are in `weights/`, a folder for each run with its settings: `fold0.pt` to `fold4.pt` never heard a fifth of the
 artists, `net.pt` is a single one that heard no songs. `first` is what the others start from, `today` and `even` are the reference pair, and
-`habit` only knows the pitches. Commit the runs that are the best, or that others start from; not every try.
+`habit` only knows the pitches (`train habit --deaf --from nothing`). Commit the runs that are the best, or that others start from; not every try.
 
 ## Training
 

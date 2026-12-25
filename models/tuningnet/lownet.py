@@ -13,11 +13,10 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from leadsheet.guitar import tuningfinder
-from leadsheet.guitar.tuningnet import LowNet
+from leadsheet.guitar.tuningnet import LowNet, low_notes
 from ..common.folds import FOLDS
 from ..stringnet import data
-from . import clues, vote
+from . import clues, vote, ways
 from .spectra import FOLDER, LOWEST, PER
 
 RUNS = Path(__file__).with_name("weights") / "lownet"
@@ -82,18 +81,6 @@ def learn(fold, steps, where="cuda"):
     np.savez(RUNS / f"fold{fold}.npz", **made)
 
 
-def signs(heard):
-    """tunings x numbers, from pitches x moments of chances"""
-    out = []
-    for kind in (0, 1):
-        for power in (1, 2, 4):
-            h = np.log1p(3000 * (heard[kind].astype(np.float32) ** power).mean(1))
-            at = lambda k: clues.by_pitch(h, vote.OPENS[:, 0] + k)
-            under = np.max([at(-k) for k in (1, 2, 3, 4, 5)], 0)
-            out += [at(0), under, at(0) - under, at(2) - at(0), at(1), clues.by_pitch(h - np.convolve(h, np.ones(7) / 7, "same"), vote.OPENS).mean(1)]
-    return np.stack(out, 1)
-
-
 def area(says, right):
     rank = np.argsort(np.argsort(says, kind="stable")) + 1.
     n, m = right.sum(), (~right).sum()
@@ -120,10 +107,10 @@ def score():
             old_says.append(area(rows[low, 3], r))
             new_says.append(area(chance, r))
     print(f"low notes, the guitar's above the others': by the engine {100 * np.mean(old_says):.1f}%, by this network {100 * np.mean(new_says):.1f}% ({len(right)} songs)")
-    x = np.array([signs(made[d["id"]]) for d in songs])
+    x = np.array([low_notes(made[d["id"]]) for d in songs])
     np.savez(data.FOLDER / "tuning-lownet.npz", ids=[d["id"] for d in songs], x=x)
     truth, kinds = [tuple(d["opens"]) for d in songs], np.array([kind(d["opens"]) for d in songs])
-    usually, old = np.repeat(np.log(tuningfinder.USUAL)[None], len(songs), 0), np.array([d["finder"] for d in songs])
+    usually, old = np.repeat(ways.USUAL[None], len(songs), 0), np.array([ways.finder(d["finder"]) for d in songs])
     clues.tell("the network's low notes, alone", x, songs, usually, truth, kinds)
     before = clues.tell("today's finder", None, songs, old, truth, kinds)
     clues.tell("+ the network's low notes", x, songs, old, truth, kinds, before)

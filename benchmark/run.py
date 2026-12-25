@@ -25,6 +25,7 @@ from models.key.train import unseen as unseen_key
 from models.notes.train import unseen as unseen_notes
 from models.stringnet.found import unseen as unseen_sound
 from models.tuning.train import unseen as unseen_tuning
+from models.tuningnet.ways import unseen as unseen_ear
 from models.voicing.train import unseen as unseen_voicing
 from . import align, catalog, recordings, score, tabs
 from .scores import METRICS
@@ -89,7 +90,7 @@ def unseen(artist):
     return {"hand_model": unseen_fingering(artist), "key_weights": unseen_key(artist),
             "chord_model": unseen_chords(artist), "shape_model": unseen_voicing(artist),
             "tuning_model": unseen_tuning(artist), "note_model": unseen_notes(artist),
-            "string_model": unseen_sound(artist)}
+            "string_model": unseen_sound(artist), "tuning_ear": unseen_ear(artist)}
 
 
 def models(song):

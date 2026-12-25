@@ -104,15 +104,19 @@ def main():
     parser.add_argument("--runs", nargs="+", required=True)
     parser.add_argument("--export", type=Path)
     parser.add_argument("--prepare", action="store_true", help="prepare just the completed songs in the current benchmark cache")
+    parser.add_argument("--gpu", action="store_true", help="the engine's networks on the graphics card")
     args = parser.parse_args()
-    os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    if not args.gpu:
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
     CACHE.mkdir(parents=True, exist_ok=True)
     links, known = recordings.links(), whole.known()
-    songs = [s for s in catalog.train_songs() if s.id in known and links.get(s.id, {}).get("confidence") == "confirmed"]
-    if len(songs) != len(known) or not songs:
-        raise ValueError("Check the confirmed train set")
+    songs = [s for s in catalog.train_songs() if links.get(s.id, {}).get("confidence") == "confirmed"]
     if args.prepare:
         songs = [s for s in songs if list((run.RUNS / s.id).rglob("feat_chords.npz"))]
+    else:
+        songs = [s for s in songs if s.id in known]
+        if len(songs) != len(known) or not songs:
+            raise ValueError("Check the confirmed train set")
     with get_context("spawn").Pool(args.jobs, run._start, (get_context("spawn").Semaphore(1),)) as pool:
         for i, _ in enumerate(pool.imap_unordered(material, songs)):
             if (i + 1) % 10 == 0:

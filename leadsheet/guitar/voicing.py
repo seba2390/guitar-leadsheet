@@ -87,11 +87,12 @@ def clues(segs, notes, guitar, frets=None, strings=STANDARD):
     for i, s in enumerate(segs):
         for k, fret in enumerate(s["shape"]):
             at = strings[k] - LOW
-            if fret is not None and at + fret < size[1]:
+            if fret is not None and 0 <= at + fret < size[1]:
                 first[i, at + fret] = 1.0
             if frets is not None:
-                p = frets[i][k][1:size[1] - at + 1]
-                on_string[i, at:at + len(p)] = np.maximum(on_string[i, at:at + len(p)], p)
+                under = max(-at, 0)  # frets of a string tuned very low, whose notes are below LOW
+                p = frets[i][k][1 + under:size[1] - at + 1]
+                on_string[i, at + under:at + under + len(p)] = np.maximum(on_string[i, at + under:at + under + len(p)], p)
 
     root = np.array([s["root"] for s in segs])
     step = (PITCHES[None] - root[:, None]) % 12

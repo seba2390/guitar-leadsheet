@@ -1,12 +1,13 @@
 # The tuning network
 
-How the guitar is tuned, and where the capo is. A wrong tuning puts nearly every note on the wrong fret, and today's finder
-(`leadsheet/guitar/tuningfinder.py`) is wrong for about two songs in five. This module **listens**, and tries every tuning on.
-It is being built: the app doesn't use it yet. [RUNS.md](RUNS.md) has what every try gave.
+How the guitar is tuned, and where the capo is. A wrong tuning puts nearly every note on the wrong fret, and the finder that
+only knows the notes (`leadsheet/guitar/tuningfinder.py`) is wrong for about two songs in five. This module **listens**, and tries
+every tuning on. The app asks both. [RUNS.md](RUNS.md) has what every try gave.
 
 ## How it works
 
-The networks themselves are in `leadsheet/guitar/tuningnet.py`; here they are trained.
+The networks themselves, and `find`, which the engine calls, are in `leadsheet/guitar/tuningnet.py`; here they are trained. Without
+a band around the guitar, or with few notes, the engine leaves the tuning to the finder alone.
 
 1. **The low-note network** (`lownet.py`) looks at the raw spectrum (a constant-Q transform) of the guitar, of what is left without
    the bass, and of the bass, and says of every pitch whether the guitar plays it. Low notes tell a tuning best, and are most often the bass's.
@@ -30,14 +31,15 @@ python -m models.tuningnet.realtabs FOLDER                  # guitar parts of re
 python -m models.tuningnet.practice --jobs 60               # --real: only the passages of real tabs
 python -m models.tuningnet.train NAME --ear EAR --fold K    # then: --score
 python -m models.tuningnet.combine NAME+chromagram+histogram
+python -m models.tuningnet.save NAME                        # the app's network, and those that score the train songs
 ```
 
 Everything is five-fold by artist: no network is scored on an artist it, or what it learned from, has heard.
 
 ## Repeating the tuning comparison
 
-Finish every fold before scoring. Each worker keeps roughly 10 GiB of practice notes on the GPU
-in addition to the network and its activations. Two or three folds at a time worked on a 95 GiB GPU.
+Finish every fold before scoring. Each worker keeps roughly 10 GiB of practice notes in main memory
+and some 11 GiB of network and activations on the GPU, so five folds at a time fit a 95 GiB GPU.
 Check the exit status of each worker. Scoring checks the held-out song IDs and predictions in each fold.
 
 For `hears2` and `hard3`, use the same `--ear blindlong --drop .15 --steps 3000 --batch 48 --real 6`.

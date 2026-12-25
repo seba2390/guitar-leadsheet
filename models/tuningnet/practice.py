@@ -130,7 +130,7 @@ class Passages:
         self.weight = (weight / torch.bincount(self.kinds, minlength=len(weight)).clamp(min=1))[self.kinds]
         self.opens = torch.tensor(STANDARD, device=where) + self.steps[self.kinds]
         if fold is None:
-            self.notes = practice.to(where)
+            self.notes = practice                 # 10 GiB: they stay in main memory, so that five folds fit one card
         else:
             with np.load(REAL) as f:
                 notes, at, opens, folds = (f[k] for k in ("notes", "at", "opens", "folds"))
@@ -139,10 +139,7 @@ class Passages:
             real = torch.from_numpy(count[which.ravel()] ** -.6 * (folds != fold)).to(where).float()   # rare tunings more than their share
             self.weight = torch.cat((self.weight / self.weight.sum() * (1 - TABS), real / real.sum() * TABS))
             self.at = torch.cat((self.at, self.at[-1] + torch.from_numpy(at[1:]).to(where)))
-            # Concatenating on the GPU briefly costs another 10 GiB per fold.
-            self.notes = torch.empty((len(practice) + len(notes), practice.size(1)), dtype=practice.dtype, device=where)
-            self.notes[:len(practice)].copy_(practice)
-            self.notes[len(practice):].copy_(torch.from_numpy(notes))
+            self.notes = torch.cat((practice, torch.from_numpy(notes).to(practice.dtype)))
             self.opens = torch.cat((self.opens, torch.from_numpy(opens).to(where)))
 
     def draw(self, b):
@@ -152,7 +149,7 @@ class Passages:
         start = (torch.rand(b, device=self.where) * (long - LENGTH).clamp(min=0)).long()
         i = start[:, None] + torch.arange(LENGTH, device=self.where)
         there = i < long[:, None]
-        rows = self.notes[first[:, None] + torch.where(there, i, 0)]
+        rows = self.notes[(first[:, None] + torch.where(there, i, 0)).cpu()].to(self.where)
         opens = self.opens[which]
         pitch, string = rows[..., 2].long(), rows[..., 4].long()
         fret = pitch - opens.gather(1, string.clamp(min=0))

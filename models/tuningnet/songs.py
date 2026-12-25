@@ -34,7 +34,7 @@ def measured(song):
         raise Enough
     usual, tuningfinder.find = tuningfinder.find, find
     try:
-        run.analyze(song.id, {k: str(m) for k, m in run.models(song).items()})
+        run.analyze(song.id, {**{k: str(m) for k, m in run.models(song).items()}, "tuning_ear": "off"})
     except Enough:
         pass
     finally:

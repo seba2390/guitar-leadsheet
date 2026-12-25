@@ -109,12 +109,15 @@ def main():
     ask.add_argument("--size", type=int, nargs=2, default=[48, 256], metavar=("CHANNELS", "HIDDEN"), help="of the network")
     ask.add_argument("--batch", type=int, default=128, help="clips in a step")
     ask.add_argument("--why", default="")
+    ask.add_argument("--deaf", action="store_true", help="only the pitch and the tuning: what habit alone gives (the run `habit`)")
     ask.add_argument("--show", action="store_true")
     a = ask.parse_args()
     if a.show or not a.name:
         return show()
     if (a.fast or a.bf16) and not a.gpu:
         ask.error("--fast and --bf16 need --gpu")
+    if a.deaf and (a.fast or a.start != "nothing"):
+        ask.error("--deaf goes with --from nothing and without --fast")
     if not a.gpu:
         os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
     import torch
@@ -127,7 +130,7 @@ def main():
     into.mkdir(parents=True, exist_ok=True)
     where = "cuda" if a.gpu else "cpu"
     mix.notes = {k: v.to(where) for k, v in mix.notes.items()}
-    setup = {"fast": a.fast, "bf16": a.bf16, "shares": shares, "evenly": a.evenly, "steps": a.steps, "size": a.size, "batch": a.batch, "from": "nothing" if a.first else a.start, "why": a.why, "commit": commit(),
+    setup = {"deaf": a.deaf, "fast": a.fast, "bf16": a.bf16, "shares": shares, "evenly": a.evenly, "steps": a.steps, "size": a.size, "batch": a.batch, "from": "nothing" if a.first else a.start, "why": a.why, "commit": commit(),
              "clips": int(sum(len(mix.at[k]) for k in shares))}
     (into / "setup.json").write_text(json.dumps(setup, indent=1) + "\n")
     for k in [None] if a.first else a.folds:
@@ -135,7 +138,7 @@ def main():
         if out.with_suffix(".npy").exists():
             continue
         torch.manual_seed(k or 0)
-        net = model.StringNet(channels=a.size[0], hidden=a.size[1])
+        net = model.StringNet(not a.deaf, channels=a.size[0], hidden=a.size[1])
         if setup["from"] != "nothing":
             net.load_state_dict(torch.load(RUNS / a.start / "net.pt"))
         net = model.fit(mix.notes, mix.weights(-1 if a.first else k), net, a.steps, size=a.batch, seed=k or 0, where=where,
