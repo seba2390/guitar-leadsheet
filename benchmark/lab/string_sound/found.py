@@ -28,7 +28,7 @@ def one(sid):
     if f.exists(): return sid,"there"
     t=time.time()
     try:
-        song=next(s for s in catalog.load() if s.id==sid); tab,fit,tight=run.lined_up(sid); main=tabs.main_guitar(tab)
+        song=next(s for s in catalog.load() if s.id==sid); (run.RUNS/sid).mkdir(parents=True,exist_ok=True); tab,fit,tight=run.lined_up(sid); main=tabs.main_guitar(tab)
         if tight<score.TIGHT or main is None or len(main.tuning)!=6: return sid,f"no use: tight {tight:.2f}"
         got={}; real,listen=engine._string_costs,engine.listen
         def costs(notes,frets,options,strings):
