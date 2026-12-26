@@ -105,6 +105,39 @@ from 23 to 26 of 41 (95% artist interval for the change -2.5 to +18.4
 points), while validation went from 7 to 6 of 8. Validation string and fret
 stayed at 49.2. This did not clear the regression check.
 
+### Can the final tab pick the diagrams?
+
+`python -m experiments.expanded.diagrams before92` takes the shape network's
+64 candidates on the 27 eligible train songs. Instead of the voicing model
+and cross-song-segment votes, add eight times the overlap with the final
+transcription to the log score. Count held notes more than passing ones.
+This tests whether the string listener's final placements help the diagrams.
+
+| Train only (%) | Exact shape | Exact voicing (10 songs) | Voicing pitches |
+|---|---:|---:|---:|
+| Original, CPU rerun | 14.47 | 33.21 | 63.26 |
+| Shape network alone | 13.95 | 31.72 | 62.84 |
+| With pitch support | 13.76 | 31.83 | 63.16 |
+| With string and pitch support on the same note | 14.15 | 33.03 | 62.71 |
+| Mean of the two cues | 13.99 | 32.61 | 62.94 |
+
+Drop all four: none improved even the train averages. No validation run.
+
+### Expanded inputs and training diagnostics
+
+The 41 whole train guitars have 67,275 notes and the 102 passage guitars
+39,164. Only 5.3% of passage notes are at fret ten or higher versus 9.8%
+on whole songs. The rebuilt set has 20,799 real clips from 137 lessons,
+including 10,355 clips from 99 passage guitars. All 1,600 new practice
+mixes together gave 163,476 clips; 38% are at fret ten or higher.
+
+These are **not engine benchmarks**. On held-out real clips, the pitch-only
+listener averaged 71.5%, the audio listener 74.8% and the equally sampled
+listener 73.4%. At fret ten and above they scored 32.3%, 42.5% and 39.5%.
+On 36 aligned train recordings, the tuning judge alone got 12 right; the
+finder alone and the judge-score combination each got 21. This is not the
+packaged tuning listener's end-to-end result.
+
 ### Recipe
 
 Use a separate workspace for the fit, with the checked benchmark feature
