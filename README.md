@@ -33,13 +33,13 @@ You can also play the result in the app: the recording, or a guitar playing the 
   - Debian, Ubuntu 24.04 or newer:
 
     ```bash
-    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.7/leadsheet_0.1.7-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.7-1_$(dpkg --print-architecture).deb
+    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.8/leadsheet_0.1.8-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.8-1_$(dpkg --print-architecture).deb
     ```
 
   - Fedora and other RPM-based systems:
 
     ```bash
-    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.7/leadsheet-0.1.7-1.$(uname -m).rpm
+    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.8/leadsheet-0.1.8-1.$(uname -m).rpm
     ```
 
   - Any other distribution (installs for your user only, no root, and adds "Leadsheet" to your
@@ -47,7 +47,7 @@ You can also play the result in the app: the recording, or a guitar playing the 
     and a C compiler):
 
     ```bash
-    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.7/leadsheet-v0.1.7-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.7-linux-$(uname -m)/install.sh
+    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.8/leadsheet-v0.1.8-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.8-linux-$(uname -m)/install.sh
     ```
 
   Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).
@@ -56,9 +56,11 @@ The first time you open it, Leadsheet downloads its models (about 1.6 GB on disk
 
 ## How good is it?
 
+**0.1.8 on 43 held-out songs:** Leadsheet got the sounding tuning right on 25 songs (58.1%) and the capo on 36 (83.7%). On 35 songs with enough matched notes, it put 53.3% of those notes on the right string and fret. Check the tuning before relying on the tab.
+
 ![Scores on the same 43 train and validation songs](benchmark/progress.svg)
 
-The 0.1.8 candidate and both older engines heard the same recordings. We turned off 0.1.3's tempo chooser because it may have learned from the same artists. The 0.1.7 models learned from some material that later failed our checks. These are development scores, not a test on unseen songs.
+The chart compares versions on **43 different songs** used for development. We turned off 0.1.3's tempo chooser because it may have learned from the same artists. The 0.1.7 models learned from some material that later failed our checks.
 
 <details>
 <summary>What each score means</summary>
