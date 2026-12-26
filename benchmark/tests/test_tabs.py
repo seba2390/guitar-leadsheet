@@ -10,7 +10,8 @@ from pathlib import Path
 from .. import catalog, intake, recordings, tabs
 
 
-def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64", minor=False, sharps=0, track="Guitar"):
+def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64", minor=False, sharps=0, track="Guitar",
+       pickup=False):
     """Write a small .gp. A bar: (time, extra xml, chord id or None, [(rhythm id, midi, string, fret, tie)])."""
     masters, bar_xml, voices, beats, notes = [], [], [], [], []
     for i, (time, extra, chord, played) in enumerate(bars):
@@ -36,7 +37,8 @@ def gp(path, bars, tempos=("0 0 60 2 false",), capo=0, tuning="40 45 50 55 59 64
                     enumerate([("G", "G", '<Degree interval="Third" alteration="Major" omitted="false"/>' + fifth),
                                ("Em7", "E", '<Degree interval="Seventh" alteration="Minor" omitted="false"/>' + fifth),
                                ("C/G", "G", '<Degree interval="Third" alteration="Major" omitted="false"/>' + fifth)]))
-    xml = (f"<GPIF><Score><Title>T</Title><Artist>A</Artist><Album/></Score><MasterTrack><Automations>{marks}"
+    anacrusis = "<Anacrusis/>" if pickup else ""
+    xml = (f"<GPIF><Score><Title>T</Title><Artist>A</Artist><Album/></Score><MasterTrack>{anacrusis}<Automations>{marks}"
            f"</Automations></MasterTrack><Tracks><Track id='0'><Name>{track}</Name><Property name='CapoFret'><Fret>{capo}"
            f"</Fret></Property><Property name='Tuning'><Pitches>{tuning}</Pitches></Property><Items>{items}</Items>"
            f"</Track></Tracks><MasterBars>{''.join(masters)}</MasterBars><Bars>{''.join(bar_xml)}</Bars>"
@@ -84,6 +86,13 @@ class Tabs(unittest.TestCase):
         self.assertEqual([round(b.end, 3) for b in t.bars], [4.0, 7.0, 9.0])
         glide = self.read([("4/4", "", 0, [G]), ("4/4", "", 0, [G])], ["0 0 60 2 true", "1 0 120 2 false"])
         self.assertAlmostEqual(glide.bars[0].end, 2.7726, 3)  # 4 ln 2
+
+    def test_pickup_moves_notes_and_tempo_but_not_meter(self):
+        bars = [("4/4", "", 0, [(1, 55, 3, 0, False)]), ("4/4", "", 1, [G])]
+        t = self.read(bars, ["0 0 60 2 false", "1 0 120 2 false"], pickup=True)
+        self.assertEqual(t.bars[0].meter, "4/4")
+        self.assertEqual((t.tracks[0].notes[1].start, t.chords[1][0], t.duration), (2, 2, 4))
+        self.assertEqual(self.read(bars).bars[1].start, 4)
 
     def test_chords_sound_a_capo_higher(self):
         bars = [("4/4", "", 0, [(0, 57, 3, 0, False)]), ("4/4", "", 1, [(0, 54, 2, 2, False)]),

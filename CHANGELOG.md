@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Benchmark**: Guitar Pro tabs with a marked pickup no longer start the first full bar late.
+
 ## [0.1.8] - 2026-12-26
 
 - **Release test**: on 43 held-out songs, Leadsheet got the sounding tuning right on 25 (58.1%) and capo on 36 (83.7%). On 35 eligible songs, the note F-score was 69.0% and 53.3% of matched notes were on the right string and fret. Tuning was less reliable here than on the development songs below.

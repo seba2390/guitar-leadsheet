@@ -43,7 +43,8 @@ changed, marks with `!` where the two files disagree, and skips what it can't re
 **Every song must pass the [checklist](admission/README.md)** before anything may learn from it or be scored on it.
 
 `tabs.py` reads a tab: bars, chords and notes in playing order (repeats, endings and codas followed),
-in seconds of the tab's own tempo. Chords are what sounds, also with a capo.
+in seconds of the tab's own tempo. A marked pickup lasts as long as its longest voice,
+without changing the time signature. Chords are what sounds, also with a capo.
 
 `align.py` finds where each moment of the tab is in the recording, by comparing the pitches (needs
 librosa). `Fit.sure` says whether it is the right recording. It would rather doubt a right one than

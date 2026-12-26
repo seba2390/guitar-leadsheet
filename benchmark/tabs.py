@@ -313,8 +313,22 @@ def read(path):
     by_id = {tag: {x.get("id"): x for x in root.findall(f"{tag}s/{tag}")}
              for tag in ("Bar", "Voice", "Beat", "Note", "Rhythm")}
     lengths = {k: _length(r) for k, r in by_id["Rhythm"].items()}
+
+    def length(beat):
+        return 0.0 if beat.find("GraceNotes") is not None else lengths[beat.find("Rhythm").get("ref")]
+
     meters = [m.findtext("Time") for m in masters]
     quarters = [4 * int(a) / int(b) for a, b in (m.split("/") for m in meters)]
+    if masters and root.find("MasterTrack/Anacrusis") is not None:
+        # Voices play in parallel. Only a marked pickup can shorten the bar.
+        pickup = 0.0
+        for bar in masters[0].findtext("Bars").split():
+            for voice in by_id["Bar"][bar].findtext("Voices").split():
+                if voice != "-1":
+                    beats = (by_id["Voice"][voice].findtext("Beats") or "").split()
+                    pickup = max(pickup, sum(length(by_id["Beat"][i]) for i in beats))
+        if 0 < pickup < quarters[0]:
+            quarters[0] = pickup
     marks = []
     for a in root.findall("MasterTrack/Automations/Automation"):
         if a.findtext("Type") == "Tempo":
@@ -355,13 +369,12 @@ def read(path):
                 q = 0.0
                 for b in (by_id["Voice"][voice].findtext("Beats") or "").split():
                     beat = by_id["Beat"][b]
-                    grace = beat.find("GraceNotes") is not None
-                    n = 0.0 if grace else lengths[beat.find("Rhythm").get("ref")]
+                    n = length(beat)
                     a, z = bar.start + clock.seconds(i, q), bar.start + clock.seconds(i, q + n)
                     chord = beat.findtext("Chord")
                     if chord in items:
                         found.append((a, items[chord]))
-                    for x in () if grace else (beat.findtext("Notes") or "").split():
+                    for x in () if not n else (beat.findtext("Notes") or "").split():
                         note = by_id["Note"][x]
                         p = {y.get("name"): y for y in note.findall("Properties/Property")}
                         if "String" not in p or "Fret" not in p or "Muted" in p:
