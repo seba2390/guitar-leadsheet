@@ -8,7 +8,7 @@ import struct
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .catalog import _SPELLED, METERS, PITCHES
 
@@ -71,6 +71,7 @@ class Tab:
     names: list   # the chord names as written, one per chord
     shift: int    # semitones from the written chord names to what sounds
     tracks: list
+    spans: tuple = None  # ((start, end), ...) of what was admitted of the song; None: all of it
 
     @property
     def duration(self):
@@ -486,6 +487,27 @@ def tuning(pitches):
     return "drop" if len(set(d[1:])) == 1 and d[0] == d[1] - 2 and d[1] <= 0 else "open/other"
 
 
+
+
+def only(tab, number, spans):
+    """The tab with one of its guitars alone, and nothing outside `spans`: ((start, end), ...) in seconds. The other fretted tracks
+    are gone, as they are silent there; bars and tempo stay, as they say when, not what."""
+    from .admission import passages
+    main = tab.tracks[number - 1]
+    away = [t for t in passages.rivals(tab) if t is not main]
+    within = lambda t: any(a + passages.EDGE <= t < b - passages.EDGE for a, b in spans)
+    kept = [replace(t, notes=[n for n in t.notes if within(n.start)]) for t in tab.tracks if not any(t is x for x in away)]
+    chords, names = [], []
+    for (a, b, label), name in zip(tab.chords, tab.names):
+        for x, y in spans:
+            if min(b, y) - max(a, x) > 0.05:
+                chords.append((max(a, x), min(b, y), label))
+                names.append(name)
+    order = sorted(range(len(chords)), key=lambda i: chords[i][0])
+    main = next(k for k, t in enumerate([t for t in tab.tracks if not any(t is x for x in away)]) if t is main)
+    kept[main].name, kept[main].program = "Guitar", 25  # so that `main_guitar` finds it, whatever the tab calls it
+    return replace(tab, tracks=[kept[main]] + kept[:main] + kept[main + 1:], chords=[chords[i] for i in order],
+                   names=[names[i] for i in order], spans=tuple(spans))
 
 
 def main_guitar(tab):

@@ -21,7 +21,8 @@ songs on our list. `common/folds.py` parts the artists in five.
 ## Training
 
 They learn from the train songs of the [benchmark](../benchmark/README.md), never from validation or test songs, and some first from
-SynthTab. Each learns from what the ones before it make of the songs, so the order is
+SynthTab. All but the key, the shapes and `tuningnet` also learn from [passages of songs with several guitars](../benchmark/admission/README.md#songs-with-several-guitars-passages); run
+`python -m benchmark.run --passages` first. Each learns from what the ones before it make of the songs, so the order is
 
 ```bash
 python -m models.notes.train

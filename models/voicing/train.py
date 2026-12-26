@@ -87,7 +87,7 @@ def main():
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value, as for benchmark.run")
     args = ap.parse_args()
     options = dict(o.split("=", 1) for o in args.opt)
-    songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
+    songs = [s for s in catalog.lessons() if (run.folder(s.id) / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     write = lambda file, net: torch.save({k: v.half() if v.is_floating_point() else v for k, v in net.state_dict().items()}, file)
     losses = []

@@ -65,10 +65,10 @@ class Net(unittest.TestCase):
 class Drawing(unittest.TestCase):
     def test_admission_alone_does_not_allow_validation_or_a_stale_artist_into_a_fold(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(data, "FOLDER", Path(folder)), \
-                mock.patch.object(data.passes, "demand") as demand, mock.patch.object(data.catalog, "train_songs") as train_songs:
+                mock.patch.object(data.catalog, "demand") as demand, mock.patch.object(data.catalog, "lessons") as lessons:
             songs.save(Path(folder) / "songs.npz", some_clips(3, ["player"], np.random.default_rng(0)))
             for allowed in ([], [mock.Mock(id="song0", artist="another player")]):
-                train_songs.return_value = allowed
+                lessons.return_value = allowed
                 with self.assertRaisesRegex(ValueError, "train ID and artist"):
                     data.load("songs", Path(folder))
             self.assertEqual(demand.call_count, 2)

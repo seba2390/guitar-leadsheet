@@ -40,6 +40,30 @@ RULES = (
 )
 NUMBERS = [r.name for r in RULES]
 
+# A song with several guitars never passes the rules above. Each stretch in which one of them plays alone can pass these
+# instead, to teach and never to score (passages.py). The recording as a whole must still be the right one, by the same limits
+RECORDING = tuple(r for r in RULES if r.name in ("other_version", "length", "pitch", "jump"))
+PASSAGE = (
+    Rule("strings", 6, 6, "tab", "a guitar with {:.0f} strings, it must be six"),
+    Rule("unplayable", 0, 0.02, "tab", "{:.0%} of what the guitar plays can't be played by a hand"),
+    Rule("seconds", 4, ANY, "tab", "only {:.1f} seconds long, it must be 4"),
+    Rule("notes", 8, ANY, "tab", "only {:.0f} notes, it must be 8"),
+    Rule("different", 3, ANY, "tab", "only {:.0f} different notes or chords, it must be 3"),
+    Rule("level", -20, ANY, "recording", "the guitar can hardly be heard, {:.0f} dB below the whole"),
+    Rule("jump", 0, 2, "recording", "the tab leaps {:.1f} seconds within it"),
+    Rule("heard", 0.5, 1, "recording", "only {:.0%} of its notes are heard in the recording"),
+    Rule("sure", 2.33, ANY, "recording", "so few notes that hearing them may be luck ({:.1f} deviations over it, 2.33 is 99 in 100)"),
+    Rule("in_time", 0.8, 1, "recording", "only {:.0%} of its ten-second pieces are where the tab has them"),
+    Rule("pitch", 0.05, 1, "recording", "it fits nearly as well in another key ({:+.2f})"),
+    Rule("elsewhere", 0, 1, "recording", "its notes are heard as well at other moments ({:+.2f})"),
+    Rule("lag", 0, 0.07, "recording", "its notes start {:.2f} seconds away from where the tab has them"),
+    # the tab may lack a guitar: 90 in 100 windows of songs with one guitar are under each of these
+    Rule("other", 0, 0.24, "recording", "{:.0%} of what sounds isn't in the tab: another guitar?"),
+    Rule("crowd", 0, 2.03, "recording", "{:.1f} pitches sound for each one written: another guitar?"),
+    Rule("width", 0, 0.36, "recording", "the guitar comes from several places ({:.2f}): another guitar?"),
+)
+PART_NOTES = 100  # what one guitar needs in all its passages together, as a whole song does
+
 # Data that isn't songs with a tab and a video, so that these rules say nothing about it. For training only. Nothing
 # joins this list without the maintainer's word.
 OUTSIDE = {"guitarset": "GuitarSet: clean guitar with a pickup on each string",

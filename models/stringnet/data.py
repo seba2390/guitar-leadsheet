@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 from benchmark import catalog
-from benchmark.admission import limits, passes
+from benchmark.admission import limits
 from ..common.folds import FOLDS, fold
 
 FOLDER = Path(__file__).with_name("data")
@@ -32,8 +32,8 @@ def load(name, folder=FOLDER):
     with np.load(folder / f"{name}.npz", allow_pickle=False) as f:
         d = {k: f[k] for k in f.files}
     if folder == FOLDER and name not in limits.OUTSIDE:  # cut from our songs: only from those that have passed
-        passes.demand(d["song"], f"{name}.npz")
-        artists = {s.id: s.artist for s in catalog.train_songs()}
+        catalog.demand({str(s) for s in d["song"]}, f"{name}.npz")
+        artists = {s.id: s.artist for s in catalog.lessons()}
         if len(d["song"]) != len(d["pitch"]) or len(d["artist"]) != len(d["pitch"]) or any(
                 artists.get(s) != a for s, a in zip(d["song"], d["artist"])):
             raise ValueError(f"{name}.npz: every clip needs the current train ID and artist")

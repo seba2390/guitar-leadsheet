@@ -9,7 +9,7 @@ import unicodedata
 from pathlib import Path
 
 from . import catalog, tabs
-from .admission import passes
+from .admission import parts, passes
 
 COLUMNS = ["id", "url", "title", "channel", "seconds", "reference", "confidence", "official", "why"]
 AUDIO = (".m4a", ".webm", ".opus", ".mp3", ".wav", ".flac")
@@ -24,7 +24,11 @@ def _plain(text):
 
 
 def audio_of(sid, data=catalog.DATA):
-    """The recording of a song that has passed, or None when it isn't here."""
+    """The recording of a song that has passed, or None when it isn't here. Of a part it is the whole recording, so that what
+    listens has the music around a passage; what is learned from is for `tab.spans` to say (run.taught)."""
+    if parts.is_part(sid):
+        file = file_of(parts.song_of(sid), data / "parts")
+        return parts.same_file(sid, file, "audio") if file else None
     file = file_of(sid, data)
     return passes.same_file(sid, file, "audio") if file and data is catalog.DATA else file
 

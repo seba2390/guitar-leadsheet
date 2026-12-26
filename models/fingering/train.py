@@ -44,7 +44,7 @@ def parts(song):
     """(fold, guitars, other players) of a song's tab. A guitar is (its notes, semitones it is moved from
     standard tuning, its open strings without that: `Guitar`), a note a row of start, string, pitch (where
     the guitar would sound it unmoved) and length."""
-    tab, guitars, others = tabs.read(catalog.tab_of(song.id)), [], []
+    tab, guitars, others = catalog.read_tab(song.id), [], []
     for t in tab.tracks:
         if not t.notes or not any(t.tuning):
             continue
@@ -224,11 +224,11 @@ def main():
     ap.add_argument("--jobs", type=int, default=5)
     ap.add_argument("--at-once", type=int, default=1, metavar="N", help="networks trained side by side, some 2 GB of graphics memory each")
     args = ap.parse_args()
-    known = [s for s in catalog.train_songs() if catalog.tab_of(s.id)]
+    known = [s for s in catalog.lessons() if catalog.read_tab(s.id)]
     folds = [*range(FOLDS), *([None] if args.save else [])]
     second_available = muscriptor_notes.available()
-    jobs = [(s, second) for s in known if (run.RUNS / s.id / "timing.npz").exists()
-            for second in ("on", "off") if second == "off" or second_available or any((run.RUNS / s.id).rglob("feat_muscriptor.npz"))]
+    jobs = [(s, second) for s in known if (run.folder(s.id) / "timing.npz").exists()
+            for second in ("on", "off") if second == "off" or second_available or any(run.folder(s.id).rglob("feat_muscriptor.npz"))]
     spawn = multiprocessing.get_context("spawn")
     # not a Pool: these start processes of their own
     with ProcessPoolExecutor(args.at_once, mp_context=spawn) as nets:

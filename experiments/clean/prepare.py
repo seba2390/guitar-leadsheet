@@ -19,12 +19,12 @@ from models.stringnet import data, songs
 
 def prepare_stems():
     songs.STEMS.mkdir(parents=True)
-    for song in catalog.train_songs():
+    for song in catalog.lessons():
         sid = song.id
         if not recordings.audio_of(sid):
             raise FileNotFoundError(sid)
         _, fit, tight = run.lined_up(sid)
-        source = run.RUNS / sid / "stems" / "htdemucs" / "mix" / ALONE
+        source = run.folder(sid) / "stems" / "htdemucs" / "mix" / ALONE
         subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(source), "-ac", "1",
                         str(songs.STEMS / f"{sid}.flac")], check=True)
         with (songs.STEMS / f"{sid}.pkl").open("xb") as f:
@@ -43,7 +43,7 @@ def outside(name, titles):
 
 def prepare_tabs(source):
     # Recheck the archive against today's list, even if it was filtered on import.
-    titles = synthtab.listed()
+    titles = synthtab.on_our_list()
     with source.open("rb") as f:
         archive = pickle.load(f)
     keep = [s for s in archive if outside(s[0], titles)]

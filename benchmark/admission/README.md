@@ -44,12 +44,61 @@ brings it back: `import` checks it again.
 | `collection.py` | The rules about the songs together |
 | `passes.py` | `../passes.csv`, which has the songs that passed, and the gate |
 | `check.py` | Runs it all, and looks for better videos |
+| `passages.py`, `second.py` | What is measured of a passage, and the signs of a second guitar |
+| `parts.py`, `isolated.py` | `../passages.csv` and its gate; runs the passage rules |
 
 `passes.csv` has the numbers, not a verdict: whether a song passes is worked out from them each time. When the measuring code
 changes, all songs have to be measured again; when a limit changes, they are judged again by themselves.
 
 The numbers don't come from the app's own networks (only the separation is the same): a song must not get in because the
 engine does well on it.
+
+## Songs with several guitars: passages
+
+A song with several guitars fails rule 3 and is never scored. But where one of its guitars plays alone, that passage can teach.
+Each guitar that has such passages is a **part**, `artist-title~TRACK`, with a row for each passage in `../passages.csv` and its song in
+`../supplement.csv`. Parts are for training only: `catalog.lessons()` gives the train songs and the parts, `catalog.load()` never gives a part,
+and `catalog.read_tab` gives only the notes and chords inside the admitted passages. LEADSHEET_SUPPLEMENT=off leaves the parts out.
+
+```bash
+python -m benchmark passages             # check every waiting song with several guitars whose files or rules changed
+python -m benchmark passages SONG ...    # check these again
+python -m benchmark.run --passages       # let the engine hear their recordings, before the models learn from them
+```
+
+A passage must be named by the supplied annotation (`X.guitars.json`) **and** follow from the tab: no other fretted instrument sounds
+in it, has rung for a second before it, or starts within a quarter second after it. Limits that the whole song has to meet are the ones above.
+
+| Rule | Limit |
+|---|---|
+| The recording: usual version, length, pitch, leaps | rules 7, 9 and 10 and the leaps of 11, of the whole song |
+| Six strings; a hand can play it | 6; 2% impossible at most |
+| Long enough, and enough in it | 4 seconds, 8 notes, 3 different ones; 100 notes over all passages of the part |
+| The guitar can be heard | 20 dB below the whole at most |
+| It stays in time | leaps at most 2 seconds; 80% of its ten-second pieces |
+| Its notes are heard, more of them than luck gives | 50%, 2.33 standard deviations over chance |
+| They are heard better than in other keys or at other moments | by 5 points; at all |
+| Its attacks are where the tab has them | 0.07 seconds |
+| **No other guitar that the tab leaves out:** loud pitches that no written note explains | 24% |
+| pitches that sound for each written one | 2.03 |
+| how widely the separated guitar is spread between left and right | 0.36 |
+
+The last three limits are what nine in ten windows of songs with a single guitar stay under. A song whose artist has a validation or test song,
+that is a version of one, or that was drawn for another split than train, may not teach.
+
+Tried on 2026-12-26 on 37 songs with one guitar and 45 with several; the share that passes every rule:
+
+| | |
+|---|---:|
+| Songs with a single guitar, cut into windows | 50% |
+| Passages in which one guitar plays alone | 39% |
+| The same with a second guitar playing that we took off the tab | 9% |
+| ... that doubles the same part | 16% |
+| Notes moved to another key; another song's recording | 0% |
+| 0.15, 0.3 and 1 second late | 3%, 1%, 5% |
+| One bar late; four bars late (often a real repeat) | 7%, 18% |
+
+So some passages with an unwritten second guitar still get in, mostly one that plays the same notes.
 
 ## Where the limits come from
 

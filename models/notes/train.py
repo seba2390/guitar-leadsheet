@@ -51,7 +51,7 @@ def look(song):
         if second == "on" and not others:
             continue
         notes, band = notechooser.heard_by_all(net, heard, others)
-        inside = np.array([when(0.0) - 0.1 <= n["start"] <= when(tab.duration) for n in notes])
+        inside = run.taught(tab, when, [n["start"] for n in notes])
         index, marks = {id(n): i for i, n in enumerate(notes)}, np.zeros((2, len(notes)), bool)
         for hit, of in zip(marks, (played, main.notes)):
             hit[[index[id(n)] for _, n in score.match(when, of, notes)]] = True
@@ -112,7 +112,7 @@ def main():
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--jobs", type=int, default=5)
     args = ap.parse_args()
-    songs = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
+    songs = [s for s in catalog.lessons() if (run.folder(s.id) / "timing.npz").exists()]
     spawn = multiprocessing.get_context("spawn")
     with spawn.Pool(args.jobs, run._start, (spawn.Semaphore(3),)) as pool:
         examples = pool.map(look, songs, chunksize=1)

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmark import align, catalog, recordings, tabs
+from benchmark import catalog, recordings
 from . import clips, data
 
 STEMS = data.FOLDER / "stems"
@@ -30,6 +30,7 @@ ARRAYS = ("P", "M", "O", "near", "tuning")
 def prepare(song, threads=4):
     """The song's guitar by itself and when each moment of its tab is heard, kept in stems/."""
     import torch
+    from benchmark import run
     from leadsheet.sound import separate
     torch.set_num_threads(threads)
     STEMS.mkdir(parents=True, exist_ok=True)
@@ -40,10 +41,8 @@ def prepare(song, threads=4):
         mix, guitar = Path(folder) / "mix.wav", Path(folder) / "guitar.wav"
         separate.extract_audio(recordings.audio_of(song.id), mix)
         if not times.exists():
-            tab = tabs.read(catalog.tab_of(song.id))
-            fit = align.align(tab, str(mix))
-            better, tight = align.refine(tab, str(mix), fit)
-            times.write_bytes(pickle.dumps({"tab": better.tab, "audio": better.audio, "score": fit.score, "tight": tight}))
+            _, fit, tight = run.lined_up(song.id)
+            times.write_bytes(pickle.dumps({"tab": fit.tab, "audio": fit.audio, "score": fit.score, "tight": tight}))
         if not sound.exists():
             separate._only_guitar(mix, guitar, "cpu")
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(guitar), "-ac", "1", str(sound)], check=True)
@@ -85,7 +84,7 @@ def cut(song):
     def heard(t):
         return float(np.interp(t, times["tab"], times["audio"]))
 
-    tab = tabs.read(catalog.tab_of(song.id))
+    tab = catalog.read_tab(song.id)
     guitars = [t for t in tab.tracks if any(t.tuning) and t.notes and "Chords" not in t.name and (t.program is None or 24 <= t.program <= 31)]
     notes = np.array([(heard(n.start), heard(n.end), n.midi, k, n.string, n.fret) for k, t in enumerate(guitars) for n in t.notes])
     out = []
@@ -139,7 +138,7 @@ def main():
     ask.add_argument("--jobs", type=int, default=2, help="songs at once; separating one takes some 2 GB")
     a = ask.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "4")
-    todo = [s for s in catalog.train_songs() if (not a.only or s.id in a.only) and catalog.tab_of(s.id) and recordings.audio_of(s.id)]
+    todo = [s for s in catalog.lessons() if (not a.only or s.id in a.only) and catalog.read_tab(s.id) and recordings.audio_of(s.id)]
     by = {s.id: s for s in todo}
     with Pool(a.jobs) as pool:
         pool.map(_ready, [(s,) for s in todo], chunksize=1)

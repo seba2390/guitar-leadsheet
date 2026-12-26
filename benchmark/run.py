@@ -28,19 +28,39 @@ from models.tuning.train import unseen as unseen_tuning
 from models.tuningnet.ways import unseen as unseen_ear
 from models.voicing.train import unseen as unseen_voicing
 from . import align, catalog, recordings, score, tabs
+from .admission import parts, passages
 from .scores import METRICS
 
 RUNS, RESULTS = catalog.DATA / "runs", catalog.DATA / "results"
 
 
+def folder(sid):
+    """Where what was heard in a recording is kept: the guitars of one song share it."""
+    return RUNS / parts.song_of(sid)
+
+
+def taught(tab, when, times):
+    """Which of these seconds of the recording the tab may say something about: all of a whole song's, and of a part those
+    within its passages, with room for a note that is matched a tenth of a second away. `when`: the tab's Fit, on the clock of `times`."""
+    t = np.asarray(times, float)
+    if tab.spans is None:
+        return (t >= when(0.0) - 0.1) & (t <= when(tab.duration))
+    room = passages.EDGE + 0.1
+    return np.any([(t >= when(a) + room) & (t < when(b) - room) for a, b in tab.spans] or [np.zeros(t.shape, bool)], axis=0)
+
+
 def lined_up(sid):
-    """(the tab, its Fit to the recording, how tight that is). Worked out once."""
-    tab, saved = tabs.read(catalog.tab_of(sid)), RUNS / sid / "timing.npz"
+    """(the tab, its Fit to the recording, how tight that is). Worked out once, by the whole tab, also for a part of it."""
+    tab, saved = catalog.read_tab(sid), folder(sid) / "timing.npz"
     if saved.exists():
         z = np.load(saved)
         return tab, align.Fit(z["tab"], z["audio"], *map(float, z["rest"][:4])), float(z["rest"][4])
-    audio = recordings.audio_of(sid)
-    fit, tight = align.refine(tab, audio, align.align(tab, audio))
+    audio, whole = recordings.audio_of(sid), tab
+    if parts.is_part(sid):
+        from .admission import isolated
+        whole = tabs.read(isolated.files(parts.song_of(sid))[0])  # only to line it up; what it returns is the part
+    fit, tight = align.refine(whole, audio, align.align(whole, audio))
+    folder(sid).mkdir(parents=True, exist_ok=True)
     np.savez(saved, tab=fit.tab, audio=fit.audio, rest=[fit.pace, fit.match, fit.lead, fit.wobble, tight])
     return tab, fit, tight
 
@@ -52,7 +72,7 @@ def heard_when(sid, fit):
     """`fit` on the engine's own clock: it plays a recording that is off concert pitch a little slower or faster,
     and what is caught inside of it (not what comes out) has those times. Only once the engine has heard the song."""
     from leadsheet.sound import pitch
-    cents = int((RUNS / sid / "cents.txt").read_text())
+    cents = int((folder(sid) / "cents.txt").read_text())
     return (lambda t: fit(t) * pitch.speed(cents)) if abs(cents) >= pitch.MIN_CENTS else fit
 
 
@@ -70,7 +90,7 @@ def analyze(sid, options):
     already in stems/<name>/mix, made by another separator."""
     from leadsheet import engine
     from leadsheet.sound import separate
-    out, other = RUNS / sid, options.pop("stems", None)
+    out, other = folder(sid), options.pop("stems", None)
     mix = separate.extract_audio(recordings.audio_of(sid), out / "mix.wav")
     if other:
         guitar, base, out = out / "stems" / other / "mix" / "guitar.wav", out, out / other
@@ -132,6 +152,18 @@ def one(job):
         return song.id, None, traceback.format_exc()
 
 
+def listen(song):
+    """Let the engine hear a song that teaches by passages, so that the models can learn from it. It is never scored."""
+    start = time.time()
+    try:
+        folder(song.id).mkdir(parents=True, exist_ok=True)
+        tight = lined_up(song.id)[2]
+        analyze(song.id, {})
+        return f"{parts.song_of(song.id)} {time.time() - start:.0f}s, tight {tight:.2f}"
+    except Exception:
+        return f"!! {song.id}\n{traceback.format_exc()}"
+
+
 def average(rows, metric):
     v = [r["scores"][metric] for r in rows if metric in r["scores"]]
     return (100 * float(np.mean(v)), len(v)) if v else (None, 0)
@@ -176,7 +208,14 @@ def main():
     ap.add_argument("--opt", action="append", default=[], help="engine option key=value; {fold} in it is the artist's")
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--record", metavar="VERSION", help="don't run: keep the results of --tag as this version's scores")
+    ap.add_argument("--passages", action="store_true", help="don't score: hear the songs of supplement.csv, for the models to learn from")
     a = ap.parse_args()
+    if a.passages:
+        songs, spawn = {parts.song_of(s.id): s for s in catalog.supplement()}, multiprocessing.get_context("spawn")
+        with spawn.Pool(a.jobs, _start, (spawn.Semaphore(3),)) as pool:
+            for line in pool.imap_unordered(listen, songs.values()):
+                print(line, flush=True)
+        return
     if a.record:
         return record(a.tag, a.record)
     rows, listed = recordings.links(), Path(a.only).read_text().split() if a.only and Path(a.only).is_file() else None

@@ -13,6 +13,7 @@ import soundfile as sf
 import torch
 
 from benchmark import catalog, recordings, run, score, tabs
+from benchmark.admission import parts
 from leadsheet.guitar import fingering, stringnet, tab
 from leadsheet.guitar.tuning import Guitar
 from leadsheet.sound import pitch, separate
@@ -28,7 +29,7 @@ def material(song, held=None):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{song.id}.npz"
     torch.set_num_threads(1)
-    out = run.RUNS / song.id
+    out = run.folder(song.id)
     track, fit, tight = run.lined_up(song.id)
     main = tabs.main_guitar(track)
     if main is None or len(main.tuning) != 6 or tight < score.TIGHT:
@@ -53,6 +54,8 @@ def material(song, held=None):
     i = np.lexsort((midi, start))
     fret = midi[i, None] - guitar.open
     i = i[((fret >= 0) & (fret <= tab.MAX_FRET)).any(1)]
+    if track.spans is not None:  # nothing is known of the notes outside its passages
+        i = i[run.taught(track, fit, [found[j]["start"] for j in i])]
     if not len(i):
         return
     clips = stringnet.pictures(sound.mean(1), start[i], end[i], midi[i])
@@ -116,9 +119,9 @@ def main():
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
     CACHE.mkdir(parents=True, exist_ok=True)
     links, known = recordings.links(), whole.known()
-    songs = [s for s in catalog.train_songs() if links.get(s.id, {}).get("confidence") == "confirmed"]
+    songs = [s for s in catalog.lessons() if parts.is_part(s.id) or links.get(s.id, {}).get("confidence") == "confirmed"]
     if args.prepare:
-        songs = [s for s in songs if list((run.RUNS / s.id).rglob("feat_chords.npz"))]
+        songs = [s for s in songs if list(run.folder(s.id).rglob("feat_chords.npz"))]
     else:
         songs = [s for s in songs if s.id in known]
         if len(songs) != len(known) or not songs:

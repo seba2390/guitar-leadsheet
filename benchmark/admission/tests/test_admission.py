@@ -275,7 +275,8 @@ class TheGate(unittest.TestCase):
 
     def test_nothing_goes_round_the_gate(self):
         """Only the code that takes in and checks songs may see songs that haven't passed."""
-        may = {"benchmark/catalog.py", "benchmark/intake.py", "benchmark/recordings.py", "benchmark/__main__.py", "benchmark/admission/check.py"}
+        may = {"benchmark/catalog.py", "benchmark/intake.py", "benchmark/recordings.py", "benchmark/__main__.py", "benchmark/admission/check.py",
+               "benchmark/admission/isolated.py", "benchmark/admission/parts.py"}
         files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=REPO, capture_output=True, text=True).stdout.split()
         around = re.compile(r"\bfile_of\(|\.listed\(|catalog\.SONGS|NotAdmitted\b|open\([^)]*songs\.csv")
         found = [f for f in files if f not in may and "/tests/" not in f and f != "benchmark/admission/passes.py"

@@ -100,6 +100,42 @@ Six validation songs represent just four artists.
 | Capo | +10.8 [+2.6, +22.2] | 0.0 (no changes) |
 | String and fret | +5.9 [-4.7, +16.4] | -4.4 [-19.3, +6.6] |
 
+## The chord names were trained too little
+
+The clean fit lost 20 points on major/minor and sevenths. The songs were not the cause: `models.chords.train` counted
+rounds of the songs, so 20 songs instead of some 200 gave 60 updates instead of 600. The same 25 songs, folds and recipe,
+artists not learned from:
+
+| Rounds (updates) | Root | Major/minor | Name |
+|---|---:|---:|---:|
+| 12 (60), two seeds | 79.1, 77.3 | 57.7, 56.0 | 51.1, 49.7 |
+| 40 (200), two seeds | 81.3, 81.6 | 75.8, 65.0 | 68.0, 58.0 |
+| 120 (600), two seeds | 80.7, 80.7 | 77.7, 77.6 | 68.8, 68.2 |
+| 300 (1,500), one seed | 80.8 | 76.2 | 67.2 |
+
+It now makes 600 updates however many songs there are. On the benchmark, with everything else as in the clean fit (43 songs, 30 with
+chords): root 80.8 to 81.7, major/minor 58.5 to **76.8**, sevenths 51.8 to **68.6**, pitches of the voicing 59.5 to 62.2.
+On the five validation songs major/minor went from 63.5 to 83.2 and the root from 92.1 to 91.0. Nothing else moved by a point.
+0.1.7 has 79.5 and 71.3, but learned from songs that did not pass.
+
+## What limits the strings, frets and shapes
+
+Train songs, five-fold, with the clean fit. Told the tab's tuning and capo (`--opt tuning=tab`), the right string and fret goes from
+45.8% to **73.8%**: no other single thing costs as much.
+
+Exact shapes, 23 train songs, engine told the tuning, each scored as the benchmark does:
+
+| Shapes made from | Exactly right |
+|---|---:|
+| what the engine says | 13.2 |
+| the tab's own notes, in our chords' times | 62.7 |
+| our notes, in the tab's chords' times | 17.6 |
+| our notes that are in the tab, in the tab's chords' times | 30.8 |
+| the tab's own notes and chords | 95.7 |
+
+So with our chord boundaries even perfect notes would stop at 63%, and most of the rest is lost to notes that were not heard.
+A shape has to be right on every string, so one missing or extra note makes it wrong.
+
 ## First clean fit
 
 Start in an empty training workspace. Keep the checked tabs, recordings and

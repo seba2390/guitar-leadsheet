@@ -4,15 +4,17 @@
 of admission/. Don't read songs.csv or data/ past them."""
 import csv
 import json
+import os
 import re
 from collections import defaultdict
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
-from .admission import passes
+from .admission import parts, passes
 
 HERE = Path(__file__).resolve().parent
 SONGS = HERE / "songs.csv"
+SUPPLEMENT = HERE / "supplement.csv"  # songs with several guitars that teach by the passages in passages.csv; never scored
 LEARNED = HERE / "learned.json"  # which songs each of the app's models learned from, since there is a train split
 DATA = HERE / "data"  # the tab, .json and audio of each song; local, never committed
 WAITING = DATA / "waiting.csv"  # songs that didn't pass the checklist, as in songs.csv: a better file brings them back. Local too
@@ -91,9 +93,42 @@ def file_of(sid, data=DATA):
 
 
 def tab_of(sid, data=DATA):
-    """The Guitar Pro file of a song that has passed, or None when it isn't here."""
+    """The Guitar Pro file of a song that has passed, or None when it isn't here. A part has none to give: `read_tab`."""
+    if parts.is_part(sid):
+        raise passes.NotAdmitted(f"{sid}: only its passages may be used, by catalog.read_tab")
     file = file_of(sid, data)
     return passes.same_file(sid, file, "tab") if file and data is DATA else file
+
+
+def read_tab(sid):
+    """The tab of a song that has passed, or None when it isn't here. Of a part only what was admitted: no note outside its
+    passages, and no other guitar at all; `tab.spans` says which seconds those are."""
+    from . import tabs
+    if not parts.is_part(sid):
+        file = tab_of(sid)
+        return tabs.read(file) if file else None
+    rows = parts.load()
+    part = parts.demand([sid], "this script", rows)[sid]
+    file = file_of(part.song, DATA / "parts")
+    return tabs.only(tabs.read(parts.same_file(sid, file, "tab", rows)), part.track, part.spans) if file else None
+
+
+def supplement():
+    """The guitars that may teach by passages, each a Song of its own whose id is the part's (admission/parts.py)."""
+    if not SUPPLEMENT.exists() or os.environ.get("LEADSHEET_SUPPLEMENT") == "off":
+        return []
+    from .admission import isolated
+    known, benchmark = {s.id: s for s in listed(SUPPLEMENT)}, listed()
+    out = [replace(known[p.song], id=p.id) for p in parts.parts().values()]
+    if bad := [f"{s.id}: {why}" for s in out if (why := isolated.held_back(s, benchmark))]:
+        raise passes.NotAdmitted("; ".join(bad))
+    return sorted(out, key=lambda s: s.id)
+
+
+def lessons():
+    """Everything a model may learn from note by note or chord by chord: the train songs, and the passages of others. What
+    needs a whole song (key, meter, tempo) learns from `train_songs` alone."""
+    return train_songs() + supplement()
 
 
 def load():
@@ -127,12 +162,18 @@ def learned(path=LEARNED):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
+def demand(ids, whose):
+    """Raises passes.NotAdmitted unless every song, and every part of one, has passed."""
+    passes.demand([i for i in ids if not parts.is_part(i)], whose)
+    parts.demand([i for i in ids if parts.is_part(i)], whose)
+
+
 def keep_learned(model, songs, path=LEARNED):
     """Write down what a model of the app learned from. It belongs in the same commit as the model."""
     wrong = [s.id for s in songs if s.split != "train"]
     if wrong:
         raise ValueError(f"{model} learned from songs outside the train split: {', '.join(wrong)}")
-    passes.demand([s.id for s in songs], model)
+    demand([s.id for s in songs], model)
     lines = [f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted({**learned(path), model: sorted(s.id for s in songs)}.items())]
     path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
 

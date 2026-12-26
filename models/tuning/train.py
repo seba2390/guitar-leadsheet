@@ -62,13 +62,15 @@ def look(song, held_artist=None):
                               "chord_names": "rules", "fretnet": "off"})
     finally:
         finder.find = real
-    (notes, low), marks = seen[0], []
+    (notes, low), marks, when = seen[0], [], run.heard_when(song.id, fit)
+    if tab.spans is not None:  # another guitar plays the rest
+        notes = [n for n, ok in zip(notes, run.taught(tab, when, [n["start"] for n in notes])) if ok]
     if len(notes) < finder.FEW:
         return None
     index = {id(n): i for i, n in enumerate(notes)}
     for of in (main.notes, [n for t in tab.tracks if any(t.tuning) for n in t.notes]):
         hit = np.zeros(len(notes), bool)
-        hit[[index[id(n)] for _, n in score.match(run.heard_when(song.id, fit), of, notes)]] = True
+        hit[[index[id(n)] for _, n in score.match(when, of, notes)]] = True
         marks.append(hit)
     rows = finder.table(notes)
     return {"fold": fold(song.artist), "part": song.part, "opens": score.opens(main), "heard": rows, "own": marks[0],
@@ -409,7 +411,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
-    known = [s for s in catalog.train_songs() if (run.RUNS / s.id / "timing.npz").exists()]
+    known = [s for s in catalog.lessons() if (run.folder(s.id) / "timing.npz").exists()]
     if args.net:
         net = learn_looks(args.jobs, args.seed)
     else:

@@ -20,7 +20,6 @@ import numpy as np
 import torch
 
 from benchmark import catalog
-from benchmark.admission import passes
 from leadsheet.guitar import fingering, stringnet, tab
 from leadsheet.guitar.reader import in_order, kinds
 from ..common import synthtab
@@ -33,7 +32,7 @@ NOBODY = 6  # the string of a note that isn't the guitarist's
 
 
 def known():
-    return {s.id: s.artist for s in catalog.train_songs() if (FOLDER / f"{s.id}.npz").exists()}
+    return {s.id: s.artist for s in catalog.lessons() if (FOLDER / f"{s.id}.npz").exists()}
 
 
 def unseen(artist, folder=catalog.DATA):
@@ -146,7 +145,7 @@ def save(name, runs):
         return [{k: v.half() if v.is_floating_point() else v for k, v in s.items()} for s in states]
 
     clips = {str(s) for s in data.load("songs")[1]["song"]}
-    passes.demand(clips, name)
+    catalog.demand(clips, name)
     with np.load(stretch.USUAL) as f:
         usual = torch.from_numpy(f["usual"])
     for k in (None, *range(data.FOLDS)):
@@ -154,7 +153,7 @@ def save(name, runs):
         listeners = [group(run, range(data.FOLDS) if k is None else [k]) for run in ("habit", *runs)]
         torch.save(dict(listeners=listeners, readers=[read], usual=usual, runs=runs),
                    stringnet.WEIGHTS if k is None else catalog.DATA / f"stringnet-fold{k}.pt")
-    catalog.keep_learned("string_model", [s for s in catalog.load() if s.id in clips | set(known())])
+    catalog.keep_learned("string_model", [s for s in catalog.lessons() if s.id in clips | set(known())])
 
 
 def main():

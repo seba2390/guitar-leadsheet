@@ -36,10 +36,10 @@ def plain(title):
     return re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower())
 
 
-def listed():
-    """{plain title: the words of each artist's name} of the benchmark's songs."""
+def on_our_list():
+    """{plain title: the words of each artist's name} of the benchmark's songs, and of those that teach by passages."""
     out = {}
-    for s in catalog.load():
+    for s in [*catalog.load(), *catalog.supplement()]:
         out.setdefault(plain(s.title), []).append({plain(w) for w in s.artist.split()} - {"the", "and", "of", "a", ""})
     return out
 
@@ -115,7 +115,7 @@ def _read(job):
 
 def read(path, jobs=10):
     """Every song in the zip that isn't on our list: [(name, guitars, basses)]."""
-    ours, by_song = listed(), {}
+    ours, by_song = on_our_list(), {}
     for f in zipfile.ZipFile(path).namelist():
         if m := re.match(r"outall/(.*) - gp\w__\d+ - .*__midi/.*\.jams$", f):
             by_song.setdefault(m[1], []).append(f)

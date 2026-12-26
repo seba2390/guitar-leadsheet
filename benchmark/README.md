@@ -7,6 +7,7 @@ The songs the engine is measured on, what they are like, and how each version sc
 |---|---|
 | `songs.csv` | One line per song. The only definition of what is in the benchmark. |
 | `passes.csv` | What the [checklist](admission/README.md) measured of every song here. A song without a valid pass can't be used. |
+| `supplement.csv`, `passages.csv` | Songs with several guitars that teach by the [passages](admission/README.md#songs-with-several-guitars-passages) in which one plays alone, and what was measured of each passage. For training only: never scored, and not in the numbers above. |
 | `scores.csv` | What each version scored: date, version, metric, value. |
 | `progress.txt` | The train and validation songs that versions are scored on from now on: those that passed the checklist on 2026-12-25. **The scores up to 0.1.7 are the means of 91 other songs, 77 of which failed it, so they don't compare with later ones.** |
 | `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |

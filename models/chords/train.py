@@ -16,7 +16,8 @@ from leadsheet.harmony import chordnamer
 from leadsheet.sound import pitch
 from ..common.folds import FOLDS, fold
 
-HIDDEN, DROP, EPOCHS, NETS = 24, 0.5, 12, 3
+HIDDEN, DROP, UPDATES, NETS = 24, 0.5, 600, 3  # updates, not rounds: 12 rounds of 20 songs learn too little
+ENOUGH = 60  # seconds of known chords from which a song counts fully
 SIZE = len(chordnamer.NAMES)
 HARTE = ["maj", "7", "maj7", "min", "min7", "sus4"]
 
@@ -76,7 +77,9 @@ def look(song):
     if abs(meta["cents_off"]) >= pitch.MIN_CENTS:  # back to the recording's own clock
         seen["intervals"] = seen["intervals"] / pitch.speed(meta["cents_off"])
     known = [(max(float(fit(a)), 0.0), max(float(fit(b)), 0.0), x) for a, b, x in known]
-    seen.update(id=song.id, fold=fold(song.artist), want=on_beats(known, seen["intervals"]))
+    want = on_beats(known, seen["intervals"])
+    long = float(seen["beats"][want >= 0].sum())
+    seen.update(id=song.id, fold=fold(song.artist), want=want, weight=min(1.0, long / ENOUGH))  # a passage says less than a song
     return seen
 
 
@@ -107,11 +110,14 @@ def network(songs, seed):
     import torch
     torch.set_num_threads(1)
     torch.manual_seed(seed)
-    rng, net = np.random.default_rng(seed), build(songs[0]["x"].shape[2])
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    rng, net = np.random.default_rng(seed), build(songs[0]["x"].shape[2]).to(device)
+    there = lambda x: torch.from_numpy(x).to(device)
     best = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=0.05)
-    pace = torch.optim.lr_scheduler.OneCycleLR(best, 3e-3, total_steps=EPOCHS * -(-len(songs) // 4))
+    rounds = -(-UPDATES // -(-len(songs) // 4))
+    pace = torch.optim.lr_scheduler.OneCycleLR(best, 3e-3, total_steps=rounds * -(-len(songs) // 4))
     band = slice(songs[0]["x"].shape[2] - 55, songs[0]["x"].shape[2] - 18)  # MuScriptor's clues: not everyone has it
-    for _ in range(EPOCHS):
+    for _ in range(rounds):
         order = rng.permutation(len(songs))
         for some in np.split(order, range(4, len(order), 4)):
             loss = 0
@@ -122,11 +128,11 @@ def network(songs, seed):
                 x = s["x"].copy()
                 if rng.random() < 0.3:
                     x[:, :, band] = 0
-                out, want = net(torch.from_numpy(x))[torch.from_numpy(ok)], torch.from_numpy(s["want"][ok])
+                out, want = net(there(x))[there(ok)], there(s["want"][ok])
                 roots = torch.cat([out[:, :-1].reshape(-1, 12, SIZE).logsumexp(2), out[:, -1:]], 1)
-                share = torch.tensor(s["beats"][ok] / s["beats"][ok].sum(), dtype=torch.float32)
+                share = torch.tensor(s["beats"][ok] / s["beats"][ok].sum(), dtype=torch.float32, device=device)
                 pick = lambda table, at: -(table.gather(1, at[:, None])[:, 0] * share).sum()
-                loss = loss + (pick(out, want) + pick(roots, want // SIZE)) / len(some)
+                loss = loss + (pick(out, want) + pick(roots, want // SIZE)) * s["weight"] / len(some)
             if not torch.is_tensor(loss):
                 continue
             best.zero_grad()
@@ -134,7 +140,7 @@ def network(songs, seed):
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             best.step()
             pace.step()
-    kept = {k: v.numpy() for k, v in net.state_dict().items()}
+    kept = {k: v.cpu().numpy() for k, v in net.state_dict().items()}
     return {f"{ours}_{p[0]}": kept[f"{theirs}.{p}"] for ours, theirs in
             (("in", "first"), ("near", "near"), ("mix", "mix"), ("name", "names")) for p in ("weight", "bias")}
 
@@ -165,8 +171,8 @@ def check(job):
 
 def songs_with_chords():
     from benchmark import run
-    return [s for s in catalog.train_songs() if "chords" not in s.unscored.split()
-            and (run.RUNS / s.id / "timing.npz").exists()]
+    return [s for s in catalog.lessons() if "chords" not in s.unscored.split()
+            and (run.folder(s.id) / "timing.npz").exists()]
 
 
 def main():
