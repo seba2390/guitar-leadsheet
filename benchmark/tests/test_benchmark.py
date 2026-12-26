@@ -1,5 +1,7 @@
+import json
 import tempfile
 import unittest
+from xml.etree import ElementTree
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
@@ -60,6 +62,38 @@ class Benchmark(unittest.TestCase):
                 self.assertEqual(set(run.models(some["train"])), all_of_them)
                 self.assertEqual(set(run.models(some["validation"])), left)
                 self.assertEqual(run.models(some["test"]), {})
+
+    def test_progress_compares_the_rerun_not_the_old_benchmark(self):
+        rows = [scores.Score("2026-12-26", version, metric, value)
+                for version, value in [("0.1.9-candidate", 75.), ("0.1.7", 90.), ("0.1.7-rerun", 60.),
+                                       ("0.1.3-control", 45.), ("0.1.8", 70.)]
+                for metric in overview.SHOWN]
+        chart = ElementTree.fromstring(overview.progress(rows))
+        labels = list(chart.itertext())
+        self.assertIn("0.1.9 candidate", labels)
+        self.assertIn("45.0%", labels)
+        self.assertIn("+15.0 pt", labels)
+        self.assertNotIn("90.0%", labels)
+        released = overview.progress([s for s in rows if not s.version.endswith("-candidate")])
+        self.assertIn("+10.0 pt", released)
+
+    def test_preview_uses_the_frozen_subset_and_is_superseded_by_a_release(self):
+        from .. import run
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(run, "RESULTS", Path(d)), \
+                mock.patch.object(run, "__file__", str(Path(d) / "run.py")), mock.patch.object(scores, "save") as save:
+            path = Path(d) / "trial.json"
+            frozen = set(scores.songs())
+            rows = {s.id: {"scores": {"tuning": float(s.id in frozen)}} for s in self.songs if s.split != "test"}
+            path.write_text(json.dumps({"songs": {k: v for k, v in rows.items() if k in frozen}}))
+            with self.assertRaises(ValueError):
+                run.record("trial", "1.0.0-candidate")
+            path.write_text(json.dumps({"songs": rows}))
+            run.record("trial", "1.0.0-candidate")
+            preview = save.call_args.args[0]
+            self.assertEqual([s.value for s in preview if s.version == "1.0.0-candidate"], [100.])
+            with mock.patch.object(scores, "load", return_value=preview):
+                run.record("trial", "1.0.0")
+            self.assertNotIn("1.0.0-candidate", {s.version for s in save.call_args.args[0]})
 
     def test_overview_is_up_to_date(self):
         self.assertEqual(overview.FILE.read_text(encoding="utf-8"), overview.text(self.songs, self.scores))

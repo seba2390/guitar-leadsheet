@@ -93,7 +93,34 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 ![Scores by version](progress.svg)
 
-In percent, higher is better, on the same 91 train and validation songs up to 0.1.7, which are no longer all in the benchmark, and on the 43 of progress.txt after it. A version that isn't here scores as the one before it.
+Percent right on the same 43 train and validation songs in `progress.txt`. Not every song qualifies for every measure. The 0.1.3 control turns off the old song-trained tempo chooser. It has enough matched notes to score string and fret on 34 songs, versus 36 for 0.1.7 and 0.1.8. The 0.1.7 rerun used the new checklist for scoring, but its models learned from material that later failed. These are development scores, not release tests.
+
+|  | 0.1.3-control | 0.1.7-rerun | 0.1.8-candidate |
+| --- | --- | --- | --- |
+| Chord root right (% of time) | 82.1 | 82.9 | 82.6 |
+| Major/minor right (% of time) | 77.5 | 79.5 | 77.9 |
+| Sevenths right (% of time) | 64 | 71.3 | 70 |
+| Key right (%) | 86 | 86 | 88.4 |
+| Time signature right (%) | 79.1 | 81.4 | 81.4 |
+| Tempo right (%) | 79.1 | 81.4 | 81.4 |
+| Key right or related (%) | 88.4 | 89.3 | 91.6 |
+| Tempo, or half or double it (%) | 90.7 | 90.7 | 90.7 |
+| Notes someone plays (%) | 61.6 | 70.1 | 69.1 |
+| Main guitar's notes found (%) | 44.6 | 69.6 | 71.6 |
+| Beats (F, %) | 83.8 | 85.1 | 85.1 |
+| Bar lines (F, %) | 73.4 | 74.2 | 74.2 |
+| Notes (F, %) | 45.1 | 68.2 | 69.3 |
+| Notes on the right string (%) | 54.5 | 59.7 | 62.2 |
+| Voicing exactly right (% of time) | 8.5 | 32.3 | 29.6 |
+| Notes of the voicing right (% of time) | 49.8 | 61.6 | 64.3 |
+| Open strings right, as they sound (%) | 44.2 | 60.5 | 90.7 |
+| Capo right (%) | 81.4 | 79.1 | 95.3 |
+| Right string and fret, any tuning (%) | 29.4 | 51.8 | 68.2 |
+| Voicing exactly right, any tuning (% of time) | 2.6 | 12.1 | 19.9 |
+
+## Earlier benchmark
+
+These scores used 91 songs, most of which later failed the checklist. Do not compare them with the chart above.
 
 |  | 0.1.3 | 0.1.4 | 0.1.7 |
 | --- | --- | --- | --- |

@@ -1,5 +1,11 @@
 # What every try gave
 
+The [whole-recording profile experiments](../../experiments/neck/README.md) use
+41 admitted train songs and artist-disjoint passage lessons. The older listener
+results below used a different benchmark and cannot be compared directly.
+
+## Earlier listener
+
 121 train songs, five-fold by artist. *Sureness* is the average logarithm of the chance given to the right tuning; the plus is the gain
 over today's finder with its standard error. **Counts jump by chance**: today's finder fitted again on the same songs gets 68, not
 75. So versions are compared by sureness first. 11 songs are in tunings today's finder doesn't have.

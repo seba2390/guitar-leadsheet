@@ -15,7 +15,7 @@ import numpy as np
 from .. import DATA
 from ..device import anywhere
 from ..harmony import chords
-from . import shapenet
+from . import shapenet, shapes
 from .tuning import STANDARD
 
 WEIGHTS = DATA / "voicing.pt"
@@ -148,11 +148,47 @@ def chances(x, ask, net):
     return out
 
 
+def playable(strings):
+    """Playable shapes in this tuning. Two strings in unison explain only one pitch."""
+    frets, pitches = shapes.library(strings)
+    on = frets >= 0
+    holes = 6 - on.argmax(1) - on[:, ::-1].argmax(1) - on.sum(1)
+    low = np.where(frets > 0, frets, 99).min(1)
+    low[low == 99] = 0
+    stretch = np.maximum(0, frets.max(1) - low - 2)
+    keep = (holes <= 1) & ((low <= 3) | (stretch == 0))
+    frets, pitches = frets[keep], pitches[keep]
+    mask = np.zeros((len(frets), len(PITCHES)), np.float32)
+    i, j = np.where((pitches >= LOW) & (pitches < HIGH))
+    mask[i, pitches[i, j] - LOW] = 1
+    distinct = mask.sum(1)
+    prior = (.12 * (frets == 0).sum(1) - .18 * holes[keep] - .025 * low[keep] - .08 * stretch[keep]
+             - .15 * (on[keep].sum(1) - distinct))
+    use = distinct >= 3
+    return frets[use], mask[use], prior[use].astype(np.float32)
+
+
+def _alternate(p, strings):
+    """Maximize expected pitch overlap, with a small preference for easier grips."""
+    frets, mask, prior = playable(strings)
+    count = mask.sum(1)
+    best = []
+    for start in range(0, len(p), 16):
+        heard = p[start:start + 16].astype(np.float32)
+        shared = heard @ mask.T
+        overlap = shared / (heard.sum(1, keepdims=True) + count - shared)
+        best.extend(frets[(overlap + .1 * prior).argmax(1)])
+    return best
+
+
 def choose(segs, notes, faint, guitar, frets=None, net=None, shape_net=None, agree=AGREE, strings=STANDARD):
     """The shape of each chord: six frets, None where muted. `notes`: on their strings; `faint`: every note heard."""
     if not segs or not notes:
         return []
-    p = np.clip(chances(*clues(segs, notes, guitar, frets, strings), net or load()), *SURE)
+    p = chances(*clues(segs, notes, guitar, frets, strings), net or load())
+    if tuple(strings) != STANDARD:
+        return [[int(f) if f >= 0 else None for f in row] for row in _alternate(p, strings)]
+    p = np.clip(p, *SURE)
     rows = lambda notes, *keys: np.array([[n[k] for k in keys] for n in notes], float)
     seen = shapenet.clues(
         rows(segs, "start", "end"), np.array([s["root"] for s in segs]), np.array([_quality(s) for s in segs]),

@@ -1,0 +1,21 @@
+{
+ "deaf": false,
+ "fast": true,
+ "bf16": false,
+ "shares": {
+  "songs": 0.55,
+  "guitarset": 0.15,
+  "made": 0.3
+ },
+ "evenly": false,
+ "steps": 5000,
+ "size": [
+  48,
+  256
+ ],
+ "batch": 512,
+ "from": "nothing",
+ "why": "Leave out the band examples made with the earlier tab archive",
+ "commit": "cbcdb9a",
+ "clips": 137368
+}

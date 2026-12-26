@@ -1,10 +1,32 @@
 # The tuning network
 
-How the guitar is tuned, and where the capo is. A wrong tuning puts nearly every note on the wrong fret, and the finder that
-only knows the notes (`leadsheet/guitar/tuningfinder.py`) is wrong for about two songs in five. This module **listens**, and tries
-every tuning on. The app asks both. [RUNS.md](RUNS.md) has what every try gave.
+How the guitar is tuned, and where the capo is. A wrong tuning can put every note on the wrong fret.
 
-## How it works
+## Whole-recording profiles
+
+`leadsheet/guitar/resonance.py` measures which pitches ring across the recording. GuitarNet
+and Dettato each get one vote per pitch per second on two stems: guitar alone and the
+wider mix. The scorer compares open strings, persistent low notes and pitches below
+each proposed guitar. For close calls it also considers how many frets beyond
+one hand's reach a wrong answer could move the notes. It does not need the
+transcription to be right first. A capo and a change of tuning can sound
+identical; the reported name is a convention.
+
+With the fixed pitch frames cached, run `LEADSHEET_SUPPLEMENT=train-artists python -m models.tuningnet.profiles`.
+This writes five artist-held-out vectors and the app vector to the `tuningnet` files,
+**replacing** the older bundles. Only complete seconds within a single admitted
+passage can teach. Each fit estimates 48 coefficients and their scales from its
+training partition. The additional interval families use fixed penalties, not fitted
+class weights. See the [checks and recipe](../../experiments/neck/README.md).
+
+The engine uses the profile when tuning and capo are automatic and all four
+views are available. Otherwise the [finder](../tuning/README.md) respects
+any supplied settings and estimates what is missing.
+
+## Earlier listener bundles
+
+[RUNS.md](RUNS.md) records the earlier experiments. To reproduce the old
+comparison, use a separate workspace with the original listener weights.
 
 The networks themselves, and `find`, which the engine calls, are in `leadsheet/guitar/tuningnet.py`; here they are trained. Without
 a band around the guitar, or with few notes, the engine leaves the tuning to the finder alone.

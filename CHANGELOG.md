@@ -5,18 +5,19 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Automatic tuning and capo**: Leadsheet listens for pitches that keep ringing throughout the song. On the same 43 train and validation songs as the 0.1.7 rerun, sounding tuning rose from 60.5% to 90.7%, capo from 79.1% to 95.3% and the right string and fret from 51.8% to 68.2%.
+- **Chord diagrams**: for alternate tunings, Leadsheet now searches for playable shapes that match the pitches it hears. Exact shapes across all tunings rose from 12.1% to 19.9%. Standard tuning without a capo fell from 32.3% to 29.6% on eight eligible songs. Chord root, major/minor, sevenths and note precision also fell slightly. See the [comparison and limitations](experiments/neck/README.md#the-018-candidate).
+- **Models**: the new fit uses 41 train songs and 102 guitars from admitted passages, excluding validation and test artists. The [benchmark chart](benchmark/OVERVIEW.md) now compares the same recordings, separately from the old benchmark.
 - **Tuning**: a nearly silent overtone in the guitar track could make the finder more confident that a bass note belonged to the guitar. The finder now limits the effect of extreme volume ratios.
 - **Benchmark**: locally supplied recordings can now be confirmed against the tab without downloading them again. The [49-song baseline](experiments/expanded/README.md) includes six recordings previously skipped.
 - **Training**: check the passage guide again when reading a tab, keep fingering examples and string clips inside admitted passages, and use each fold's own available transcriptions.
 - **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions.
 - **Benchmark**: a song with several guitars can now teach by the passages in which one of them plays alone, checked by [rules of their own](benchmark/admission/README.md). It is never scored.
 - **Benchmark**: [everything was trained again](experiments/expanded/README.md) with those passages added. They gave no clear gain by themselves.
-- **Models**: the app now uses the [new fit](experiments/expanded/README.md#after-retraining) from 41 train songs and 102 guitars that passed by passages. On the same 49 train and validation songs as the previous fit, string and fret rose from 48.8 to 52.2%, string from 63.0 to 64.4% and note precision from 68.2 to 69.3%. Tuning fell from 61.2 to 59.2%, exact voicing from 34.1 to 32.5%, voicing pitches from 62.7 to 59.9% and exact shape from 13.8 to 12.8%.
 - **Benchmark**: three rules for passages are gone. A song may now teach by passages when its artist has a validation or test song, whatever split it was drawn for before it failed the checklist, and however few notes its guitar has in all. Another version of a benchmark song still may not. A validation or test song whose artist taught by passages is scored with models that never heard that artist.
 - **Benchmark**: 11 more songs passed the checklist, 92 in all (41 train, 8 validation, 43 test), and [99 songs with several guitars](experiments/passages/README.md) may now teach by passages: 111 guitars, 99 minutes. This fit leaves out nine passage guitars by validation or test artists.
 - **Tempo**: the chooser for a guitar recorded alone was learned again, from GuitarSet and the train songs that passed the checklist. Its [training](models/tempo/README.md) is now in the repository.
 - **Training**: the chord namer trains equally long however few songs there are. On the clean songs that gives 77% of the major and minor chords instead of 59%.
-- **Tuning and capo**: Leadsheet now also listens for the tuning with a network of its own, next to the search it already did.
 - A song with a string tuned very low no longer stops the engine while it looks for chord shapes.
 - **Tablature**: Leadsheet now listens for which string each note is played on: a thick string rings differently from a thin one.
 - **Tablature**: a chord that comes back in a song is now played in the same place every time, and chords that follow each other stay on the same strings when they can, as guitarists do.

@@ -56,6 +56,18 @@ class Voicing(unittest.TestCase):
             self.assertEqual(frets.shape, (chords, 8, 6))
             self.assertTrue((np.diff(chance, axis=1) <= 1e-5).all())
 
+    def test_ringing_open_chord_on_a_retuned_guitar(self):
+        strings = (40, 47, 52, 56, 59, 64)
+        p = np.zeros((17, len(voicing.PITCHES)))
+        p[:, np.array(strings) - voicing.LOW] = .99
+        np.testing.assert_array_equal(voicing._alternate(p, strings), np.zeros((17, 6)))
+
+    def test_paired_strings_cannot_double_the_support_for_a_pitch(self):
+        strings = (38, 45, 50, 50, 62, 62)
+        frets, mask, _ = voicing.playable(strings)
+        open_chord, = mask[(frets == 0).all(1)]
+        self.assertEqual(open_chord.sum(), 4)
+
     def test_nothing_heard(self):
         self.assertEqual(voicing.choose(self.segs, [], [], self.guitar), [])
 

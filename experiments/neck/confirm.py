@@ -43,15 +43,16 @@ def check():
     np.testing.assert_array_equal(truth, [d["truth"] for d in ds])
     installed = [tn.load(run.models(song)["tuning_ear"]) for song in train]
     zero = np.zeros_like(installed[0])
-    fixed = np.stack([ear.scores(m["x"], zero) for m in ms])
+    fixed = np.stack([ear.evidence(m["x"], zero) for m in ms])
 
     def infer(edit):
         return np.stack([ear.scores(edit(m["x"]), w) for m, w in zip(ms, installed)])
 
     full = infer(lambda x: x)
-    np.testing.assert_allclose(full, fixed+crossed(folds), atol=1e-5)
-    for name, scores in [("without fit", fixed), ("one artist out", fixed+crossed(artist)),
-                         ("original vocabulary", full[:, :len(tn.WAYS)]), ("full", full)]:
+    raw = fixed + crossed(folds)
+    np.testing.assert_allclose(full, ear.steady(raw), atol=1e-5)
+    for name, scores in [("without fit", fixed), ("one artist out", ear.steady(fixed + crossed(artist))),
+                         ("original vocabulary", raw[:, :len(tn.WAYS)]), ("before reach", raw), ("full", full)]:
         summary(ds, name, scores, ear.WAYS[:scores.shape[1]], True)
     print("capo", sum(ear.GUITARS[r.argmax()].capo == d["capo"] for d, r in zip(ds, full)))
     # Repeat each half to equalise the absolute support thresholds.
@@ -62,7 +63,7 @@ def check():
     trials = []
     for _ in range(20):
         keep = (rng.random(artist.max()+1) < .8)[artist]
-        scores = fixed + crossed(folds, keep)
+        scores = ear.steady(fixed + crossed(folds, keep))
         trials.append((ear.WAYS[scores.argmax(1)] == truth).all(1).sum())
     print("80% artist subsamples", sorted(Counter(trials).items()))
 

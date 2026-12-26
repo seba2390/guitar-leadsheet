@@ -2,6 +2,12 @@
 
 Which pitches the main guitar holds in each chord, to be weighed against the shapes.
 
+For standard intervals (also with a capo or a uniform change in pitch), the
+shape network proposes fingerings. For different intervals the engine searches
+the playable library directly, scoring expected pitch overlap and favouring
+easy reaches. Two strings sounding in unison only count once. See the
+[comparison](../../experiments/neck/README.md#what-happens-to-chord-diagrams).
+
 - Runs in `leadsheet/guitar/voicing.py`, weights in `leadsheet/data/voicing.pt`.
 - Trained by `train.py`, after `models.shapes`.
 

@@ -192,6 +192,10 @@ def record(tag, version):
     from . import scores
     songs = json.loads((RESULTS / f"{tag}.json").read_text())["songs"]
     same = scores.songs()
+    if version.endswith("-candidate"):
+        eligible = {s.id for s in catalog.load() if s.split in ("train", "validation")}
+        if set(songs) != eligible or not all(row["scores"] for row in songs.values()):
+            raise ValueError("The preview requires a complete train and validation run, without test songs")
     if missing := [i for i in same if i not in songs]:
         return print("not kept, these songs have no score:", *missing)
     kept = Path(__file__).resolve().parent / "results" / f"{version}.json"
@@ -200,7 +204,8 @@ def record(tag, version):
     kept.write_text("{\n" + ",\n".join(lines) + "\n}\n")
     today = datetime.date.today().isoformat()
     new = [scores.Score(today, version, m, round(v, 1)) for m in METRICS for v, n in [average([songs[i] for i in same], m)] if n]
-    scores.save([x for x in scores.load() if x.version != version] + new)
+    replaced = {version, f"{version}-candidate"}
+    scores.save([x for x in scores.load() if x.version not in replaced] + new)
 
 
 def main():

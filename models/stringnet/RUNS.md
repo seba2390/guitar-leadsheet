@@ -6,7 +6,7 @@ songs, as the tab has them, through the engine's own placing. For whole songs th
 picked on the same songs, so those numbers are a little flattering.
 
 **26 December 2026: the networks were learned again**, only from songs and passages that passed the [checklist](../../benchmark/admission/README.md).
-`first`, `fast48`, `even` and `habit` in `weights/` are the new ones. The weights of `today`, `g48-5k`, `passage-pilot` and `pilot-band` are removed.
+`first` and `habit` are shared by both fits. The weights of `today`, `g48-5k`, `passage-pilot` and `pilot-band` are removed.
 Everything below is about the earlier networks, unless it says otherwise. In `runs.csv` the earlier runs of the same names are called
 `fast48-before` and `even-before` (100 songs), `fast48-69`, `even-69` and `habit-69` (69 songs), and `fast48-57`, `even-57` and `habit-57` (57 lessons).
 
@@ -14,10 +14,16 @@ Everything below is about the earlier networks, unless it says otherwise. In `ru
 |---|---|---|---|---|---|---|
 | `fast48` | 74.8 | 83.6 | 70.7 | 61.9 | 42.5 | 72.3 |
 | `even` | 73.4 | 82.2 | 65.7 | 61.5 | 39.5 | 70.1 |
+| `cleanfast` | 74.1 | 83.9 | 69.2 | 60.0 | 37.8 | 68.0 |
+| `cleaneven` | 73.7 | 81.6 | 67.9 | 58.7 | 43.0 | 71.1 |
 | `habit`, only the pitch | 71.5 | 82.2 | 67.1 | 55.7 | 32.3 | 59.5 |
 
 These are of the clips of 137 songs and guitars, so they don't compare with the tables below. What they gave in the engine is in
-[experiments/expanded](../../experiments/expanded/README.md).
+[experiments/expanded](../../experiments/expanded/README.md) and [experiments/neck](../../experiments/neck/README.md).
+Leaving out the older band practice cost `cleanfast` 0.7 points versus `fast48`
+but `cleaneven` gained 0.3 versus `even`. The `commit` in the generated records
+is the enclosing checkout, not the source snapshot; the profile and reader
+preparation code is in `97342c0`.
 
 ## Whole songs
 

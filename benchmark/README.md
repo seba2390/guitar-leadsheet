@@ -10,7 +10,7 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `supplement.csv`, `passages.csv` | Songs with several guitars that teach by the [passages](admission/README.md#songs-with-several-guitars-passages) in which one plays alone, and what was measured of each passage. For training only: never scored, and not in the numbers above. |
 | `scores.csv` | What each version scored: date, version, metric, value. |
 | `progress.txt` | The train and validation songs that versions are scored on from now on: those that passed the checklist on 2026-12-25. **The scores up to 0.1.7 are the means of 91 other songs, 77 of which failed it, so they don't compare with later ones.** |
-| `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
+| `progress.svg` | The README compares the 0.1.3 control, 0.1.7 **rerun** and latest result on the same 43 songs. The older 91-song timeline stays separate in the overview. Drawn by `python -m benchmark overview`. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
 | `learned.json` | Which songs, and which guitars of `supplement.csv`, each of the app's models learned from. All of them passed the checklist. Up to 0.1.7 the models also learned from songs that didn't. Written by [models/](../models/README.md). |
@@ -111,6 +111,11 @@ validation songs too. Those in `learned.json` now learned only from the train so
   A song that failed the checklist is in no split: its passages may teach whatever it was drawn for.
 - **Every version is scored on the songs of `progress.txt`** for the timeline: `python -m benchmark.run --tag NAME`, then
   `--tag NAME --record VERSION` and `python -m benchmark overview`. That list doesn't change when songs are added.
+  `0.1.7-rerun` is the historical fit scored again with the new checklist, not a clean training run.
+  `0.1.3-control` uses the tagged engine with its song-trained tempo chooser off ([replay](../experiments/neck/replay.py)).
+  For a preview on main use `--record VERSION-candidate` with the completed train and validation run.
+  Recording `VERSION` replaces its preview in the timeline; remove the superseded
+  `results/VERSION-candidate.json` when committing the release scores. Never use a test run for the preview.
 - **Other sets aren't compared with each other.** When songs are added or removed, score the previous
   version again on the new list before comparing two versions on it.
 - Recordings, tabs and links never go into the repository.

@@ -56,7 +56,9 @@ The first time you open it, Leadsheet downloads its models (about 1.6 GB on disk
 
 ## How good is it?
 
-![Scores by version](benchmark/progress.svg)
+![Scores on the same 43 train and validation songs](benchmark/progress.svg)
+
+The 0.1.8 candidate and both older engines heard the same recordings. We turned off 0.1.3's tempo chooser because it may have learned from the same artists. The 0.1.7 models learned from some material that later failed our checks. These are development scores, not a test on unseen songs.
 
 <details>
 <summary>What each score means</summary>
@@ -67,14 +69,15 @@ Leadsheet's result is compared with a full guitar tab of the same recording.
 - **Tempo:** songs where it is within 4%. Half or double the tempo counts as wrong.
 - **Chords:** share of the time that the root and major or minor are right.
 - **Key:** songs with the right key, major or minor included.
-- **Tuning and capo:** songs where all six open strings sound the right note, with any capo on.
+- **Sounding tuning:** songs where all six open strings sound the right note, with any capo on.
+- **Capo:** songs where the capo fret is right, including no capo.
 - **Guitar notes:** one score for two things: how many of the notes shown are really played, and how many of the main guitar's notes are found.
 - **String and fret:** of the main guitar's notes that were found, how many are in the right place on the neck.
-- **Exact chord shape:** share of the time that every string of the chord is right. One wrong string and it counts as wrong.
+- **Exact chord shape:** share of the time that every string of the chord is right. One wrong string and it counts as wrong. The last row counts only standard tuning without a capo.
 
 </details>
 
-Use the result as a starting point and check it by ear. Tempo, time signature, chords and key are mostly right. The exact place on the neck is the weak spot, above all when the guitar isn't in standard tuning, so **set the tuning and capo yourself if you know them**.
+Use the result as a starting point and check it by ear. The exact place on the neck is still the weak spot. Leadsheet works out the tuning and capo automatically; you can also set them yourself.
 
 [All scores](benchmark/OVERVIEW.md#scores-by-version) · [How they are measured](benchmark/README.md)
 

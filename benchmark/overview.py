@@ -9,8 +9,10 @@ from .catalog import GENRES, METER_CLASSES, METERS, PITCHES, SPLITS, TUNINGS
 FILE = Path(__file__).resolve().with_name("OVERVIEW.md")
 PROGRESS = FILE.with_name("progress.svg")
 # the scores a player would ask about
-SHOWN = {"meter": "Time signature", "tempo": "Tempo", "majmin": "Chords", "key": "Key", "tuning": "Tuning and capo", "notes_f": "Guitar notes",
-         "fret": "String and fret", "voicing": "Exact chord shape"}
+SHOWN = {"meter": "Time signature", "tempo": "Tempo", "majmin": "Chords", "key": "Key",
+         "tuning": "Sounding tuning", "capo": "Capo", "notes_f": "Guitar notes", "fret": "String and fret",
+         "shape": "Exact chord shape", "voicing": "Shape (standard only)"}
+CONTROL, RERUN = "0.1.3-control", "0.1.7-rerun"
 ABOUT = {"train": "The models learn from these songs.",
          "validation": "These songs choose between versions, settings and models. No model learns from them.",
          "test": "These songs say how good a release is. They are scored for a release only and never guide anything."}
@@ -54,46 +56,73 @@ def text(songs, scores):
                       [[v, c[v], f"{100 * c[v] / max(n, 1):.0f}%", *(x[v] for x in each)] for v in order])
     versions = by_age(scores)
     got = {(s.version, s.metric): s.value for s in scores}
+    cut = versions.index(CONTROL)
     out += ["", "# Scores by version", "", f"![Scores by version]({PROGRESS.name})", "",
-            f"In percent, higher is better, on the same {OLD} train and validation songs up to 0.1.7, which are no longer all in the benchmark, and on the {len(sc.songs())} of progress.txt after it. A version that isn't here "
-            "scores as the one before it.", ""]
-    out += _table(["", *versions], [[label, *(f"{got[v, m]:g}" if (v, m) in got else "" for v in versions)]
-                                    for m, label in sc.METRICS.items() if any((v, m) in got for v in versions)])
+            f"Percent right on the same {len(sc.songs())} train and validation songs in `progress.txt`. "
+            "Not every song qualifies for every measure. The 0.1.3 control turns off the old song-trained tempo chooser. "
+            "It has enough matched notes to score string and fret on 34 songs, versus 36 for 0.1.7 and 0.1.8. "
+            "The 0.1.7 rerun used the new checklist for scoring, "
+            "but its models learned from material that later failed. These are development scores, not release tests.", ""]
+
+    def history(group):
+        return _table(["", *group], [[label, *(f"{got[v, m]:g}" if (v, m) in got else "" for v in group)]
+                                     for m, label in sc.METRICS.items() if any((v, m) in got for v in group)])
+
+    out += history(versions[cut:])
+    out += ["", "## Earlier benchmark", "", f"These scores used {OLD} songs, most of which later failed the checklist. "
+            "Do not compare them with the chart above.", "", *history(versions[:cut])]
     return "\n".join(out) + "\n"
 
 
 def by_age(scores):
-    return sorted({s.version for s in scores}, key=lambda v: [int(x) for x in v.split(".")])
+    def order(v):
+        number = tuple(map(int, v.split("-")[0].split(".")))
+        historical = number <= (0, 1, 7) and v not in (CONTROL, RERUN)
+        return not historical, number
+
+    return sorted({s.version for s in scores}, key=order)
 
 
 def progress(scores):
-    """progress.svg: a small chart for each of SHOWN, from the oldest version to the newest."""
+    """Compare only versions scored on the fixed roster. Never connect the old and new benchmarks."""
     versions, got = by_age(scores), {(s.version, s.metric): s.value for s in scores}
-    wide, high, columns, edge, plot = 212, 164, 4, 16, 64
-    rows = -(-len(SHOWN) // columns)
-    width, height = 2 * edge + columns * wide, 2 * edge + 30 + rows * high
+    latest = versions[-1]
+    label = latest.replace("-candidate", " candidate")
+    width, height = 900, 128 + 36 * len(SHOWN)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
-           'font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
-           f"<title>Scores of Leadsheet {versions[0]} to {versions[-1]}, in percent</title>",
+           'font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#20352c">',
+           f"<title>Leadsheet: 0.1.3 control, 0.1.7 rerun and {label}, percent right</title>",
            f'<rect width="{width}" height="{height}" rx="12" fill="#ffffff"/>',
-           f'<text x="{edge + 12}" y="{edge + 14}" font-size="13" fill="#666666">Percent right, up to 0.1.7 on the same {OLD} songs (chord shape: those in standard tuning)</text>']
+           f'<text x="24" y="32" font-size="18" font-weight="600">Same {len(sc.songs())} songs · Train and validation</text>',
+           '<text x="24" y="64" fill="#586760">Percent right</text>',
+           '<text x="876" y="32" text-anchor="end" font-size="14" fill="#586760">Change since 0.1.7</text>',
+           '<g text-anchor="end" font-size="14" font-weight="600">',
+           '<text x="566" y="64" fill="#445893">0.1.3 control</text>',
+           '<text x="662" y="64" fill="#586760">0.1.7 rerun</text>',
+           f'<text x="792" y="64">{label}</text>',
+           '<text x="876" y="64">Change</text></g>']
+    for tick in (0, 25, 50, 75, 100):
+        x = 210 + 2.4 * tick
+        out += [f'<text x="{x}" y="64" font-size="12" text-anchor="middle" fill="#586760">{tick}</text>',
+                f'<path d="M{x} 76V{height - 46}" stroke="#e8eeeb"/>']
     for i, (metric, name) in enumerate(SHOWN.items()):
-        x0, y0 = edge + i % columns * wide + 12, edge + 30 + i // columns * high
-        points = [(k, got[v, metric]) for k, v in enumerate(versions) if (v, metric) in got]
-        at = lambda k, value: (x0 + 14 + k * (wide - 58) / max(len(versions) - 1, 1), y0 + 58 + plot * (1 - value / 100))
-        dots, base = [at(*p) for p in points], y0 + 58 + plot
-        out += [f'<text x="{x0}" y="{y0 + 20}" font-size="13" font-weight="600" fill="#191919">{name}</text>',
-                f'<line x1="{x0}" y1="{base}" x2="{x0 + wide - 28}" y2="{base}" stroke="#d9d9d9"/>',
-                f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in dots)}" fill="none" stroke="#257de0" stroke-width="2" '
-                'stroke-linejoin="round" stroke-linecap="round"/>']
-        for j, ((k, value), (x, y)) in enumerate(zip(points, dots)):
-            last = j == len(points) - 1
-            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>')
-            if last or not j:
-                out.append(f'<text x="{x:.1f}" y="{y - 10:.1f}" font-size="{15 if last else 12}" font-weight="{600 if last else 400}" '
-                           f'fill="{"#191919" if last else "#666666"}" text-anchor="middle">{value:.0f}</text>')
-            if last or not j or len(versions) <= 4:
-                out.append(f'<text x="{x:.1f}" y="{base + 16}" font-size="11" fill="#666666" text-anchor="middle">{versions[k]}</text>')
+        first, old, new = (got[v, metric] for v in (CONTROL, RERUN, latest))
+        y = 96 + 36 * i
+        color = "#157052" if new > old else "#a04423" if new < old else "#586760"
+        change = f"{new - old:+.1f} pt" if new != old else "—"
+        out += [f'<text x="24" y="{y + 5}">{name}</text>',
+                f'<path d="M210 {y}h240" stroke="#e8eeeb" stroke-width="4"/>',
+                f'<rect x="{206 + 2.4 * first:.1f}" y="{y - 13}" width="8" height="8" fill="#445893"/>',
+                f'<path d="M{210 + 2.4 * old:.1f} {y}h{2.4 * (new - old):.1f}" stroke="{color}" stroke-width="5"/>',
+                f'<circle cx="{210 + 2.4 * old:.1f}" cy="{y}" r="6" fill="white" stroke="#718078" stroke-width="2"/>',
+                f'<circle cx="{210 + 2.4 * new:.1f}" cy="{y}" r="5" fill="{color}"/>',
+                '<g text-anchor="end">',
+                f'<text x="566" y="{y + 5}" fill="#445893">{first:.1f}%</text>',
+                f'<text x="662" y="{y + 5}" fill="#586760">{old:.1f}%</text>',
+                f'<text x="792" y="{y + 5}" font-weight="600">{new:.1f}%</text>',
+                f'<text x="876" y="{y + 5}" fill="{color}">{change}</text></g>']
+    out.append(f'<text x="24" y="{height - 17}" font-size="13" fill="#586760">'
+               '0.1.3: tempo chooser off. String and fret: 34 eligible songs for 0.1.3, 36 for 0.1.7 and 0.1.8.</text>')
     return "\n".join([*out, "</svg>"]) + "\n"
 
 

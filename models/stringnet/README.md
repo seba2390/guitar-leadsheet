@@ -32,9 +32,10 @@ and fades differently. The app places the notes of the tab with it; the chord sh
 All clips lie in `models/stringnet/data/`, which is local and never committed: they are cut from recordings.
 
 The **trained networks** are in `weights/`, a folder for each run with its settings: `fold0.pt` to `fold4.pt` never heard a fifth of the
-artists, `net.pt` is a single one that heard no songs. `first` heard no songs and is what `even` starts from, `fast48` and `even` are the app's listeners, and
+artists, `net.pt` is a single one that heard no songs. `first` heard no songs and is what `cleaneven` starts from, `cleanfast` and `cleaneven` are the app's listeners, and
 `habit` only knows the pitches (`train habit --deaf --from nothing`). Commit the runs that are the best, or that others start from; not every try.
-All four are of 26 December 2026 and learned only from songs and passages that passed the checklist. Older runs were removed; their numbers are in `runs.csv`.
+The [current fit](../../experiments/neck/README.md) excludes the old synthetic band practice.
+`fast48` and `even` remain for the earlier listener experiments, not the app.
 
 ## Training
 
@@ -67,11 +68,11 @@ The app's own model learns from the notes the engine finds, among them other pla
 
 ```bash
 python -m models.stringnet.found bands
-python -m experiments.string_sound.transcribed --prepare --runs fast48 even --gpu  # one set of transcriptions per fold
-python -m models.stringnet.found hear --runs fast48 even
-python -m models.stringnet.found NAME --fold K             # K from 0 to 4, then --score
-python -m models.stringnet.found NAME --all
-python -m models.stringnet.found NAME --save               # leadsheet/data/stringnet.pt, and the five that score the train songs
+python -m experiments.string_sound.transcribed --prepare --runs cleanfast cleaneven --gpu
+python -m models.stringnet.found hear --runs cleanfast cleaneven
+python -m models.stringnet.found NAME --runs cleanfast cleaneven --fold K --steps 3000 --own 1000  # K from 0 to 4
+python -m models.stringnet.found NAME --runs cleanfast cleaneven --all --steps 3000 --own 1000
+python -m models.stringnet.found NAME --runs cleanfast cleaneven --save
 python -m benchmark.run --set train --tag before --opt string_model=off
 ```
 

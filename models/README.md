@@ -8,16 +8,17 @@ Everything that is learned: each folder here makes one of the app's models and t
 | [`notes/`](notes/README.md) | which of the notes heard belong in the tab | `leadsheet/notes/notechooser.py` | `notes.npz` |
 | [`chords/`](chords/README.md) | the name of each chord | `leadsheet/harmony/chordnamer.py` | `chords.npz` |
 | [`key/`](key/README.md) | the key | `leadsheet/harmony/keyfinder.py` | `key.json` |
-| [`tuning/`](tuning/README.md) | the guitar's tuning and capo | `leadsheet/guitar/tuningfinder.py` | `tuning.npz` |
+| [`tuning/`](tuning/README.md) | tuning and capo when the four pitch views are missing or a setting is supplied | `leadsheet/guitar/tuningfinder.py` | `tuning.npz` |
 | [`fingering/`](fingering/README.md) | the string of each note, from the notes alone | `leadsheet/guitar/fingering.py` | `fingering.pt` |
 | [`shapes/`](shapes/README.md) | the shapes guitarists hold | `leadsheet/guitar/shapenet.py` | `shapes.pt` |
 | [`voicing/`](voicing/README.md) | which of those is held in each chord | `leadsheet/guitar/voicing.py` | `voicing.pt` |
 | [`stringnet/`](stringnet/README.md) | the string of each note, **by listening** | `leadsheet/guitar/stringnet.py`, `reader.py` | `stringnet.pt` |
-| [`tuningnet/`](tuningnet/README.md) | the tuning and capo, **by listening**, together with `tuning/` | `leadsheet/guitar/tuningnet.py` | `tuningnet.pt` |
+| [`tuningnet/`](tuningnet/README.md) | the tuning and capo from whole-recording pitch profiles | `leadsheet/guitar/resonance.py` | `tuningnet.pt` |
 | [`tempo/`](tempo/README.md) | the tempo of a guitar recorded alone: the beat tracker's, half or double | `leadsheet/rhythm/meter.py` | `tempo_choice.json` |
 
 `common/synthtab.py` reads the 20,000 tabs of [SynthTab](https://synthtab.dev) (CC BY-NC 4.0; `python -m models.common.synthtab all_jams.zip`), without the
-songs on our list. `common/folds.py` parts the artists in five.
+songs on our list. For the current fit, also run `python -m experiments.neck.strict PATH_TO_TITLE_FILTERED_ARCHIVE`
+to remove missing or overlapping artists. `common/folds.py` parts the artists in five.
 
 ## Training
 
@@ -47,8 +48,11 @@ For stacked models, use the same held-out artist fold for the entire upstream pi
 predictions used as training inputs. The app fit combines out-of-fold examples. Shared SynthTab practice
 simulates note confidence rather than sampling it from benchmark songs. The [clean run](../experiments/clean/README.md)
 records the exact inputs and commands.
-The tuning listener's ear learns from the same checked real clips as the string listeners, including passages.
-Only whole train songs provide the tuning judge's real song examples.
+For the [current fit](../experiments/neck/README.md), reserve validation and test artists
+with `LEADSHEET_SUPPLEMENT=train-artists` and filter SynthTab by artist as well as title
+before training any model that uses it. The tuning profiles use two fixed networks
+on two stems, taking only complete seconds inside each admitted passage. Fit them
+with `python -m models.tuningnet.profiles` before preparing the string reader's inputs.
 
 ## A new model
 

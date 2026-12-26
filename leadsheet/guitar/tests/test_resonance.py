@@ -41,6 +41,15 @@ class Resonance(unittest.TestCase):
         x[:, :, pitches] = 1
         self.assertEqual(ear.GUITARS[ear.scores(x, np.zeros(48)).argmax()], Guitar(pitches, 3))
 
+    def test_uncertain_wide_shifts_favour_the_middle_but_clear_evidence_wins(self):
+        low, middle, high = [ear.GUITARS.index(Guitar(tuple(p + k for p in STANDARD), max(k, 0)))
+                             for k in (-4, 0, 4)]
+        votes = np.full(len(ear.GUITARS), -100.)
+        votes[[low, middle, high]] = [0., -.2, -.1]
+        self.assertEqual(ear.steady(votes).argmax(), middle)
+        votes[high] = 10.
+        self.assertEqual(ear.steady(votes).argmax(), high)
+
     def test_a_low_pitch_on_the_wide_stem_alone_is_not_a_floor(self):
         x = np.zeros((4, 120, 128), np.float32)
         x[3, :, 38] = 1

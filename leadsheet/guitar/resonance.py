@@ -6,7 +6,7 @@ Every candidate sees the same measurements, independently of note selection.
 """
 import numpy as np
 
-from . import tuningnet
+from . import tab, tuningnet
 from .tuning import Guitar, STANDARD
 
 VIEWS = (("alone_guitarnet", 100), ("alone_dettato", 50), ("guitarnet", 100), ("dettato_maps", 50))
@@ -62,6 +62,7 @@ PRIOR = np.r_[2 * tuningnet.USUAL, -np.array(_COST)]
 LOW = WAYS[:, 0]
 UNIFORM = (np.diff(WAYS) == np.diff(STANDARD)).all(1)
 DROP = (np.diff(WAYS) == np.diff((38, *STANDARD[1:]))).all(1)
+BEYOND_REACH = np.maximum(np.abs(WAYS[:, None] - WAYS[None]) - tab.REACH, 0).mean(2)
 
 
 def activity(x):
@@ -86,7 +87,7 @@ def clues(f, ways=WAYS):
     return np.concatenate([boundary, evidence], 2).transpose(1, 0, 2)
 
 
-def scores(x, weights):
+def evidence(x, weights):
     power, f = activity(x)
     votes = clues(f).reshape(len(WAYS), -1) @ weights
     # A match to several strings is stronger than a single loud note.
@@ -117,6 +118,22 @@ def scores(x, weights):
     advantage -= np.log1p(g.cumsum()[LOW - 1] / .02)
     capo = raised * advantage.clip(-2, 2) - 2 * raised_drop
     return PRIOR + votes + ring + floor + capo
+
+
+def steady(values):
+    """In a close call, avoid moving the hand far if another answer is right.
+
+    A semitone of error on an open string moves its notes one fret. Charge
+    only the part of that shift outside one hand position, averaged over
+    strings and weighted by the support for each competing tuning.
+    """
+    support = np.exp(values - values.max(axis=-1, keepdims=True))
+    support /= support.sum(axis=-1, keepdims=True)
+    return values - support @ BEYOND_REACH
+
+
+def scores(x, weights):
+    return steady(evidence(x, weights))
 
 
 def listen(alone, guitar, band, weights):
