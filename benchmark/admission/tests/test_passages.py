@@ -95,12 +95,9 @@ class Rules(unittest.TestCase):
             self.assertEqual(len(parts.why_not(row(**{name: ""}))), 1, name)
         self.assertEqual(len(parts.why_not(row(measured_by="before"))), 1)
 
-    def test_a_guitar_needs_a_hundred_notes_in_all(self):
-        few = [row(notes=60), row(notes=39, start=30.0, end=50.0)]
-        self.assertEqual(parts.parts(few), {})
-        self.assertEqual(parts.parts(few + [row(notes=90, track=2)]), {})  # another guitar's don't count
-        got = parts.parts(few + [row(notes=8, start=60.0, end=70.0)])
-        self.assertEqual(got["a-song~1"].spans, ((0, 20), (30, 50), (60, 70)))
+    def test_every_passage_that_passes_counts_however_few_notes_the_guitar_has(self):
+        got = parts.parts([row(notes=8), row(notes=39, start=30.0, end=50.0), row(notes=90, track=2), row(notes=7, track=3)])
+        self.assertEqual({k: p.spans for k, p in got.items()}, {"a-song~1": ((0, 20), (30, 50)), "a-song~2": ((0, 20),)})
 
     def test_broken_on_purpose(self):
         tab = two_guitars()
@@ -151,15 +148,23 @@ class TheGate(unittest.TestCase):
         self.rows[0]["other"] = 0.9
         self.assertRaises(passes.NotAdmitted, parts.demand, ["a-song~1"], "a test")
 
-    def test_test_and_validation_stay_unseen(self):
+    def test_no_other_version_of_a_benchmark_song_teaches(self):
         song, held = a_song(artist="The Band", title="One"), isolated.held_back
-        self.assertIsNone(held(song, [a_song("b", artist="Others", title="Two", split="test")]))
-        self.assertIsNone(held(song, [a_song("b", artist="Band", title="Two")]))
+        for split in ("train", "validation", "test"):
+            self.assertIsNone(held(replace(song, split=split), []))  # what it was drawn for before it failed
+            self.assertIsNone(held(song, [a_song("b", artist="Band", title="Two", split=split)]))
+            self.assertTrue(held(song, [a_song("b", artist="Band", title="One (Live)", split=split)]))
         for split in ("validation", "test"):
-            self.assertTrue(held(replace(song, split=split), []))
-            self.assertTrue(held(song, [a_song("b", artist="Band", title="Two", split=split)]))
             self.assertTrue(held(song, [a_song("b", artist="Others", title="One (Cover)", split=split)]))
-        self.assertTrue(held(song, [a_song("b", artist="The Band", title="One")]))  # the benchmark has it
+
+    def test_an_artist_who_taught_is_scored_by_models_that_never_heard_them(self):
+        part, song = a_song("x~1", artist="The Band"), lambda split: a_song("b", artist="Band", title="Two", split=split)
+        every = dict.fromkeys(run.unseen("anyone"), ["b-other"])
+        with mock.patch.object(catalog, "supplement", return_value=[part]), \
+                mock.patch.object(catalog, "learned", return_value={**every, "note_model": ["x~1"]}):
+            for split in ("validation", "test"):
+                self.assertEqual(run.models(song(split)), {"note_model": run.unseen("The Band")["note_model"]})
+                self.assertEqual(run.models(replace(song(split), artist="Others")), {})
 
     def test_models_are_not_taught_by_anything_else(self):
         with mock.patch.object(catalog, "SUPPLEMENT", self.data / "supplement.csv"):
@@ -168,7 +173,7 @@ class TheGate(unittest.TestCase):
                 self.assertEqual([s.id for s in catalog.supplement()], ["a-song~1"])
                 self.rows[0]["width"] = 0.9
                 self.assertEqual(catalog.supplement(), [])
-            with mock.patch.object(catalog, "listed", side_effect=lambda path=None: [a_song()] if path else [a_song("x", title="Another", split="test")]):
+            with mock.patch.object(catalog, "listed", side_effect=lambda path=None: [a_song()] if path else [a_song("x", split="test")]):
                 self.rows[0]["width"] = 0.1
                 self.assertRaises(passes.NotAdmitted, catalog.supplement)
 

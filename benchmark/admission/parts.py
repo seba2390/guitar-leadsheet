@@ -3,7 +3,7 @@ in the passages where it plays alone. Its id is the song's, `~` and the track's 
 
 As in passes.py no file says "passed": that is worked out from the numbers each time, so a change of the tab, the
 recording, the annotation, a limit or the measuring code takes the pass away. Parts teach models. They are never scored,
-never in songs.csv, and only of songs in the train split whose artist has no validation or test song."""
+never in songs.csv, and never of another version of a song in the benchmark."""
 import csv
 import functools
 import hashlib
@@ -46,7 +46,7 @@ def song_of(sid):
 
 
 def why_not(row):
-    """Everything that keeps a passage out by itself, as sentences. `enough` looks at a guitar's passages together."""
+    """Everything that keeps a passage out, as sentences."""
     out = [x for r in limits.RECORDING if (x := r.broken({r.name: row.get(f"song_{r.name}")}))]
     out += [x for r in limits.PASSAGE if (x := r.broken(row))]
     if row.get("measured_by") != measured_by():
@@ -57,12 +57,12 @@ def why_not(row):
 
 
 def admitted(rows):
-    """{part id: its rows}, of the guitars that have enough in the passages that pass."""
+    """{part id: its rows}, of the passages that pass."""
     of = defaultdict(list)
     for r in rows:
         if not why_not(r):
             of[f"{r['id']}{MARK}{int(r['track'])}"].append(r)
-    return {k: v for k, v in of.items() if sum(float(r["notes"]) for r in v) >= limits.PART_NOTES}
+    return dict(of)
 
 
 def load(path=FILE):
@@ -74,7 +74,7 @@ def load(path=FILE):
 
 
 def save(rows, path=FILE, failed=FAILED):
-    """The passages of guitars that pass to `path`, the others to `failed`."""
+    """The passages that pass to `path`, the others to `failed`."""
     fine = {id(r) for v in admitted(rows).values() for r in v}
     for file, some in ((path, [r for r in rows if id(r) in fine]), (failed, [r for r in rows if id(r) not in fine])):
         Path(file).parent.mkdir(exist_ok=True)

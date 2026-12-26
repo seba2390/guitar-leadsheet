@@ -115,13 +115,16 @@ def unseen(artist):
 
 def models(song):
     """The models to score a song with, as engine options: the app's own, but for each that learned from the song the
-    one of its five-fold check that never saw the artist. A model from before there was a train split
-    (catalog.learned) learned from the validation songs too; none ever learned from a test song."""
-    if song.split == "test":
-        return {}
-    learned = catalog.learned()
-    return {k: m for k, m in unseen(song.artist).items()
-            if song.split == "train" or k not in learned or song.id in learned[k]}
+    one of its five-fold check that never saw the artist. So it is for a validation or test song whose artist taught it by
+    passages. A model from before there was a train split (catalog.learned) learned from the validation songs too; none ever
+    learned from a test song."""
+    from .admission.isolated import who
+    learned, same = catalog.learned(), [s for s in catalog.supplement() if who(s.artist) == who(song.artist)]
+    taught = {song.id, *(s.id for s in same)}
+    if song.split == "train":
+        return unseen(song.artist)
+    return {k: m for k, m in unseen(same[0].artist if same else song.artist).items()
+            if (k not in learned and song.split != "test") or taught & set(learned.get(k, ()))}
 
 
 def known(tab):

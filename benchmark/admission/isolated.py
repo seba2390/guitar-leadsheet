@@ -38,12 +38,10 @@ def who(artist):
 
 
 def held_back(song, benchmark):
-    """Why a song may not teach, whatever its passages are like, or None: test and validation stay unseen."""
-    if song.split != "train":
-        return f"it is in the {song.split} split"
+    """Why a song may not teach, whatever its passages are like, or None: no song of the benchmark teaches in another version.
+    The split it was drawn for before it failed says nothing, and its artist may have songs in any split: `run.models` scores
+    those with models that never heard the artist."""
     for s in benchmark:
-        if s.split != "train" and who(s.artist) == who(song.artist):
-            return f"its artist has a {s.split} song"
         if collection._title(s) == collection._title(song) and (s.split != "train" or who(s.artist) == who(song.artist)):
             return f"it is a version of a {s.split} song"
     return None
@@ -147,5 +145,5 @@ def run(songs, benchmark, jobs=16, again=(), say=print):
     why = {s.id: held_back(s, benchmark) for s in ready}
     parts.save([r for r in rows if not why[r["id"]]])
     kept = {p.song for p in parts.parts().values()}
-    catalog.save([replace(s, traits="file") for s in sorted(ready, key=lambda s: s.id) if s.id in kept], catalog.SUPPLEMENT)
+    catalog.save([replace(s, traits="file", split="train") for s in sorted(ready, key=lambda s: s.id) if s.id in kept], catalog.SUPPLEMENT)
     return rows, why

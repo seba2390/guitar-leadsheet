@@ -1,0 +1,20 @@
+{
+ "deaf": false,
+ "fast": true,
+ "bf16": false,
+ "shares": {
+  "guitarset": 0.3,
+  "made": 0.7
+ },
+ "evenly": false,
+ "steps": 8000,
+ "size": [
+  48,
+  256
+ ],
+ "batch": 512,
+ "from": "nothing",
+ "why": "Clean shared start without songs",
+ "commit": "",
+ "clips": 116569
+}

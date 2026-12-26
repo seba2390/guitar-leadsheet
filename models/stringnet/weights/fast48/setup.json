@@ -1,11 +1,12 @@
 {
+ "deaf": false,
  "fast": true,
  "bf16": false,
  "shares": {
-  "songs": 0.47,
-  "new": 0.08,
-  "guitarset": 0.15,
-  "made": 0.3
+  "songs": 0.45,
+  "band": 0.25,
+  "guitarset": 0.1,
+  "made": 0.2
  },
  "evenly": false,
  "steps": 5000,
@@ -15,7 +16,7 @@
  ],
  "batch": 512,
  "from": "nothing",
- "why": "The clean list of songs, as fast48 before",
+ "why": "listener, with practice songs over admitted bands",
  "commit": "",
- "clips": 294529
+ "clips": 293306
 }

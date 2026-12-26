@@ -156,6 +156,7 @@ def subdivision(act, beats):
 # tempos to try against the tracker's: half and double. (2:3 and 3:4 grids
 # added nothing on GuitarSet and broke the meter of songs in 6/8 and 3/4.)
 TEMPO_RATIOS = (0.5, 2.0)
+TEMPO_MODEL = DATA / "tempo_choice.json"
 
 
 def grid_features(act, beats, notes, phases, bpb, bpm, ratio):
@@ -192,8 +193,7 @@ def grid_features(act, beats, notes, phases, bpb, bpm, ratio):
 def tempo_model():
     """The fitted grid chooser, or None."""
     import json
-    f = DATA / "tempo_choice.json"
-    return json.loads(f.read_text()) if f.exists() else None
+    return json.loads(TEMPO_MODEL.read_text()) if TEMPO_MODEL.exists() else None
 
 
 def grid_score(model, x):

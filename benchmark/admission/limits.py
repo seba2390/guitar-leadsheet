@@ -62,7 +62,6 @@ PASSAGE = (
     Rule("crowd", 0, 2.03, "recording", "{:.1f} pitches sound for each one written: another guitar?"),
     Rule("width", 0, 0.36, "recording", "the guitar comes from several places ({:.2f}): another guitar?"),
 )
-PART_NOTES = 100  # what one guitar needs in all its passages together, as a whole song does
 
 # Data that isn't songs with a tab and a video, so that these rules say nothing about it. For training only. Nothing
 # joins this list without the maintainer's word.
