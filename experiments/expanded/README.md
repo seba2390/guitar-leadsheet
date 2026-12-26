@@ -52,6 +52,50 @@ not gains**. The historical comparison below uses the earlier roster.
 | String and fret | 48.8 (42) | 48.7 | 49.2 (6) | 27.1 |
 | Exact shape | 13.8 (33) | 14.5 | 11.0 (6) | 17.1 |
 
+### Tuning controls on the shipped models
+
+All 49 songs again, identical eligibility for each measure. `oldfinder92`
+switches off the listener (`--opt tuning_ear=off`); `oldoracle92` supplies
+the tab tuning and capo (`--opt tuning=tab`) only to measure headroom.
+
+| % | Automatic | Finder alone | Given tuning and capo |
+|---|---:|---:|---:|
+| Tuning | 61.2 | 63.3 | 100 |
+| Capo | 79.6 | 81.6 | 100 |
+| String | 63.0 | 66.4 | 66.5 |
+| String and fret | 48.8 | 51.1 | 75.4 |
+| Voicing pitches | 62.7 | 60.1 | 56.3 |
+| Exact shape | 13.8 | 13.7 | 16.0 |
+
+Do **not** remove the listener on this evidence. The finder alone corrects
+six train songs and breaks four (paired 95% artist interval for tuning:
+-9.8 to +20.5 points). It loses one validation song, from 7/8 to 6/8, and
+costs 2.6 points on voicing pitches overall. Supplying the truth improves
+string and fret by 26.6 points, but costs 6.4 on voicing pitches. The latter
+needs its own investigation; correct tuning alone will not fix diagrams.
+
+`python -m experiments.expanded.tuning before92` uses the shipped artist
+folds on the 41 train songs. It checks each automatic decision against the
+benchmark. Just 38 reference tunings are among the 190 candidates; all
+38 are also among the finder's 78. Standard tuning alone covers 21 songs.
+
+| Ranking experiment | First | First two | First three |
+|---|---:|---:|---:|
+| Automatic | 23 | 29 | 31 |
+| Finder | 25 | 28 | 31 |
+| Halfway between finder and listener log scores | 25 | 29 | 31 |
+| Add the log prior once more | 26 | 30 | 32 |
+| Subtract half the log prior | 21 | 25 | 28 |
+| Prefer recurring bass pitches with little below them | 22 | 29 | 31 |
+| Prefer open pitches that sustain | 23 | 28 | 30 |
+| Prefer eight common first-position shapes | 21 | 27 | 29 |
+
+The last three add one standardized cue at a time. The intuition was that
+open strings and easy positions recur (see [GAPS](https://arxiv.org/abs/2408.08653)
+on classical guitar) and that repeated low notes should matter more than
+isolated ones. None improved first choices. No outside recordings or
+weights were used for these experiments.
+
 ### Recipe
 
 Use a separate workspace for the fit, with the checked benchmark feature
