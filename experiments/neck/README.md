@@ -61,7 +61,9 @@ even the held-artist numbers below are development results.
 `experiments.neck.profiles` caches the four views for admitted lessons only.
 `experiments.neck.ranking` got 22/41 with whole songs, 24 with passages,
 28 with breadth, 30 with the floor and 32 with the combined early rules.
-`experiments.neck.relative` is the small shared-pitch neural alternative.
+`experiments.neck.relative` tried two small networks on 78 common tunings.
+Two seeds of `pattern` got 22 and 22, their mean scores got 24; `strings`
+got 22 and 23, their mean got 23. Neither justified a larger run.
 The selected linear ranker has 48 coefficients and learns on the original 190
 answers. Fixed interval families (fourths, fifths and paired drones) extend
 the search to 380 distinct sounding guitars without extra learned classes.
@@ -98,3 +100,29 @@ whole sheet. On four train examples (whole/passage, original/retuned), the
 same notes, times, confidences, FretNet costs, tuning, capo and cents took
 4.49 s instead of 21.92 s. All 143 frame arrays and targets also matched the
 original cache after enforcing single-passage windows.
+
+## What happens to chord diagrams?
+
+`experiments.neck.grips` holds the predicted pitches and segment boundaries
+fixed and changes only the shape search. Run it with the new weights and
+the beam decoder from `97342c0` for the control. The groups are defined by
+the **predicted intervals**, not by the answers. Both are train only; the
+final string reader is off since the diagrams don't depend on it.
+
+| Search (12 altered-interval songs) | Voicing pitches | Exact shape |
+|---|---:|---:|
+| Learned beam | 41.53 | 5.04 |
+| Reachable grips by pitch overlap | 67.00 | 18.59 |
+| With mild hand preference | 68.07 | 22.15 |
+| With stronger hand preference | 67.82 | 21.75 |
+| Whole library, overlap alone | 67.82 | 18.64 |
+| Whole library, existing prior at 0.025 / 0.10 | 67.31 / 65.22 | 19.60 / 20.92 |
+| Integrated reach filter on the existing library | 68.12 | 22.15 |
+
+Use the library's existing finger and barre rules. Count a pitch only once
+even on paired strings, and mildly prefer open strings, low hand positions,
+short stretches and few gaps. With `--standard` (15 songs) the mild hand
+preference improved pitches 63.29 to 65.50 but lost exact shapes 19.52 to
+17.01. Keep the learned beam for standard intervals, including a uniform
+shift or capo. The first 50-chord screen of both libraries took 0.29 s
+beside 4.89 s for the cached engine.
