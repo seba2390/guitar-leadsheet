@@ -46,6 +46,7 @@ With an isolated guitar and the string reader, the final TAB also follows the ha
 The isolated guitar's bass register helps locate high accompaniment, and a diagram can suggest a ringing open string.
 This happens **after** the diagrams are chosen, so they still use the placements they learned from.
 `--opt hand_position=off` restores the earlier placement for comparisons.
+The [guitar attribution experiments](experiments/attribution/README.md) replay the current placement order and measure main-guitar and exact TAB precision and recall separately from the benchmark.
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 

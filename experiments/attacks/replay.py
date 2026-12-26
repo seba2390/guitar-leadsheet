@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 import json
 import multiprocessing as mp
 from pathlib import Path
@@ -90,7 +91,7 @@ def oracle(kind, raw, tab, fit, scale):
             for n, e in zip(raw, notes) if id(e) in selected]
 
 
-def measure(job):
+def measure(job, *, current=False):
     song, modes = job
     if song.split != "train" or recordings.links()[song.id]["confidence"] != "confirmed":
         raise ValueError("Expected a confirmed train recording")
@@ -108,12 +109,14 @@ def measure(job):
     scale = pitch.speed(cents) if abs(cents) >= pitch.MIN_CENTS else 1.
     io = perf_counter() - start
     choose, place = chooser.choose, hand.place
-    baseline = json.loads((run.RESULTS / "reach92.json").read_text())["songs"][song.id]
+    control = "drone019" if current else "reach92"
+    baseline = json.loads((run.RESULTS / f"{control}.json").read_text())["songs"][song.id]
     rows = {}
     for mode in modes:
         if tight < score.TIGHT and mode in ("perfect", "recover", "clean"):
             continue
         captured, placements, times = [], [], {"io": io}
+        order = []
         prediction = None
 
         def select(net, band, second, beats, places, alone, path, keep):
@@ -126,6 +129,9 @@ def measure(job):
             captured.extend(raw)
             if mode in ("perfect", "recover", "clean"):
                 raw = oracle(mode, raw, tab, fit, scale)
+            elif current and mode != "base":
+                from experiments.attribution.decode import rerank
+                raw, prediction = rerank(song, mode, raw)
             elif mode.startswith(("field", "rank", "neck")):
                 from .field import predict, propose
                 prediction = predict(mode, song, net, band, alone)
@@ -138,6 +144,10 @@ def measure(job):
             return [n for n in raw if n["conf"] > keep]
 
         def position(notes, costs, strings):
+            order.append("place")
+            if current and placements and prediction is not None:
+                from experiments.attribution.decode import adjust
+                costs = adjust(notes, costs, prediction)
             if mode == "occupied" and not placements:
                 from .probes import occupied
                 costs = occupied(notes, costs, strings)
@@ -157,13 +167,25 @@ def measure(job):
         if mode in ("sum", "blend", "split", "rivals") or mode.startswith("sum-"):
             from .stems import inputs
             out, wide = inputs(song, "blend" if mode == "blend" else "sum")
-        options = dict(opts, cents=cents, hand_position="off", cache_pictures="1" if mode == "base" else "0")
+        unchanged = mode == "base" or current and (mode.endswith("+place") or mode in ("habit", "timbre"))
+        options = dict(opts, cents=cents, cache_pictures="1" if unchanged else "0")
+        if not current:
+            options["hand_position"] = "off"
         if mode == "off":
             options["string_model"] = "off"
         t = perf_counter()
-        with patch.object(chooser, "choose", select), patch.object(hand, "place", position):
+        follow = hand.follow if current else None
+
+        def track(*args):
+            order.append("follow")
+            return follow(*args)
+
+        tracking = patch.object(hand, "follow", track) if current else nullcontext()
+        with patch.object(chooser, "choose", select), patch.object(hand, "place", position), tracking:
             result = engine.analyze_audio(mix, wide, out, song.id, options, progress=lambda *_: None)
         elapsed = perf_counter() - t
+        if current and order != ["place", "follow", "place"]:
+            raise RuntimeError("Expected diagrams, hand tracking, then final TAB")
         if not captured or len(placements) != (1 if mode == "off" else 2):
             raise RuntimeError("Missing chooser or placement pass")
         view = score.view(result)
@@ -183,6 +205,9 @@ def measure(job):
             est = window(tab, fit, view["notes"])
             t = perf_counter()
             scores.update(exact(tabs.main_guitar(tab).notes, est, fit))
+            if current:
+                from experiments.attribution.replay import details
+                scores.update(details(tabs.main_guitar(tab).notes, est, fit))
             times["match"] = perf_counter() - t
             if mode == "base":
                 raw = window(tab, fit, [dict(n, start=n["start"] / scale) for n in captured])
