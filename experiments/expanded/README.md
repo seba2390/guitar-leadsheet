@@ -1,0 +1,59 @@
+# Learning again with more songs
+
+26 December 2026. The [clean fit](../clean/README.md) (37 train songs) against the same with the [24 guitars that teach by passages](../passages/README.md), and against
+that with better training. 43 songs: 37 train, five-fold by artist, and 6 validation. Test songs were not scored. **None of this went into the app.**
+
+- **Clean**: 37 songs.
+- **Expanded**: and the 24 guitars. Everything else the same.
+- **Improved**: expanded, the chord namer trained for 600 updates, the voicing model after it, and the string listeners with 1,597 practice songs
+  (`--share songs=.45 band=.25 guitarset=.1 made=.2`): guitars with known strings over the bands of admitted train songs, never the band of an artist held out.
+
+| Metric (%) | Songs | 0.1.7* | 1fe33c3* | Clean | Expanded | Improved | Improved - clean | Train, 95% interval |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chord root | 30 | 82.9 | 82.9 | 80.8 | 82.5 | 82.0 | +1.2 | 0.0 to +3.5 |
+| Major/minor | 30 | 79.5 | 79.1 | 58.5 | 63.7 | **76.9** | +18.4 | +3.7 to +31.4 |
+| Sevenths | 30 | 71.3 | 71.0 | 51.8 | 56.8 | **68.9** | +17.1 | +2.7 to +30.4 |
+| Key | 43 | 86.0 | 86.0 | 88.4 | 88.4 | 88.4 | 0.0 | none changed |
+| Meter | 43 | 81.4 | 81.4 | 81.4 | 81.4 | 81.4 | 0.0 | none changed |
+| Tempo | 43 | 81.4 | 81.4 | 81.4 | 81.4 | 81.4 | 0.0 | none changed |
+| Beats F | 36 | 85.1 | 85.1 | 85.1 | 85.1 | 85.1 | 0.0 | none changed |
+| Bar lines F | 36 | 74.2 | 74.2 | 74.2 | 74.2 | 74.2 | 0.0 | none changed |
+| Notes someone plays | 36 | 70.1 | 69.9 | 69.6 | 68.0 | 68.0 | -1.6 | -3.4 to -0.2 |
+| Guitar notes found | 36 | 69.6 | 70.4 | 68.5 | 71.0 | 70.9 | +2.4 | -0.3 to +6.7 |
+| Notes F | 36 | 68.2 | 68.6 | 67.4 | 68.2 | 68.1 | +0.8 | -0.7 to +3.3 |
+| String | 15 | 59.7 | 61.3 | 58.5 | 56.0 | 56.8 | -1.8 | -7.3 to +3.6 |
+| Exact voicing | 8 | 32.3 | 32.3 | 29.8 | 29.4 | 29.4 | -0.5 | none changed |
+| Voicing pitches | 27 | 61.6 | 61.9 | 59.5 | 61.4 | 62.5 | +3.0 | -2.0 to +9.5 |
+| Tuning | 43 | 60.5 | 67.4 | 60.5 | 60.5 | 60.5 | 0.0 | -8.6 to 0.0 |
+| Capo | 43 | 79.1 | 88.4 | 81.4 | 81.4 | 81.4 | 0.0 | none changed |
+| String and fret | 36 | 51.8 | 56.5 | 47.5 | 47.6 | 47.7 | +0.3 | -6.0 to +6.0 |
+| Exact shape, any tuning | 27 | 12.1 | 12.3 | 11.4 | 11.6 | 11.7 | +0.3 | 0.0 to +1.0 |
+
+\* Learned from songs that did not pass the checklist, so not a fair opponent. They may flatter themselves.
+
+## What this says
+
+- **The chord gain is the longer training, not the passages.** With the 37 songs alone and 600 updates major/minor is 76.8, sevenths 68.6 and the root 81.7.
+- **The passages gave no clear gain in the engine.** The median change per song is within a point on every score; averages move because a few songs change their
+  tuning or their place on the neck. The expanded fit added 27% notes, but only 21 artists and hardly any high frets.
+- **Too few songs to see small gains.** String is measured on 15 songs. Two trainings of one network move single songs by 30 points and the average by 3.
+- **The app keeps its models.** The improved fit is behind 0.1.7 on major/minor (-2.6), sevenths (-2.4), string (-2.9) and string and fret (-4.0).
+
+## Where the points are lost
+
+- **Tuning.** Told the tuning, string and fret goes from 47.7 to **73.9** and string from 56.8 to 61.0. No training here changed that.
+- **The tuning listeners** correct as many songs as they break: without them (`--opt tuning_ear=off`) six train songs are won and four lost. On the 32
+  aligned songs the finder alone has 18 right, with the judge 16. The judge names all of its own songs right (100%) and 8 of 32 of others: it knows them by heart.
+- **Notes.** 85.2% of the main guitar's notes are among all that is heard (32 train songs), and 71% are chosen. Six seeds, slower, larger and smaller trees, and all six
+  together stay between 66.7 and 67.1 F. The precision lost to the passages is a shifted balance: at 0.32 instead of 0.28 it is 67.9 with 68.5 found, against 68.0 and 68.0 without
+  the passages. So better notes need better hearing, or other clues, not more fitting.
+
+## Tried, not kept
+
+| Try | On artists held out | In the engine |
+|---|---|---|
+| Fingering network, 12,000 steps on SynthTab instead of 3,000 | mean of two rounds of three seeds 73.3 and 73.6, was 72.3 and 72.2 | string and fret +0.5, **string -3.0**, mostly two songs |
+| 2,000 steps on our songs instead of 500 | 71.9 and 73.7, was 72.3 and 73.8 | - |
+| Three fingering networks together | 72.5 and 73.8: no better than one | - |
+| Two to four tuning networks together | 56.4 to 58.2% of 55 recordings, one alone 54.5 to 56.4 | - |
+| String listeners with practice songs | reader 68.9, was 68.4 | string +0.8, string and fret +0.1 (chords and voicing changed as well) |

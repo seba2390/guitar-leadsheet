@@ -7,6 +7,7 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 - **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions. It did not replace the app's models.
 - **Benchmark**: a song with several guitars can now teach by the passages in which one of them plays alone, checked by [rules of their own](benchmark/admission/README.md). It is never scored.
+- **Benchmark**: [everything was trained again](experiments/expanded/README.md) with those passages added. They gave no clear gain, and the app keeps its models.
 - **Training**: the chord namer trains equally long however few songs there are. On the clean songs that gives 77% of the major and minor chords instead of 59%. The app's chord model is unchanged.
 - **Tuning and capo**: Leadsheet now also listens for the tuning with a network of its own, next to the search it already did.
 - A song with a string tuned very low no longer stops the engine while it looks for chord shapes.

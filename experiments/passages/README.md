@@ -45,10 +45,35 @@ Minutes, of the 114. A passage can fail several rules.
 | Leaps within the passage | 6.9 | 1.9 |
 | Pitch of the recording | 5.7 | 3.5 |
 
-No limit was loosened. Up to five other videos were tried for each of the 20 songs that lost 15 seconds or more to the recording: three had a better one, which gave
+No limit was loosened. Up to five other videos were tried for each of the 20 songs that lost 15 seconds or more to the recording: five had a better one, which gave
 3 more minutes.
 
 ## What it takes to get more
 
 Songs that were once drawn for test or validation, but failed the checklist, hold about 1.6 times as much as those that may teach. They are not
 used: a song keeps its split. Only the maintainer can change that.
+
+## What they gave
+
+Everything was learned again with the 24 guitars added, with the settings and code of the [clean fit](../clean/README.md), so the chord namer still got its
+60 or so updates. Same 43 songs (37 train, five-fold; 6 validation); no test songs were scored. The passages themselves are never scored.
+Intervals resample the artists of the train songs.
+
+| Metric (%) | Songs | Clean | With passages | Change | Train change, 95% interval |
+|---|---:|---:|---:|---:|---:|
+| Chord root | 30 | 80.8 | 82.5 | +1.7 | +1.1 to +3.2 |
+| Major/minor | 30 | 58.5 | 63.7 | +5.3 | -1.3 to +5.4 |
+| Sevenths | 30 | 51.8 | 56.8 | +5.0 | -1.5 to +5.7 |
+| Notes someone plays | 36 | 69.6 | 68.0 | **-1.6** | -3.3 to -0.2 |
+| Guitar notes found | 36 | 68.5 | 71.0 | +2.5 | -0.1 to +6.8 |
+| Notes F | 36 | 67.4 | 68.2 | +0.8 | -0.5 to +3.4 |
+| String | 15 | 58.5 | 56.0 | **-2.5** | -7.4 to +2.4 |
+| Exact voicing | 8 | 29.8 | 29.4 | -0.4 | 0.0 to +0.3 |
+| Voicing pitches | 27 | 59.5 | 61.4 | +2.0 | -2.1 to +6.8 |
+| Tuning | 43 | 60.5 | 60.5 | 0.0 | -8.6 to 0.0 |
+| Capo | 43 | 81.4 | 81.4 | 0.0 | none changed |
+| String and fret | 36 | 47.5 | 47.6 | +0.1 | -6.4 to +5.9 |
+| Exact shape, any tuning | 27 | 11.4 | 11.6 | +0.2 | 0.0 to +0.9 |
+
+Only the root's gain is clear of chance, and so is the loss in precision. Most of the chord gain is on validation, from five songs, and most of
+it is training that was too short (see the clean log). The one string score of a validation song fell by 5 points. Tuning lost one train song and won one validation song.
