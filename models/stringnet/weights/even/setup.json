@@ -16,7 +16,7 @@
  ],
  "batch": 512,
  "from": "first",
- "why": "the same, strings drawn evenly",
- "commit": "",
- "clips": 293306
+ "why": "Clean listener with equal string sampling",
+ "commit": "cbcdb9a",
+ "clips": 300844
 }

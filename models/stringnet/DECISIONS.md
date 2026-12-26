@@ -4,7 +4,12 @@ Newest first. Each: what, why, and what would change it.
 
 ## 26 December 2026
 
-**The app has the networks that learned only from what passed the checklist**: 37 train songs and 24 guitars that passed by passages, besides
+**The app now uses the [49-song fit](../../experiments/expanded/README.md#after-retraining).**
+Of 41 train songs and 102 passage guitars, 137 lessons supplied real clips.
+The listeners also used 1,600 practice songs. String went from 63.0 to 64.4
+and string and fret from 48.8 to 52.2 with all models changed together.
+
+**The previous fit learned only from what passed the checklist**: 37 train songs and 24 guitars that passed by passages, besides
 GuitarSet, computed notes, practice songs and SynthTab. The trade, on 43 songs and with all of the app's models replaced at once: string 61.3 to 56.8,
 string and fret 56.5 to 47.7 ([numbers](../../experiments/expanded/README.md)). The older ones had learned from songs that failed the checklist, so
 their scores may flatter them. More admitted songs and passages are the way back up.

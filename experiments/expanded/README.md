@@ -138,6 +138,50 @@ On 36 aligned train recordings, the tuning judge alone got 12 right; the
 finder alone and the judge-score combination each got 21. This is not the
 packaged tuning listener's end-to-end result.
 
+### After retraining
+
+`expanded92` is now the app bundle. All ten models were fitted again.
+The five reader folds used 131, 132, 132, 132 and 132 usable transcriptions;
+the app reader used 132 with each artist held out upstream. The run records
+show the enclosing checkout `cbcdb9a`; the training and engine sources and
+admission lists in the isolated fit matched `912a6a9`.
+
+164 seconds with four workers and prepared features, not a cold timing.
+Same eligibility as `before92`. Train used all 40 artist-fold files, validation
+the app models. No test songs scored. Intervals are for changes in points,
+resampling train artists. Validation SD is across songs, not artists.
+
+| % | Before | Now | Train | Train change, 95% interval | Validation (n) | Validation SD |
+|---|---:|---:|---:|---:|---:|---:|
+| Chord root | 81.9 | 82.2 | 81.6 | -0.3 to +1.5 | 84.9 (7) | 17.8 |
+| Major/minor | 78.3 | 78.9 | 78.7 | -0.6 to +2.4 | 79.7 (7) | 18.1 |
+| Sevenths | 68.9 | 69.8 | 70.7 | -0.5 to +2.4 | 66.5 (7) | 32.1 |
+| Key | 87.8 | 87.8 | 90.2 | unchanged | 75.0 (8) | 46.3 |
+| Meter | 79.6 | 79.6 | 78.0 | unchanged | 87.5 (8) | 35.4 |
+| Tempo | 79.6 | 79.6 | 80.5 | unchanged | 75.0 (8) | 46.3 |
+| Key or related | 90.6 | 90.6 | 92.9 | unchanged | 78.8 (8) | 40.2 |
+| Tempo, half or double | 91.8 | 91.8 | 90.2 | unchanged | 100.0 (8) | 0.0 |
+| Note precision | 68.2 | 69.3 | 69.2 | -0.5 to +1.7 | 69.5 (6) | 12.1 |
+| Note recall | 72.1 | 72.1 | 70.9 | -1.8 to +1.3 | 79.3 (6) | 13.2 |
+| Beats F | 84.3 | 84.3 | 82.9 | unchanged | 93.1 (6) | 8.8 |
+| Bar lines F | 75.8 | 75.8 | 74.3 | unchanged | 84.7 (6) | 18.3 |
+| Notes F | 68.8 | 69.6 | 68.9 | -0.7 to +1.4 | 73.7 (6) | 11.4 |
+| String | 63.0 | 64.4 | 63.3 | -4.9 to +9.2 | 83.4 (1) | - |
+| Exact voicing | 34.1 | 32.5 | 30.7 | -6.6 to +0.4 | 50.8 (1) | - |
+| Voicing pitches | 62.7 | 59.9 | 61.3 | -7.6 to +2.4 | 53.7 (6) | 21.2 |
+| Tuning | 61.2 | 59.2 | 56.1 | -7.3 to +7.3 | 75.0 (8) | 46.3 |
+| Capo | 79.6 | 79.6 | 75.6 | -7.7 to 0.0 | 100.0 (8) | 0.0 |
+| String and fret | 48.8 | 52.2 | 50.7 | -3.7 to +8.4 | 61.4 (6) | 30.9 |
+| Exact shape | 13.8 | 12.8 | 13.0 | -2.9 to -0.0 | 12.0 (6) | 19.9 |
+
+The maintainer requested the newest fit, not a selection by score. It did
+**not** pass the usual regression check: tuning, exact voicing, voicing
+pitches and exact shape fell. Validation gained 12.2 points on string and
+fret but lost 6.5 on voicing pitches and one correct tuning. Only four
+validation artists. The low-D unit test also found weaker separation of
+guitar and bass: a 0.09986 probability gap versus 0.1628 before (required
+above 0.10). This artificial tone is not a measurement of song accuracy.
+
 ### Recipe
 
 Use a separate workspace for the fit, with the checked benchmark feature
@@ -169,7 +213,7 @@ window at passage edges. It is not a pure data ablation.
 26 December 2026. The [clean fit](../clean/README.md) (37 train songs) against the same with the [24 guitars that teach by passages](../passages/README.md), and against
 that with better training. 43 songs: 37 train, five-fold by artist, and 6 validation. Test songs were not scored. **None of this went into the app.**
 
-> **Later on 2026-12-26** the maintainer decided otherwise: the app's models are now those of **Improved**. Some scores are lower than with the models of
+> **Later on 2026-12-26** the maintainer decided otherwise: **Improved** became the baseline for the 49-song run above. Some scores are lower than with the models of
 > 1fe33c3, but those had learned from songs that failed the checklist.
 
 - **Clean**: 37 songs.
