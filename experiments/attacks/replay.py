@@ -114,8 +114,10 @@ def measure(job):
         if tight < score.TIGHT and mode in ("perfect", "recover", "clean"):
             continue
         captured, placements, times = [], [], {"io": io}
+        prediction = None
 
         def select(net, band, second, beats, places, alone, path, keep):
+            nonlocal prediction
             if not alone or second:
                 raise ValueError("Expected both isolated views and no optional listener")
             t = perf_counter()
@@ -124,6 +126,11 @@ def measure(job):
             captured.extend(raw)
             if mode in ("perfect", "recover", "clean"):
                 raw = oracle(mode, raw, tab, fit, scale)
+            elif mode.startswith(("field", "rank", "neck")):
+                from .field import predict, propose
+                prediction = predict(mode, song, net, band, alone)
+                if not mode.startswith("neck"):
+                    raw = propose(prediction, raw, alone, mode.startswith("field"))
             elif mode not in ("base", "off", "diagrams", "sum", "blend", "occupied", "open"):
                 from .probes import change
                 raw = change(mode, song, raw, args, choose)
@@ -137,6 +144,12 @@ def measure(job):
             if mode in ("open", "both", "balance"):
                 from .register import adjust
                 costs = adjust(notes, costs, strings, "open")
+            if mode.startswith("neck"):
+                from .field import frets
+                sounding = [n for n in captured if n["conf"] > chooser.KEEP]
+                if any(a["start"] != b["start"] for a, b in zip(sounding, notes, strict=True)):
+                    raise ValueError("Note order changed before placement")
+                costs = frets(prediction, sounding, costs)
             placements.append(place(notes, costs, strings))
             return placements[0] if mode == "diagrams" else placements[-1]
 

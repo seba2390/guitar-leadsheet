@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from benchmark.tabs import Note
+from experiments.attacks.field import field
 from experiments.attacks.probes import recurrent
 from experiments.attacks.replay import exact, window
 
@@ -37,3 +38,15 @@ class Phrase(unittest.TestCase):
         self.assertGreater(output[1]["conf"], .3)
         self.assertLess(output[4]["conf"], .9)
         self.assertEqual(recurrent(notes[:3], np.arange(12), alone), notes[:3])
+
+
+class PitchField(unittest.TestCase):
+    def test_attacks_on_either_side_of_a_bin_and_incomplete_tail(self):
+        guitar = {name: np.zeros((9, 88)) for name in ("onset", "frame")}
+        band = {name: np.zeros((5, 88)) for name in ("onset", "frame", "onset2")}
+        guitar["onset"][[3, 8], 31] = 1
+        band["onset2"][2, 31] = 1
+        x = field(guitar, band, (guitar, band))
+        self.assertEqual(x.shape, (2, 88, 10))
+        np.testing.assert_array_equal(x[:, 31, 0], [1, 0])
+        np.testing.assert_array_equal(x[:, 31, 9], [0, 1])

@@ -240,3 +240,37 @@ gained on only two artists. Cached control/phrase/balance engine means
 reuses string pictures, so this is not the inference overhead of retrieval.
 No clear win on both note quality and fingering. Reserve validation for
 a stronger candidate rather than choosing between these small trade-offs.
+
+## Learning attacks, string and sustain together
+
+`guard field` trains five small residual convolutional networks. Each
+predicts match class (main, other, unmatched) at wide and isolated
+proposals, with string and sustain (at least 300 ms) losses only at main
+matches. The ten input channels are attack and frame maxima over 40 ms,
+including both Dettato onset maps. No trained chooser predictions, tuning
+decisions or reference strings as inputs. The pitch receptive field
+includes fifths and octaves. Onset matching is on the original recording
+clock; windows are on the retuned clock, entirely inside one admitted
+interval. 136 lessons yielded 9,682 overlapping windows of 2.56 s; the
+five fits used 7,661 / 7,256 / 7,953 / 7,751 / 8,107. Preparation 39 s,
+600 steps per fold took 60 s total, peak 1,372 MiB allocated.
+
+`guard replay heads rank0 neck0 field0` (56 s). Rank blends the existing
+chooser with P(main) + 0.25 P(other). Field also proposes isolated attacks.
+Neck changes neither: add half the predicted negative log probability for
+each string before the two hand placements.
+
+| Six train songs | Notes P | R | F | TAB R | TAB F | Shape |
+|---|---:|---:|---:|---:|---:|---:|
+| Tagged | 78.39 | 80.44 | 79.21 | 67.25 | 60.09 | 28.50 |
+| Rank | 79.24 | 79.78 | 79.38 | 66.43 | 60.23 | 26.88 |
+| Field | 77.57 | 80.39 | 78.86 | 67.12 | 59.68 | 27.10 |
+| Neck | 78.41 | 80.43 | 79.22 | 67.42 | 60.27 | 28.73 |
+
+`guard replay positions neck0 --all --jobs 4` (106 s). Standard string
+rose 66.57 to 68.11, fret 70.61 to 71.60, TAB recall 52.03 to 52.60,
+TAB F 42.23 to 42.66, shape 23.91 to 23.98. Notes F fell 69.39 to
+69.31. Median artist TAB recall change zero (15/33 improved). The two
+near-total position failures stayed under 1% exact recall. A second
+opinion from the same pitch maps is not enough to resolve which string
+produced a pitch. No further training or promotion of this pilot.
