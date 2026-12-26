@@ -153,6 +153,9 @@ def signs(rows, loud):
 def told(signs, net):
     """`signs`, evened out, and their squares, as `whose` counts them."""
     x = (signs - net["whose.middle"]) / net["whose.spread"]
+    # A nearly silent stem can put a partial's log ratio far outside the
+    # training range. Don't extrapolate a quadratic into that tail.
+    x[:, :4] = x[:, :4].clip(-3, 3)
     return np.c_[np.ones(len(x)), x, x * x - 1]
 
 

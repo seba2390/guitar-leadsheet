@@ -93,6 +93,15 @@ class TuningFinder(unittest.TestCase):
         rows = np.array([[1.0, 2.0, 38, 0.9]])
         self.assertLess(tf.shares(tf.loudness(rows, (0.1 * tone(26), tone(26), 1.0)))[0], 0.3)
 
+    def test_extreme_stem_ratios_saturate_before_squaring(self):
+        net = {"whose.middle": np.zeros(11), "whose.spread": np.ones(11)}
+        signs = np.zeros((2, 11))
+        signs[:, :4] = [[-3, 3, -3, 3], [-9, 8, -7, 6]]
+        signs[:, 4] = 4
+        x = tf.told(signs, net)
+        np.testing.assert_array_equal(x[0], x[1])
+        np.testing.assert_array_equal(x[0, 12:17], [8, 8, 8, 8, 15])
+
     def test_low_notes_speak_for_the_guitar_that_has_them(self):
         count = np.zeros(tf.HIGH)
         count[38] = 50

@@ -5,6 +5,7 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Tuning**: a nearly silent overtone in the guitar track could make the finder more confident that a bass note belonged to the guitar. The finder now limits the effect of extreme volume ratios.
 - **Benchmark**: locally supplied recordings can now be confirmed against the tab without downloading them again. The [49-song baseline](experiments/expanded/README.md) includes six recordings previously skipped.
 - **Training**: check the passage guide again when reading a tab, keep fingering examples and string clips inside admitted passages, and use each fold's own available transcriptions.
 - **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions.
