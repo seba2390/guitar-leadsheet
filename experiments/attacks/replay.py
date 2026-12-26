@@ -124,7 +124,7 @@ def measure(job):
             captured.extend(raw)
             if mode in ("perfect", "recover", "clean"):
                 raw = oracle(mode, raw, tab, fit, scale)
-            elif mode not in ("base", "off", "diagrams", "sum", "blend", "occupied"):
+            elif mode not in ("base", "off", "diagrams", "sum", "blend", "occupied", "open"):
                 from .probes import change
                 raw = change(mode, song, raw, args, choose)
             times["choose"] = perf_counter() - t
@@ -134,6 +134,9 @@ def measure(job):
             if mode == "occupied" and not placements:
                 from .probes import occupied
                 costs = occupied(notes, costs, strings)
+            if mode in ("open", "both", "balance"):
+                from .register import adjust
+                costs = adjust(notes, costs, strings, "open")
             placements.append(place(notes, costs, strings))
             return placements[0] if mode == "diagrams" else placements[-1]
 

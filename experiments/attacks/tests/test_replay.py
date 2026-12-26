@@ -1,7 +1,10 @@
 import unittest
 from types import SimpleNamespace
 
+import numpy as np
+
 from benchmark.tabs import Note
+from experiments.attacks.probes import recurrent
 from experiments.attacks.replay import exact, window
 
 
@@ -22,3 +25,15 @@ class ExactTab(unittest.TestCase):
     def test_empty_output_still_counts(self):
         self.assertEqual(exact([Note(0., 1., 0, 0, 40)], [], lambda t: t),
                          {"tab_p": 0., "tab_r": 0., "tab_f": 0.})
+
+
+class Phrase(unittest.TestCase):
+    def test_same_surroundings_at_different_bar_phases(self):
+        notes = [dict(start=t + dt, pitch=p, conf=q if not dt else .8)
+                 for t, q in ((2, .3), (9, .9)) for dt, p in ((-1, 40), (0, 47), (1, 50))]
+        quiet = np.zeros((1200, 88))
+        alone = ({"onset": quiet}, {"onset": quiet[::2], "onset2": quiet[::2]})
+        output = recurrent(notes, np.arange(12), alone)
+        self.assertGreater(output[1]["conf"], .3)
+        self.assertLess(output[4]["conf"], .9)
+        self.assertEqual(recurrent(notes[:3], np.arange(12), alone), notes[:3])

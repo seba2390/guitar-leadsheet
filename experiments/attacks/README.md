@@ -165,3 +165,78 @@ for held-note evidence, [MT3](https://github.com/magenta/mt3) for instrument
 identity, [NoteEM](https://arxiv.org/abs/2204.13668) for alignment uncertainty,
 and [VoiceFilter](https://arxiv.org/abs/1810.04826) for competing-source
 evidence. No reference signal available to the automatic engine.
+
+## Can precision pay for recovery?
+
+```sh
+guard evidence
+guard roles roles --seed 1
+guard replay combine joint0 joint1 --all --jobs 4
+guard replay isolated add --all --jobs 4
+guard replay confidence contrast open both --all --jobs 3
+```
+
+The isolated attacks of the two fixed pitch networks raised raw recall
+86.05 to 90.22 but also raised proposals per reference from 5.75 to 7.92.
+After selection and placement, precision fell 1.50 points, recall rose
+only 0.45. Of emitted notes with isolated attack below 0.20, 25% still
+matched the main guitar, 28% only the wider reference and 46% neither:
+a hard veto would lose real attacks. In the more extreme case of wide
+support above 0.60 and isolated below 0.12 these were 19%, 41%, 40%
+on 34 songs. These are song-weighted match rates, not source labels.
+
+`joint` uses the calibrated main model to temper the boost from similar
+bars. `contrast` discounts weak isolated attacks only in proportion to
+the isolated strength of the song's confident notes, and also rescues
+repeated isolated attacks. `open` gives a bonus for an open string on
+both placement passes proportional to how often clear notes have the
+pitch of an estimated open string. Tuning itself doesn't change.
+
+| Train | Notes P | R | F | TAB P | R | F | Fret | String | Shape |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Tagged | 69.46 | 71.51 | 69.39 | 38.47 | 52.03 | 42.23 | 70.61 | 66.57 | 23.91 |
+| Add isolated proposals | 67.96 | 71.95 | 68.70 | 37.49 | 52.59 | 41.70 | 70.91 | 66.65 | 23.54 |
+| Joint seed 0 | 68.34 | 71.78 | 68.90 | 37.98 | 52.81 | 42.27 | 71.49 | 67.72 | 23.92 |
+| Joint seed 1 | 68.28 | 71.86 | 68.89 | 37.82 | 52.55 | 42.09 | 71.01 | 66.74 | 23.48 |
+| Contrast | 69.01 | 71.99 | 69.33 | 38.44 | 52.53 | 42.37 | 70.79 | 66.63 | 23.93 |
+| Open | 69.45 | 71.42 | 69.35 | 38.88 | 52.51 | 42.66 | 71.53 | 66.62 | 24.12 |
+| Both | 69.00 | 71.92 | 69.30 | 38.83 | 53.01 | 42.79 | 71.72 | 66.68 | 24.17 |
+
+Both gained 1.66, 0.18, 0.69, 0.61, 1.83 TAB recall points by fold.
+22 of 33 artists improved; median +0.42, range -1.47 to +11.95.
+95% paired artist intervals: TAB recall +0.29 to +1.92, TAB F -0.04 to
++1.39, shape -0.25 to +0.91, note precision -0.81 to -0.14. Notes F
+fell in four folds. Exact standard voicing rose 31.68 to 31.92, voicing
+pitches 66.16 to 66.18, major/minor 78.72 to 78.73 and sevenths 70.65
+to 70.66. Unchanged: root 81.60, tuning 92.68, capo 95.12, key 90.24,
+meter 78.05, tempo 80.49, beat F 82.87, downbeat F 74.27. Only 17
+eligible for string and 29 for chord naming. These intervals do not
+correct for trying multiple rules on the same artists. None of these
+results warrants changing the default. The two-seed check took 162 s
+plus 46 s for the second fit; the three deterministic probes took 269 s.
+
+## Recurring local phrases
+
+`guard replay phrases phrase` then `guard replay local phrase balance --all --jobs 4`.
+Look up six phrases by the two beats either side of an attack, skipping
+its immediate neighbors. Unlike the chooser's full-bar vote, this can
+match a phrase at a different bar phase. The same pitch missing in a
+similar passage is evidence against an attack. `balance` averages this
+and the repeated stroke probabilities, then uses the open-string bonus.
+
+| Train | Notes P | R | F | TAB P | R | F | Fret | String | Shape |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Tagged | 69.46 | 71.51 | 69.39 | 38.47 | 52.03 | 42.23 | 70.61 | 66.57 | 23.91 |
+| Phrase | 71.32 | 70.23 | 69.48 | 39.44 | 51.02 | 42.44 | 70.31 | 66.91 | 24.21 |
+| Balance | 69.29 | 71.78 | 69.32 | 38.86 | 52.85 | 42.76 | 71.67 | 66.50 | 24.16 |
+
+On the six-song screen all six gained notes F, but the shape increase
+28.50 to 30.19 came from one artist. On all train songs phrase gained
+precision and lost recall in **every** fold. Balance raised TAB recall
+in every fold (20/33 artists, median +0.28, range -2.94 to +13.26).
+TAB F gained on 19 artists, paired 95% interval -0.13 to +1.41. Shape
+gained on only two artists. Cached control/phrase/balance engine means
+2.39/4.61/4.87 s, peak PyTorch allocation 693 MiB. The control alone
+reuses string pictures, so this is not the inference overhead of retrieval.
+No clear win on both note quality and fingering. Reserve validation for
+a stronger candidate rather than choosing between these small trade-offs.
