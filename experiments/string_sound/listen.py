@@ -1,7 +1,7 @@
 """Listen to 32 adjacent clips at once, without the tab's ordering of simultaneous notes.
 
 python -m experiments.string_sound.listen passage32 --why "Can changes in tone place the hand?"
-python -m models.stringnet.whole weigh together --runs g48-5k even passage32
+python -m models.stringnet.whole weigh together --runs fast48 even
 """
 import argparse
 import json

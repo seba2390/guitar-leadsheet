@@ -1,6 +1,6 @@
 """Where two whole-song decisions differ, on exactly the same train artists after placing.
 
-python -m models.stringnet.compare gridshort passage-pilot-mix
+python -m models.stringnet.compare OLD NEW
 """
 import argparse
 import pickle

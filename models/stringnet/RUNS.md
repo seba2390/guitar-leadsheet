@@ -5,6 +5,20 @@ what they taught us. "Clips" are the clear notes cut from 100 train songs, "whol
 songs, as the tab has them, through the engine's own placing. For whole songs the share between the network and the engine was
 picked on the same songs, so those numbers are a little flattering.
 
+**26 December 2026: the networks were learned again**, only from songs and passages that passed the [checklist](../../benchmark/admission/README.md).
+`first`, `fast48`, `even` and `habit` in `weights/` are the new ones. The weights of `today`, `g48-5k`, `passage-pilot` and `pilot-band` are removed.
+Everything below is about the earlier networks, unless it says otherwise. In `runs.csv` the earlier runs of the same names are called
+`fast48-before` and `even-before` (100 songs) and `fast48-69`, `even-69` and `habit-69` (69 songs).
+
+| New run, clips | All | Frets 0-4 | 5-7 | 8-9 | 10+ | One note alone |
+|---|---|---|---|---|---|---|
+| `fast48` | 74.7 | 82.6 | 64.0 | 53.5 | 45.0 | 76.2 |
+| `even` | 71.4 | 79.6 | 59.3 | 53.8 | 44.9 | 73.1 |
+| `habit`, only the pitch | 72.1 | 80.0 | 59.3 | 48.2 | 40.4 | 72.3 |
+
+These are of the clips of 57 songs and guitars, so they don't compare with the tables below. What they gave in the engine is in
+[experiments/expanded](../../experiments/expanded/README.md).
+
 ## Whole songs
 
 | Date | What | Right string | Songs up / down | The 20 songs under 70% |

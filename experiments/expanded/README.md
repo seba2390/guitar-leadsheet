@@ -3,6 +3,9 @@
 26 December 2026. The [clean fit](../clean/README.md) (37 train songs) against the same with the [24 guitars that teach by passages](../passages/README.md), and against
 that with better training. 43 songs: 37 train, five-fold by artist, and 6 validation. Test songs were not scored. **None of this went into the app.**
 
+> **Later on 2026-12-26** the maintainer decided otherwise: the app's models are now those of **Improved**. Some scores are lower than with the models of
+> 1fe33c3, but those had learned from songs that failed the checklist.
+
 - **Clean**: 37 songs.
 - **Expanded**: and the 24 guitars. Everything else the same.
 - **Improved**: expanded, the chord namer trained for 600 updates, the voicing model after it, and the string listeners with 1,597 practice songs
@@ -38,6 +41,7 @@ that with better training. 43 songs: 37 train, five-fold by artist, and 6 valida
   tuning or their place on the neck. The expanded fit added 27% notes, but only 21 artists and hardly any high frets.
 - **Too few songs to see small gains.** String is measured on 15 songs. Two trainings of one network move single songs by 30 points and the average by 3.
 - **The app keeps its models.** The improved fit is behind 0.1.7 on major/minor (-2.6), sevenths (-2.4), string (-2.9) and string and fret (-4.0).
+  *No longer so, see the note at the top.*
 
 ## Where the points are lost
 

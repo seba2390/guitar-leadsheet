@@ -32,8 +32,9 @@ and fades differently. The app places the notes of the tab with it; the chord sh
 All clips lie in `models/stringnet/data/`, which is local and never committed: they are cut from recordings.
 
 The **trained networks** are in `weights/`, a folder for each run with its settings: `fold0.pt` to `fold4.pt` never heard a fifth of the
-artists, `net.pt` is a single one that heard no songs. `first` is what the others start from, `today` and `even` are the reference pair, and
+artists, `net.pt` is a single one that heard no songs. `first` heard no songs and is what `even` starts from, `fast48` and `even` are the app's listeners, and
 `habit` only knows the pitches (`train habit --deaf --from nothing`). Commit the runs that are the best, or that others start from; not every try.
+All four are of 26 December 2026 and learned only from songs and passages that passed the checklist. Older runs were removed; their numbers are in `runs.csv`.
 
 ## Training
 

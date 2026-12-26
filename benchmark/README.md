@@ -13,7 +13,7 @@ The songs the engine is measured on, what they are like, and how each version sc
 | `progress.svg` | The chart of those scores in the main README. Drawn by `python -m benchmark overview`. |
 | `OVERVIEW.md` | Tables made from those two. Never edited by hand. |
 | `train/`, `validation/`, `test/` | `data_statistics.md`: how genres, time signatures, keys, tempos, tunings, capos and decades are spread in that split. Never edited by hand. |
-| `learned.json` | Which of the songs here each of the app's models learned from. Up to 0.1.7 and until the next retraining they also learned from songs that didn't pass the checklist, which are not named. Written by [models/](../models/README.md). |
+| `learned.json` | Which songs, and which guitars of `supplement.csv`, each of the app's models learned from. All of them passed the checklist. Up to 0.1.7 the models also learned from songs that didn't. Written by [models/](../models/README.md). |
 | `results/` | What each version got on the songs here, the test songs too, one file per version. Songs that didn't pass the checklist are left out. |
 | `data/` | Each song's `<id>.gp` or `.gpx`, `<id>.json` and audio. Local only, never committed. |
 | `data/youtube.csv` | Where each song's recording is. `confirmed`: it fits the tab. `none`: nothing tried does. Anything else: picked by name and length only. Local only. |
@@ -69,16 +69,19 @@ the tab's tuning, which shows what not knowing it costs.
 | Split | What it is for | Which models score it |
 |---|---|---|
 | `train` | The models learn from these songs, and these are the ones to study one by one. | Five-fold ones that never saw the artist. |
-| `validation` | To choose between versions, settings and models. No model learns from them. | The app's own. |
-| `test` | To say how good a release is. Scored for a release only, never to choose anything. | The app's own. |
+| `validation` | To choose between versions, settings and models. No model learns from them. | The app's own, see below. |
+| `test` | To say how good a release is. Scored for a release only, never to choose anything. | The app's own, see below. |
 
-An artist is never in both train and validation. Many artists of test songs also have songs in train, as the test songs
+An artist is in one split only. The test songs
 were picked first, by song. Validation is a fifth of what was not test, picked on 2026-12-24 to be like the rest in
 genre, time signature, tuning, capo and mode, without looking at scores.
 
-**The models in the app are older than this split** (0.1.6 and before): they learned from the validation songs too.
-`learned.json` says which model learned from what, and until a model is in it `benchmark.run` scores the validation
-songs with its five-fold ones, as it does the train songs.
+An artist of a validation or test song may teach by [passages](admission/README.md#songs-with-several-guitars-passages) of another song.
+`benchmark.run` then scores that validation or test song as it does the train songs: for each model the artist taught, with the five-fold
+one that never heard them. `learned.json` says which model learned from what.
+
+The models up to 0.1.7 are older than this split or the checklist: they learned from songs that failed it, and up to 0.1.6 from the
+validation songs too. Those in `learned.json` now learned only from the train songs and the passages, besides data that isn't songs.
 
 ## Columns of songs.csv
 
@@ -102,9 +105,10 @@ songs with its five-fold ones, as it does the train songs.
 - **Test songs never guide anything.** They are scored for a release, not while trying things out.
   Every time they are scored counts, and is mentioned with the result.
 - **Every song has passed the [checklist](admission/README.md).** The code refuses any other. No exceptions by hand.
-- **Models learn from train songs only**, and validation chooses between them.
+- **Models learn from train songs and admitted passages only**, and validation chooses between them.
 - **A song keeps its split.** A new song goes where its artist's train or validation songs are. Of new artists half go to
   test, and of the rest a fifth to validation, drawn without looking at how the engine does on them.
+  A song that failed the checklist is in no split: its passages may teach whatever it was drawn for.
 - **Every version is scored on the songs of `progress.txt`** for the timeline: `python -m benchmark.run --tag NAME`, then
   `--tag NAME --record VERSION` and `python -m benchmark overview`. That list doesn't change when songs are added.
 - **Other sets aren't compared with each other.** When songs are added or removed, score the previous

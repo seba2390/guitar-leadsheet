@@ -28,6 +28,8 @@ train. For 0.1.7 the validation run used the chord and key folds as those
 models predate the split. No test songs were scored.
 
 The clean fit is a **baseline, not a replacement for the app weights**.
+(Later on 2026-12-26 the app did get models without contaminated songs: not this fit but
+the "Improved" one of [experiments/expanded](../expanded/README.md).)
 All three runs scored the same 37 train and six validation songs with the
 same eligibility per metric. The last two columns split the clean mean
 by how we scored it: artist folds for train, the final fit for validation.
@@ -154,7 +156,8 @@ and [SynthTab](https://github.com/yongyizang/SynthTab) (CC BY-NC 4.0).
 No old band mixtures or extra song pools. The existing FretNet and shape
 counts come from GuitarSet (historical trainers `bench/train_fretnet.py`
 and `bench/learn_shapes.py`). Exclude the old solo tempo chooser: it also
-learned from pop songs. The fixed audio front end is listed in
+learned from pop songs. ([models/tempo](../../models/tempo/README.md), added later, trains
+it from GuitarSet and the train songs.) The fixed audio front end is listed in
 [DEVELOPING.md](../../DEVELOPING.md).
 
 Trainer diagnostics, **not** benchmark scores:

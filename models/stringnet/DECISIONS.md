@@ -2,6 +2,19 @@
 
 Newest first. Each: what, why, and what would change it.
 
+## 26 December 2026
+
+**The app has the networks that learned only from what passed the checklist**: 37 train songs and 24 guitars that passed by passages, besides
+GuitarSet, computed notes, practice songs and SynthTab. The trade, on 43 songs and with all of the app's models replaced at once: string 61.3 to 56.8,
+string and fret 56.5 to 47.7 ([numbers](../../experiments/expanded/README.md)). The older ones had learned from songs that failed the checklist, so
+their scores may flatter them. More admitted songs and passages are the way back up.
+
+**Practice songs teach the listeners again.** `fast48` and `even` learned with 1,597 of them, over the bands of admitted train songs. This replaces
+yesterday's "No more practice songs for the listeners", which was decided with 100 songs; with so few left they gave the string 0.8 in the engine, together
+with other changes.
+
+**The old weights are gone**: `today`, `g48-5k`, `passage-pilot` and `pilot-band`. Their numbers stay in `runs.csv` and [RUNS.md](RUNS.md).
+
 ## 25 December 2026
 
 **In the app from now on, for the tab only.** `found1` at a share of 0.5. On 98 train songs, scored by networks that never heard the

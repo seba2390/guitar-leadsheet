@@ -73,7 +73,7 @@ in it, has rung for a second before it, or starts within a quarter second after 
 |---|---|
 | The recording: usual version, length, pitch, leaps | rules 7, 9 and 10 and the leaps of 11, of the whole song |
 | Six strings; a hand can play it | 6; 2% impossible at most |
-| Long enough, and enough in it | 4 seconds, 8 notes, 3 different ones; 100 notes over all passages of the part |
+| Long enough, and enough in it | 4 seconds, 8 notes, 3 different ones; no minimum for the part as a whole |
 | The guitar can be heard | 20 dB below the whole at most |
 | It stays in time | leaps at most 2 seconds; 80% of its ten-second pieces |
 | Its notes are heard, more of them than luck gives | 50%, 2.33 standard deviations over chance |
@@ -83,8 +83,12 @@ in it, has rung for a second before it, or starts within a quarter second after 
 | pitches that sound for each written one | 2.03 |
 | how widely the separated guitar is spread between left and right | 0.36 |
 
-The last three limits are what nine in ten windows of songs with a single guitar stay under. A song whose artist has a validation or test song,
-that is a version of one, or that was drawn for another split than train, may not teach.
+The last three limits are what nine in ten windows of songs with a single guitar stay under.
+
+**Another version of a benchmark song may not teach:** the same title by the same artist, or by anyone when the benchmark's song is in
+validation or test. Nothing else about the splits keeps a song out. Its artist may have validation or test songs, and the split it was drawn for before it
+failed doesn't count: parts are always `train`. A validation or test song whose artist taught a model by passages is scored with that
+model's five-fold one that never heard the artist (`models` in `benchmark/run.py`).
 
 Tried on 2026-12-26 on 37 songs with one guitar and 45 with several; the share that passes every rule:
 

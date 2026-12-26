@@ -3,6 +3,9 @@
 Most of the maintainer's songs have several guitars, so the [checklist](../../benchmark/admission/README.md) keeps them out. Where one of the
 guitars plays alone they can still teach. This is what the first run gave, on 2026-12-26.
 
+> **Later on 2026-12-26** the maintainer took away three of the rules used here: that the artist may have no validation or test song, that the song must
+> have been drawn for train, and that a guitar needs 100 notes over all its passages. The counts below are from before that.
+
 ## What came in
 
 438 supplied songs: 112 with one guitar, 326 with several, 1,042 passages named in the annotation. Of the songs not in the benchmark, 131
@@ -52,6 +55,8 @@ No limit was loosened. Up to five other videos were tried for each of the 20 son
 
 Songs that were once drawn for test or validation, but failed the checklist, hold about 1.6 times as much as those that may teach. They are not
 used: a song keeps its split. Only the maintainer can change that.
+
+*Later on 2026-12-26:* he did. The split a song was drawn for before it failed no longer counts, so these may teach.
 
 ## What they gave
 

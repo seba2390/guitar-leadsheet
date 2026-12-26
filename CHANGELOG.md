@@ -5,10 +5,13 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions. It did not replace the app's models.
+- **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions.
 - **Benchmark**: a song with several guitars can now teach by the passages in which one of them plays alone, checked by [rules of their own](benchmark/admission/README.md). It is never scored.
-- **Benchmark**: [everything was trained again](experiments/expanded/README.md) with those passages added. They gave no clear gain, and the app keeps its models.
-- **Training**: the chord namer trains equally long however few songs there are. On the clean songs that gives 77% of the major and minor chords instead of 59%. The app's chord model is unchanged.
+- **Benchmark**: [everything was trained again](experiments/expanded/README.md) with those passages added. They gave no clear gain by themselves.
+- **Models**: the app's models are now the ones from that training. They learned only from the 37 train songs that passed the checklist and 24 guitars that passed by passages, besides SynthTab, GuitarSet, computed notes and practice songs. **Some scores are lower** than with the models before them, on the same 43 songs: tuning 67.4 to 60.5%, capo 88.4 to 81.4%, string and fret 56.5 to 47.7%, string 61.3 to 56.8%, exact voicing 32.3 to 29.4%, major or minor 79.1 to 76.9%, sevenths 71.0 to 68.9%. The key went from 86.0 to 88.4%. The older models had learned from songs that failed the checklist, so their scores may flatter them; that is why they were replaced all the same.
+- **Benchmark**: three rules for passages are gone. A song may now teach by passages when its artist has a validation or test song, whatever split it was drawn for before it failed the checklist, and however few notes its guitar has in all. Another version of a benchmark song still may not. A validation or test song whose artist taught by passages is scored with models that never heard that artist.
+- **Tempo**: the chooser for a guitar recorded alone was learned again, from GuitarSet and the train songs that passed the checklist. Its [training](models/tempo/README.md) is now in the repository.
+- **Training**: the chord namer trains equally long however few songs there are. On the clean songs that gives 77% of the major and minor chords instead of 59%.
 - **Tuning and capo**: Leadsheet now also listens for the tuning with a network of its own, next to the search it already did.
 - A song with a string tuned very low no longer stops the engine while it looks for chord shapes.
 - **Tablature**: Leadsheet now listens for which string each note is played on: a thick string rings differently from a thin one.
