@@ -47,6 +47,7 @@ The isolated guitar's bass register helps locate high accompaniment, and a diagr
 This happens **after** the diagrams are chosen, so they still use the placements they learned from.
 `--opt hand_position=off` restores the earlier placement for comparisons.
 The [guitar attribution experiments](experiments/attribution/README.md) replay the current placement order and measure main-guitar and exact TAB precision and recall separately from the benchmark.
+The [second listener experiments](experiments/discovery/README.md) compare guitar examples, conditioned separation and direct transcription, then replay their note choices through diagrams and hand tracking.
 
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 

@@ -21,6 +21,9 @@ def predictions(song, name, raw):
 
 def rerank(song, mode, raw):
     name, *options = mode.split("+")
+    if name == "fusion":
+        from experiments.discovery.fusion import selection
+        return selection(song, options[0], raw), None
     if name in ("timbre", "habit"):
         from .consensus import positions
         return raw, positions(song, raw, name == "timbre")
