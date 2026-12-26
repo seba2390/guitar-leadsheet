@@ -95,7 +95,7 @@ Written by `python -m benchmark overview`; don't edit it by hand.
 
 Percent right on the same 43 train and validation songs in `progress.txt`. Not every song qualifies for every measure. The 0.1.3 control turns off the old song-trained tempo chooser. It has enough matched notes to score string and fret on 34 songs, versus 36 for 0.1.7 and 0.1.8. The 0.1.7 rerun used the new checklist for scoring, but its models learned from material that later failed. These are development scores, not release tests.
 
-|  | 0.1.3-control | 0.1.7-rerun | 0.1.8-candidate |
+|  | 0.1.3-control | 0.1.7-rerun | 0.1.8 |
 | --- | --- | --- | --- |
 | Chord root right (% of time) | 82.1 | 82.9 | 82.6 |
 | Major/minor right (% of time) | 77.5 | 79.5 | 77.9 |
