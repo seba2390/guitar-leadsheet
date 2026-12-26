@@ -33,13 +33,13 @@ You can also play the result in the app: the recording, or a guitar playing the 
   - Debian, Ubuntu 24.04 or newer:
 
     ```bash
-    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.7/leadsheet_0.1.7-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.7-1_$(dpkg --print-architecture).deb
+    curl -fLO https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.8/leadsheet_0.1.8-1_$(dpkg --print-architecture).deb && sudo apt install ./leadsheet_0.1.8-1_$(dpkg --print-architecture).deb
     ```
 
   - Fedora and other RPM-based systems:
 
     ```bash
-    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.7/leadsheet-0.1.7-1.$(uname -m).rpm
+    sudo dnf install https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.8/leadsheet-0.1.8-1.$(uname -m).rpm
     ```
 
   - Any other distribution (installs for your user only, no root, and adds "Leadsheet" to your
@@ -47,7 +47,7 @@ You can also play the result in the app: the recording, or a guitar playing the 
     and a C compiler):
 
     ```bash
-    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.7/leadsheet-v0.1.7-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.7-linux-$(uname -m)/install.sh
+    curl -fL https://github.com/seba2390/guitar-leadsheet/releases/download/v0.1.8/leadsheet-v0.1.8-linux-$(uname -m).tar.gz | tar xz && leadsheet-v0.1.8-linux-$(uname -m)/install.sh
     ```
 
   Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).

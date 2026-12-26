@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-26
+
 - **Release test**: on 43 held-out songs, Leadsheet got the sounding tuning right on 25 (58.1%) and capo on 36 (83.7%). On 35 eligible songs, the note F-score was 69.0% and 53.3% of matched notes were on the right string and fret. Tuning was less reliable here than on the development songs below.
 - **Automatic tuning and capo**: Leadsheet listens for pitches that keep ringing throughout the song. On the same 43 train and validation songs as the 0.1.7 rerun, sounding tuning rose from 60.5% to 90.7%, capo from 79.1% to 95.3% and the right string and fret from 51.8% to 68.2%.
 - **Chord diagrams**: for alternate tunings, Leadsheet now searches for playable shapes that match the pitches it hears. Exact shapes across all tunings rose from 12.1% to 19.9%. Standard tuning without a capo fell from 32.3% to 29.6% on eight eligible songs. Chord root, major/minor, sevenths and note precision also fell slightly. See the [comparison and limitations](experiments/neck/README.md#the-018-candidate).
@@ -117,7 +119,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.4...v0.1.5
