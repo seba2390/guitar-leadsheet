@@ -69,18 +69,19 @@ def tuning():
     step("tuning-save", "models.tuningnet.save", "big2")
 
 
-def strings():
+def strings(band=False, jobs=10):
     step("stretch", "models.stringnet.stretch")
     train = "models.stringnet.train"
     step("first", train, "first", "--first", "--share", "guitarset=.3", "made=.7", "--steps", 8000,
          "--batch", 512, "--gpu", "--fast", "--why", "Clean shared start without songs")
     step("habit", train, "habit", "--deaf", "--from", "nothing", "--gpu", "--why", "Clean pitch-only control")
-    step("fast48", train, "fast48", "--from", "nothing", "--batch", 512, "--gpu", "--fast", "--why", "Clean listener from scratch")
-    step("even", train, "even", "--evenly", "--batch", 512, "--gpu", "--fast", "--why", "Clean listener with equal string sampling")
+    share = ("--share", "songs=.45", "band=.25", "guitarset=.1", "made=.2") if band else ()
+    step("fast48", train, "fast48", "--from", "nothing", *share, "--batch", 512, "--gpu", "--fast", "--why", "Clean listener from scratch")
+    step("even", train, "even", "--evenly", *share, "--batch", 512, "--gpu", "--fast", "--why", "Clean listener with equal string sampling")
     step("before", "models.stringnet.reader", "before", "--steps", 12000, "--pace", .0004)
     found = "models.stringnet.found"
     step("bands", found, "bands")
-    step("transcribed", "experiments.string_sound.transcribed", "--prepare", "--runs", "fast48", "even", "--jobs", 10, "--gpu")
+    step("transcribed", "experiments.string_sound.transcribed", "--prepare", "--runs", "fast48", "even", "--jobs", jobs, "--gpu")
     step("hear", found, "hear", "--jobs", 16)
     args = ("found1", "--steps", 3000, "--own", 1000)
     folds("reader", found, *args, "--workers", 6)
@@ -88,7 +89,7 @@ def strings():
     step("strings-save", found, "found1", "--save")
 
 
-def benchmark():
+def benchmark(tag="clean", jobs=10, *options):
     eligible = [s for s in catalog.load() if s.split in ("train", "validation")]
     for s in eligible:
         models = run.models(s)
@@ -97,8 +98,11 @@ def benchmark():
         for path in models.values():
             if not path.is_file():
                 raise FileNotFoundError(path)
-    step("benchmark", "benchmark.run", "--jobs", 10, "--tag", "clean", "--opt", "cache_pictures=1")
-    results = json.loads((run.RESULTS / "clean.json").read_text())["songs"]
+    path = run.RESULTS / f"{tag}.json"
+    if path.exists():
+        raise FileExistsError(path)
+    step(f"benchmark-{tag}", "benchmark.run", "--jobs", jobs, "--tag", tag, "--opt", "cache_pictures=1", *options)
+    results = json.loads(path.read_text())["songs"]
     if set(results) != {s.id for s in eligible} or not all(
             d["scores"] and np.isfinite(list(d["scores"].values())).all() for d in results.values()):
         raise ValueError("Incomplete benchmark results")

@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Benchmark**: locally supplied recordings can now be confirmed against the tab without downloading them again. The [49-song baseline](experiments/expanded/README.md) includes six recordings previously skipped.
+- **Training**: check the passage guide again when reading a tab, keep fingering examples and string clips inside admitted passages, and use each fold's own available transcriptions.
 - **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions.
 - **Benchmark**: a song with several guitars can now teach by the passages in which one of them plays alone, checked by [rules of their own](benchmark/admission/README.md). It is never scored.
 - **Benchmark**: [everything was trained again](experiments/expanded/README.md) with those passages added. They gave no clear gain by themselves.

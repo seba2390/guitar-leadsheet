@@ -1,7 +1,10 @@
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 
+from benchmark import run, tabs
 from leadsheet.guitar import fingering
 from leadsheet.guitar.tuning import STANDARD
 from .. import train
@@ -16,6 +19,18 @@ def song(rng, n=400):
 
 
 class Fingering(unittest.TestCase):
+    def test_unchecked_audio_cannot_lend_sounds_to_passage_practice(self):
+        notes = [tabs.Note(t, t + 0.1, 0, 0, 40) for t in np.arange(1, 5, 0.2)]
+        main = tabs.Track("Guitar", STANDARD, 0, notes, 25)
+        tab = SimpleNamespace(tracks=[main], spans=[(0., 6.)])
+        heard = [dict(start=t, end=t + 0.1, pitch=40, heard=[t] * 6)
+                 for t in [2., 3., 4., *(10 + n.start for n in notes), 17.]]
+        with mock.patch.object(run, "lined_up", return_value=(tab, lambda t: t + 10, 1.)), \
+                mock.patch.object(run, "analyze", return_value={"heard": heard}):
+            recording = train.heard(SimpleNamespace(id="song~1", artist="A"), "off")
+        np.testing.assert_allclose(recording[1], [10 + n.start for n in notes])
+        self.assertNotIn((40, train.NOBODY), train.sounds([recording]))
+
     def test_practice_names_the_strings_of_the_tab_only(self):
         rng = np.random.default_rng(0)
         tab = song(rng)

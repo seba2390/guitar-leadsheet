@@ -20,6 +20,64 @@ one shares a validation artist and eight share test artists. This leaves
 train songs. The admission limits and the list of accepted parts are unchanged.
 Rechecking SynthTab against the full roster left 21,850 of 22,388 entries.
 
+### Before retraining
+
+`before92`, the shipped models from cbcdb9a, 451 seconds cold. All 41 train
+songs used eight held-artist models each. All eight validation songs used
+the app bundle; they cover only four artists. No test scores. On the 43
+previous songs the fresh run gave 60.5 tuning, 81.4 capo, 47.7 string and
+fret and 56.7 string (previously 56.8). Changes from 43 to 49 songs **are
+not gains**. The historical comparison below uses the earlier roster.
+
+| % | All (n) | Train | Validation (n) | Validation SD |
+|---|---:|---:|---:|---:|
+| Chord root | 81.9 (36) | 81.1 | 85.5 (7) | 15.7 |
+| Major/minor | 78.3 (36) | 77.8 | 80.1 (7) | 15.6 |
+| Sevenths | 68.9 (36) | 69.7 | 65.7 (7) | 32.2 |
+| Key | 87.8 (49) | 90.2 | 75.0 (8) | 46.3 |
+| Meter | 79.6 (49) | 78.0 | 87.5 (8) | 35.4 |
+| Tempo | 79.6 (49) | 80.5 | 75.0 (8) | 46.3 |
+| Key or related | 90.6 (49) | 92.9 | 78.8 (8) | 40.2 |
+| Tempo, half or double | 91.8 (49) | 90.2 | 100.0 (8) | 0.0 |
+| Note precision | 68.2 (42) | 68.7 | 65.0 (6) | 13.8 |
+| Note recall | 72.1 (42) | 71.0 | 78.3 (6) | 13.5 |
+| Beats F | 84.3 (42) | 82.9 | 93.1 (6) | 8.8 |
+| Bar lines F | 75.8 (42) | 74.3 | 84.7 (6) | 18.3 |
+| Notes F | 68.8 (42) | 68.5 | 70.5 (6) | 11.9 |
+| String | 63.0 (18) | 61.8 | 82.6 (1) | - |
+| Exact voicing | 34.1 (11) | 33.2 | 43.4 (1) | - |
+| Voicing pitches | 62.7 (33) | 63.2 | 60.1 (6) | 28.5 |
+| Tuning | 61.2 (49) | 56.1 | 87.5 (8) | 35.4 |
+| Capo | 79.6 (49) | 78.0 | 87.5 (8) | 35.4 |
+| String and fret | 48.8 (42) | 48.7 | 49.2 (6) | 27.1 |
+| Exact shape | 13.8 (33) | 14.5 | 11.0 (6) | 17.1 |
+
+### Recipe
+
+Use a separate workspace for the fit, with the checked benchmark feature
+directories, no historical model ledger or fitted weights, and the fixed
+GuitarSet FretNet and shape counts. Keep the baseline bundle and scores apart.
+After `experiments.clean.prepare.prepare_tabs` and linking the GuitarSet,
+Guitar-TECHS and computed-note inputs:
+
+```bash
+export LEADSHEET_SUPPLEMENT=train-artists
+guard() { python -m experiments.expanded.guard python -u -m "$@"; }
+guard models.tuningnet.practice --jobs 16
+guard models.stringnet.band backs --gpu
+guard models.stringnet.band songs 0 1600 --gpu  # or disjoint --part I N shards
+guard models.stringnet.band pack 0 1600
+guard experiments.expanded.fit clips base tuning strings measure
+```
+
+The stages can be run separately. Band practice is needed only at `strings`.
+`clips` rebuilds the real clips from the new separations. `measure` checks
+the ledger and roster, then runs automatic tuning, finder only and the
+diagnostic with the tuning supplied. Never use that last run as an app score.
+The fit changes both data and passage handling: it checks guide identity,
+clips sustains, restricts fingering donors and reserves the entire listening
+window at passage edges. It is not a pure data ablation.
+
 ## Earlier 43-song comparison
 
 26 December 2026. The [clean fit](../clean/README.md) (37 train songs) against the same with the [24 guitars that teach by passages](../passages/README.md), and against

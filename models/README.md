@@ -22,7 +22,7 @@ songs on our list. `common/folds.py` parts the artists in five.
 ## Training
 
 They learn from the train songs of the [benchmark](../benchmark/README.md), never from validation or test songs, and some first from
-SynthTab. All but the key, the shapes, the tempo and `tuningnet` also learn from [passages of songs with several guitars](../benchmark/admission/README.md#songs-with-several-guitars-passages); run
+SynthTab. All but the key, the shapes and the tempo also learn from [passages of songs with several guitars](../benchmark/admission/README.md#songs-with-several-guitars-passages); run
 `python -m benchmark.run --passages` first. Each learns from what the ones before it make of the songs, so the order is
 
 ```bash
@@ -47,6 +47,8 @@ For stacked models, use the same held-out artist fold for the entire upstream pi
 predictions used as training inputs. The app fit combines out-of-fold examples. Shared SynthTab practice
 simulates note confidence rather than sampling it from benchmark songs. The [clean run](../experiments/clean/README.md)
 records the exact inputs and commands.
+The tuning listener's ear learns from the same checked real clips as the string listeners, including passages.
+Only whole train songs provide the tuning judge's real song examples.
 
 ## A new model
 

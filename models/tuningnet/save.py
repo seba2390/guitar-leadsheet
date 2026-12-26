@@ -13,6 +13,7 @@ import torch
 
 from benchmark import catalog
 from leadsheet.guitar import tuningnet
+from ..stringnet import data
 from ..common.folds import FOLDS
 from . import train, validation, vote
 
@@ -56,7 +57,8 @@ def main():
         counts = calibration(songs, folds, k)
         torch.save(dict(name=name, size=setup["size"], listeners=listeners if k is None else [listeners[k]], counts=counts),
                    tuningnet.WEIGHTS if k is None else catalog.DATA / f"tuningnet-fold{k}.pt")
-    catalog.keep_learned("tuning_ear", [s for s in catalog.load() if s.id in {d["id"] for d in songs}])
+    sources = {d["id"] for d in songs} | set(data.load("songs")[1]["song"])
+    catalog.keep_learned("tuning_ear", [s for s in catalog.lessons() if s.id in sources])
     print(f"wrote {tuningnet.WEIGHTS}, {tuningnet.WEIGHTS.stat().st_size / 1e6:.0f} MB, learned from {len(songs)} songs")
 
 
