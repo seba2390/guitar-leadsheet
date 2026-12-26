@@ -80,3 +80,14 @@ elvis-presley-are-you-lonesome-tonight,Elvis Presley,Are You Lonesome Tonight,ro
 laufey-let-you-break-my-heart-again,Laufey,Let You Break My Heart Again,jazz,2021,4/4,D major,74,standard,no,train,file,,even
 thee-sacred-souls-can-i-call-you-rose,Thee Sacred Souls,Can I Call You Rose,soul,2020,6/8,G minor,61,standard,no,test,file,,even
 michael-jackson-billie-jean,Michael Jackson,Billie Jean,soul,1982,4/4,F# minor,117,standard,no,train,file,,even
+descendents-im-the-one,Descendents,Im The One,punk,1996,4/4,C major,182,standard,no,test,file,,even
+john-lee-hooker-boogie-chillun,John Lee Hooker,Boogie Chillun,blues,1948,4/4,A major,154,open/other,yes,test,file,,even
+joni-mitchell-little-green,Joni Mitchell,Little Green,folk,1971,4/4,B major,112,open/other,yes,train,file,,even
+journey-open-arms,Journey,Open Arms,rock,1981,6/8,D major,34,standard,no,train,file,,even
+kenny-burrell-midnight-blue,Kenny Burrell,Midnight Blue,jazz,1963,4/4,F minor,150,standard,no,test,file,chords,even
+stevie-ray-vaughan-double-trouble-crossfire,Stevie Ray Vaughan Double Trouble,Crossfire,blues,1989,4/4,Eb minor,116,half-step down,no,validation,file,,even
+stevie-ray-vaughan-double-trouble-tightrope,Stevie Ray Vaughan Double Trouble,Tightrope,blues,1989,4/4,Bb major,98,half-step down,no,validation,file,,even
+the-animals-house-of-the-rising-sun,The Animals,House Of The Rising Sun,rock,1964,6/8,A minor,77,standard,no,train,file,,even
+the-dubliners-carrickfergus,The Dubliners,Carrickfergus,folk,,3/4,B major,110,standard,yes,test,file,,even
+the-head-and-the-heart-rivers-and-roads,The Head and the Heart,Rivers And Roads,folk,2010,6/8,C major,43,standard,no,train,file,,even
+the-velvet-underground-venus-in-furs,The Velvet Underground,Venus In Furs,rock,1967,4/4,C# minor,73,open/other,no,test,file,,even

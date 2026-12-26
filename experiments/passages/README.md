@@ -6,6 +6,41 @@ guitars plays alone they can still teach. This is what the first run gave, on 20
 > **Later on 2026-12-26** the maintainer took away three of the rules used here: that the artist may have no validation or test song, that the song must
 > have been drawn for train, and that a guitar needs 100 notes over all its passages. The counts below are from before that.
 
+## All songs again, with the rules of today
+
+The three rules are gone, and the folder has grown to 505 songs: 124 with one guitar, 381 with several. One recording could not be had.
+
+| | Songs | Guitars | Minutes |
+|---|---:|---:|---:|
+| Named in the annotation, and one guitar in the tab | 290 | | 383 |
+| Measured | 289 | | 378 |
+| **Admitted** | **99**, by 89 artists | **111** | **99** |
+
+73 of the 99 songs are in standard tuning, 10 open or other, 7 drop, 9 lower; 19 have a capo. The tabs have 43,734 notes in these passages.
+No model has learned from the new ones yet.
+
+What the rules turn away, one after the other, and what each does by itself. Minutes, of the 378:
+
+| Rule | Turned away, in this order | Fail it | Would have passed but for this one |
+|---|---:|---:|---:|
+| Under 4 seconds, 8 notes or 3 different ones | 24.8 | | |
+| Length of the recording | 57.1 | 61.2 | 15.4 |
+| Pitch of the recording | 5.4 | 6.8 | 4.4 |
+| The tab leaps to stay with the recording | 30.3 | 57.3 | 9.2 |
+| The guitar can hardly be heard | 16.6 | 24.7 | 4.3 |
+| Leaps within the passage | 11.6 | 28.9 | 1.9 |
+| Too few of the notes heard, or it may be luck | 8.4 | | |
+| Pieces out of time | 4.8 | 35.1 | 3.1 |
+| Attacks not where the tab has them | 31.8 | 68.9 | 10.5 |
+| Loud pitches that no written note explains | 29.7 | 68.9 | 18.8 |
+| More pitches sound than are written | 41.0 | 117.8 | 31.8 |
+| The guitar comes from several places | 17.0 | 77.3 | 17.0 |
+
+Of the 124 songs with one guitar 91 pass the whole checklist: 3 have too little guitar, in 5 it can hardly be heard, 14 recordings have another
+length, 3 another pitch, in 6 the tab leaps and 2 are out of time.
+
+Everything below is the first run.
+
 ## What came in
 
 438 supplied songs: 112 with one guitar, 326 with several, 1,042 passages named in the annotation. Of the songs not in the benchmark, 131
