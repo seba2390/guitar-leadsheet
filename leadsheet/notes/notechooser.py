@@ -147,6 +147,15 @@ def clues(notes, net, heard, second, band, beats, places, alone=None):
     return np.stack(rows, 1).astype(np.float32)
 
 
+def attacks(notes, alone):
+    """Strongest isolated attack within 40 ms, on the recording's sounding pitches."""
+    start, pitch = (np.array([n[k] for n in notes]) for k in ("start", "pitch"))
+    guitar, band = alone
+    a = _Map(guitar["onset"], guitarnet.FPS).most(start, pitch, 4)
+    b = _Map(np.maximum(band["onset"], band["onset2"]), dettato.FPS).most(start, pitch, 2)
+    return np.maximum(a, b)
+
+
 def _by_itself(start, pitch, net, heard):
     """The clues in what the guitar network and Dettato hear in the guitar alone."""
     out = []

@@ -30,7 +30,7 @@ def measure(song, summary):
     sub = clock(root, cents)
     scale = pitch.speed(cents) if abs(cents) >= pitch.MIN_CENTS else 1.
     options = {k: str(v) for k, v in run.models(song).items()}
-    result = score.view(run.analyze(song.id, dict(options, cache_pictures="1")))
+    result = score.view(run.analyze(song.id, dict(options, cache_pictures="1", hand_position="off")))
     alone = features.by_itself(sub / "alone.wav", sub)
     guitar = features.guitar_notes(sub / "guitar.wav", sub)["all"]
     band = features.whole_band(sub / "guitar.wav", sub)

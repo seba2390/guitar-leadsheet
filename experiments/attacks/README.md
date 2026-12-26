@@ -1,7 +1,9 @@
 # Which attacks belong to the guitar?
 
-Train-only development against `v0.1.8` (`d72c79f`). No model or default
-changed. No validation or test run. All numbers are song means in percent.
+The first screens below were train-only against `v0.1.8` (`d72c79f`).
+Only [following the fretting hand](#following-the-fretting-hand) went on to
+validation and changed the default. No new weights or test run.
+All numbers are song means in percent unless noted.
 TAB precision and recall count exact (string, fret) pairs after the benchmark's
 one-to-one onset and pitch match. Denominators: **all** emitted notes in
 the scoring window and **all** main guitar notes respectively. TAB F is
@@ -274,3 +276,69 @@ TAB F 42.23 to 42.66, shape 23.91 to 23.98. Notes F fell 69.39 to
 near-total position failures stayed under 1% exact recall. A second
 opinion from the same pitch maps is not enough to resolve which string
 produced a pitch. No further training or promotion of this pilot.
+
+## Following the fretting hand
+
+Keep the weights and tuning fixed. The reader already estimates whether an
+attack belongs to the guitar, but cutting below 0.05 reduced train TAB F
+from 42.23 to 41.94 and recall from 52.03 to 50.22. Giving the reader the
+whole string vote instead of half gave 40.23 TAB F. Recovering weak hints
+above 0.20 that agreed with a diagram gave 53.55 recall but only 41.40 TAB F.
+Rewarding every diagram match instead gave 43.30 TAB F at weight 3, with one
+song losing 12.75 points. Don't use the whole diagram as a fingering guide.
+
+Instead, let a diagram support **open strings** and use the guitar stem
+to locate the low edge of the part, not the lowest note of the band.
+Weight each attack by chooser confidence times the stronger isolated onset
+within 40 ms. For sustained chord playing, if the tenth percentile is above
+the open fourth string but below the open first string, prefer positions
+where the fifth string can play that bass. This is a heuristic, not a
+detected capo. Sparse attacks, little isolated evidence and single-note
+lines don't trigger this preference.
+
+Compare four-fret positions in both directions through the notes, with
+less cost to move during a pause. An open string can ring anywhere.
+Keeping it only in first position scored slightly better overall (78.9
+versus 78.7 string and fret on development), but hurt the ambiguous high
+notes below. Keep the physically plausible version. Apply the resulting
+string costs only to final TAB. Diagrams still use the original placement.
+
+| 36 aligned train songs | Notes F | TAB P | TAB R | TAB F | Standard string | String and fret |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.1.8 | 69.39 | 38.47 | 52.03 | 42.23 | 66.57 | 70.61 |
+| Track only | 69.35 | 39.02 | 52.58 | 42.80 | 67.44 | 71.52 |
+| Track + open strings | 69.38 | 40.16 | 53.91 | 44.03 | 67.41 | 73.67 |
+| Track + bass register | 69.78 | 42.76 | 57.56 | 46.84 | 79.32 | 77.13 |
+| All three | 69.81 | 43.90 | 58.89 | 48.06 | 79.29 | 79.28 |
+
+17 eligible for standard string. String and fret gained 7.11, 0.24, 12.63,
+0.36 and 22.44 points by fold. Of 33 train artists, 19 improved and six
+declined. Median +0.37; artist mean +9.44 (paired bootstrap 95% interval
++2.12 to +18.65, 10,000 draws, seed 17), +3.90 without the two largest
+gains. A few large corrections dominate. The interval doesn't account for
+trying many alternatives. This is not evidence of a similar gain on new artists.
+
+With correct tuning and at least 20 matched notes in the range under both
+decoders, accuracy on frets 9+ rose 46.30 to 60.02 (14 songs), lower down
+82.60 to 87.09 (30). The harder problem remains: when the **same pitch**
+occurs at least five times each on frets 1-6 and 7-19 in a song under both
+decoders, the high group barely moved (27.75 to 28.48, 31 song-pitches,
+averaged within each of 12 artists then across artists).
+
+On all 49 development recordings, same clocks and metric eligibility:
+string and fret 70.9 to 78.7, notes F 70.0 to 70.4 (42 eligible), standard
+string 67.5 to 79.6 (18). No change outside note and placement scores.
+Validation: six eligible recordings from four artists. String and fret
+72.71 to 75.07 (artist mean change +1.58, SD 1.45), precision 69.55 to
+69.72, recall 79.15 to 78.87, notes F 73.73 to 73.70. Only one eligible
+for standard string. No tuning or test-set conclusions.
+
+With the same private development inputs and `reach92` control as above:
+
+```sh
+guard register
+python -m benchmark.run --opt hand_position=off --tag previous
+python -m benchmark.run --tag follow
+python -m benchmark.compare previous follow
+python -m benchmark.compare previous follow --set validation
+```

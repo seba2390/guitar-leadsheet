@@ -220,7 +220,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     # ---- every note on a string, where FretNet hears it (without it: after the
     # chords, by what the hand can reach)
     tab_params = {k[4:]: float(v) for k, v in options.items() if k.startswith("tab_")}
-    tab_notes = by_ear = None
+    tab_notes = by_ear = hand_costs = None
     if fnet is not None:
         costs = _string_costs(fretted, frets, options, strings) if notes else None
         if notes and options.get("string_model") != "off" and (alone is not None or not separated):
@@ -228,7 +228,10 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             heard = stringnet.listen(notes, costs, held, alone or guitar, options.get("string_model") or stringnet.WEIGHTS,
                                      float(options.get("string_share", .5)), float(options.get("string_evidence", 0)),
                                      options.get("nn_device"), out / "string_pictures.npz" if cache else None)
-            by_ear = tab.place(fretted, heard, strings)  # for the tab; the shapes were learned from the others
+            if net.alone is not None and _opt(options, "hand_position", True, bool):
+                hand_costs = heard  # wait for the diagrams; they learned from the other placement
+            else:
+                by_ear = tab.place(fretted, heard, strings)
         tab_notes = tab.place(fretted, costs, strings) if notes else []
     # ---- segment-level quality + voicing (jointly, so symbol and diagram agree)
     allowed = chords._allowed(params["detail"])
@@ -363,6 +366,9 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     # ---- tablature (every note, on a string)
     if tab_notes is None:
         tab_notes = tab.assign(fretted, segs, beats, tab_params, strings=strings) if notes else []
+    if hand_costs is not None:
+        adjusted = tab.follow(fretted, hand_costs, strings, segs, notechooser.attacks(notes, net.alone))
+        by_ear = tab.place(fretted, adjusted, strings)
     tab_notes = held.sounding(by_ear or tab_notes)
     timings["tab"] = time.time() - t; t = time.time()
 

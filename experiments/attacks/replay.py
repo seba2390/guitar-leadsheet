@@ -157,7 +157,7 @@ def measure(job):
         if mode in ("sum", "blend", "split", "rivals") or mode.startswith("sum-"):
             from .stems import inputs
             out, wide = inputs(song, "blend" if mode == "blend" else "sum")
-        options = dict(opts, cents=cents, cache_pictures="1" if mode == "base" else "0")
+        options = dict(opts, cents=cents, hand_position="off", cache_pictures="1" if mode == "base" else "0")
         if mode == "off":
             options["string_model"] = "off"
         t = perf_counter()

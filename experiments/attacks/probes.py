@@ -3,6 +3,7 @@ import numpy as np
 
 from leadsheet.guitar import tab
 from leadsheet.notes import dettato, ensemble, guitarnet, notechooser as chooser
+from leadsheet.notes.notechooser import attacks as attack
 from .stems import maps
 
 
@@ -14,14 +15,6 @@ def augmented(raw, alone):
     d = dettato.notes(dict(band, offset=np.zeros_like(band["frame"])), chooser.FAINTER)
     notes = ensemble._with(raw, chooser.candidates(g, None, d))
     return sorted(notes, key=lambda n: (n["start"], n["pitch"]))
-
-
-def attack(notes, alone):
-    t, p = (np.array([n[k] for n in notes]) for k in ("start", "pitch"))
-    g, d = alone
-    a = chooser._Map(g["onset"], guitarnet.FPS).most(t, p, 4)
-    b = chooser._Map(np.maximum(d["onset"], d["onset2"]), dettato.FPS).most(t, p, 2)
-    return np.maximum(a, b)
 
 
 def repair(raw, net, band, alone):

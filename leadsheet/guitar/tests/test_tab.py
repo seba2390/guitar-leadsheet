@@ -15,6 +15,27 @@ def costs(notes, wanted):
 
 
 class Place(unittest.TestCase):
+    def test_open_string_cue_only_applies_in_the_chord(self):
+        notes = [dict(n, start=t, conf=.9) for t in (0, 10, 20) for n in struck(64)]
+        chord = dict(start=10, end=12, shape=[None, 3, 2, 0, 1, 0])
+        heard = costs(notes, [4] * 3)
+        adjusted = tab.follow(notes, heard, tuning.STANDARD, [chord], np.ones(3))
+        self.assertEqual([n["fret"] for n in tab.place(notes, adjusted)], [5, 0, 5])
+
+    def test_high_accompaniment_and_solo_line(self):
+        notes = [dict(n, start=t, conf=.9) for t in range(40) for n in struck(55, 62, 66)]
+        heard = costs(notes, [2, 3, 4] * 40)
+        heard[:, 0] += 1  # the low E is less likely than the A string
+
+        def first(played, attacks):
+            adjusted = tab.follow(played, heard, tuning.STANDARD, [], attacks)
+            return [n["fret"] for n in tab.place(played, adjusted)[:3]]
+
+        self.assertEqual(first(notes, np.ones(len(notes))), [10, 12, 11])
+        self.assertEqual(first(notes, np.zeros(len(notes))), [5, 7, 7])
+        solo = [dict(n, start=i * .25) for i, n in enumerate(notes)]
+        self.assertEqual(first(solo, np.ones(len(notes))), [5, 7, 7])
+
     def test_a_chord_stays_where_it_is_heard(self):
         notes = struck(45, 52, 57, 60, 64)  # open A minor
         placed = tab.place(notes, costs(notes, [1, 2, 3, 4, 5]))

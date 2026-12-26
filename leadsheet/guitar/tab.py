@@ -101,6 +101,61 @@ def _centroid(frets, prev):
     return float(np.mean(fretted)) if fretted else prev
 
 
+def follow(notes, costs, strings, segments, attacks):
+    """Adjust the final string costs using the isolated guitar, diagrams and hand movement."""
+    start, pitch, conf = (np.array([n[k] for n in notes]) for k in ("start", "pitch", "conf"))
+    frets = pitch[:, None] - strings
+    rows = np.flatnonzero(((frets >= 0) & (frets <= MAX_FRET)).any(1))
+    if not len(rows):
+        return costs
+    i = rows[np.lexsort((pitch[rows], start[rows]))]
+    t, p, sure = start[i], pitch[i], conf[i]
+    fret = frets[i]
+    adjusted = np.array(costs, dtype=float, copy=True)
+    # A high accompaniment with little low-string activity often has its
+    # bass on the A string. Don't impose that assumption on a solo line.
+    if len(i) >= 100 and np.mean(np.diff(t) <= GROUP_S) >= .25:
+        mass = np.bincount(p, weights=sure * attacks[i]).cumsum()
+        bass = np.searchsorted(mass, .1 * mass[-1])
+        if mass[-1] >= 10 and strings[2] < bass < strings[-1]:
+            weight = min(1., (bass - strings[2]) / REACH)
+            adjusted[i] += 4 * weight * np.clip(bass - strings[1] - fret, 0, 6)
+    if segments:
+        j = np.searchsorted([s["start"] for s in segments], t + .05, side="right") - 1
+        active = (j >= 0) & (t < np.array([s["end"] for s in segments])[j])
+        ringing = np.array([[f == 0 for f in s["shape"]] for s in segments])
+        adjusted[i] -= 4 * (active[:, None] & ringing[j] & (fret == 0))
+    adjusted[i] -= _position(t, fret, sure, adjusted[i])
+    return adjusted
+
+
+def _position(t, fret, sure, costs):
+    """Score four-fret windows in both directions. A pause makes a jump cheaper."""
+    from scipy.special import softmax
+    valid = (fret >= 0) & (fret <= MAX_FRET)
+    chance = softmax(np.where(valid, -.45 * costs, -np.inf), axis=1)
+    low = np.arange(1, MAX_FRET - REACH + 2)
+    distance = fret[:, :, None] - low
+    # An open string can ring under any position of the fretting hand.
+    reached = (fret[:, :, None] == 0) | ((distance >= 0) & (distance < REACH))
+    support = (chance[:, :, None] * reached).sum(1)
+    evidence = np.log(.1 + support) * sure[:, None]
+    jump = np.minimum(abs(low[:, None] - low), 5)
+
+    def path(order):
+        states = np.zeros_like(evidence)
+        prev = order[0]
+        for i in order[1:]:
+            cost = jump * (1.8 / (1 + 5 * abs(t[i] - t[prev])))
+            states[i] = ((states[prev] + evidence[prev])[:, None] - cost).max(0)
+            prev = i
+        return states
+
+    index = range(len(t))
+    prob = softmax(path(index) + path(index[::-1]) + evidence, axis=1)
+    return np.log(.04 + (prob[:, None] * reached).sum(2))
+
+
 def place(notes, costs, strings=STANDARD):
     """The notes with "string" (0 = low E) and "fret". `costs`: notes x 6, what each string costs a note;
     `strings`: what the open ones sound.

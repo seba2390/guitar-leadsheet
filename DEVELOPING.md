@@ -42,6 +42,11 @@ A new folder must also be listed for the Linux packages in `app/Cargo.toml` (a t
 - finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
 - puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes (learned from thousands of tabs), and always within reach of one hand. A network listens to each note's overtones, and another reads up to 1,024 notes at a time with what it heard ([models/stringnet](models/stringnet/README.md)).
 
+With an isolated guitar and the string reader, the final TAB also follows the hand forward and backward through nearby attacks.
+The isolated guitar's bass register helps locate high accompaniment, and a diagram can suggest a ringing open string.
+This happens **after** the diagrams are chosen, so they still use the placements they learned from.
+`--opt hand_position=off` restores the earlier placement for comparisons.
+
 [LilyPond](https://lilypond.org) engraves the sheet; links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
 Voicings and tablature use **FretNet** (`leadsheet/guitar/fretnet.py`), a small network trained for this app on GuitarSet and on synthetic chords cut from it, that hears which fret sounds on each string; it runs in about 10 seconds per song on a laptop CPU. On guitar separated from a band it only chooses among the shapes of the chord already named, as it hears those recordings less well. The tempo comes from the beat tracker; for a guitar recorded alone a small fitted chooser weighs it against half and double tempo (`leadsheet/data/tempo_choice.json`, trained by [models/tempo](models/tempo/README.md)).

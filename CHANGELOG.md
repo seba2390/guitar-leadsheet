@@ -5,6 +5,7 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+- **Tablature**: Leadsheet follows the fretting hand through a song, using the isolated guitar's range and open strings in the chord diagrams. Correct string and fret rose from 70.9% to 78.7% on 42 eligible development recordings. On the six eligible validation recordings it rose from 72.7% to 75.1%, with note recall down 0.3 points. [Measurements and limits](experiments/attacks/README.md#following-the-fretting-hand).
 - **Benchmark**: Guitar Pro tabs with a marked pickup no longer start the first full bar late.
 
 ## [0.1.8] - 2026-12-26
