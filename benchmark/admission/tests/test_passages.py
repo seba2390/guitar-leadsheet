@@ -1,4 +1,5 @@
 """The passages where one guitar of several plays alone: finding them, every rule broken once, and that nothing else gets out."""
+import os
 import tempfile
 import unittest
 from dataclasses import replace
@@ -120,7 +121,10 @@ class TheGate(unittest.TestCase):
         (self.data / "parts").mkdir()
         (self.data / "parts" / "a-song.gp").write_text("tab")
         (self.data / "parts" / "a-song.m4a").write_text("audio")
-        self.rows = [row(tab=passes.fingerprint(self.data / "parts" / "a-song.gp"), audio=passes.fingerprint(self.data / "parts" / "a-song.m4a"))]
+        self.guide = self.data / "parts" / "a-song.guitars.json"
+        self.guide.write_text("annotation")
+        self.rows = [row(tab=passes.fingerprint(self.data / "parts" / "a-song.gp"), audio=passes.fingerprint(self.data / "parts" / "a-song.m4a"),
+                         guide=passes.fingerprint(self.guide))]
         for target, name, value in ((catalog, "DATA", self.data), (parts, "load", lambda *_: self.rows)):
             p = mock.patch.object(target, name, value)
             p.start()
@@ -147,6 +151,25 @@ class TheGate(unittest.TestCase):
         self.assertRaises(passes.NotAdmitted, catalog.read_tab, "a-song~1")
         self.rows[0]["other"] = 0.9
         self.assertRaises(passes.NotAdmitted, parts.demand, ["a-song~1"], "a test")
+
+    def test_changed_or_missing_annotation_invalidates_the_part(self):
+        self.guide.write_text("different")
+        self.assertRaises(passes.NotAdmitted, catalog.read_tab, "a-song~1")
+        self.guide.unlink()
+        self.assertRaises(passes.NotAdmitted, catalog.read_tab, "a-song~1")
+
+    def test_a_sustain_ends_at_the_edge_of_the_passage(self):
+        tab = two_guitars()
+        tab.tracks[0].notes = [replace(note(18, 60), end=22)]
+        self.assertEqual(tabs.only(tab, 1, [(0, 20)]).tracks[0].notes[0].end, 20)
+        self.assertEqual(tab.tracks[0].notes[0].end, 22)
+
+    def test_training_can_reserve_all_validation_and_test_artists(self):
+        songs = [a_song(), a_song("b", artist="The Band", split="validation"), a_song("c", artist="C", split="test")]
+        extra = [a_song("x~1", artist="Band"), a_song("y~1", artist="C"), a_song("z~1", artist="D")]
+        with mock.patch.object(catalog, "load", return_value=songs), mock.patch.object(catalog, "supplement", return_value=extra), \
+                mock.patch.dict(os.environ, LEADSHEET_SUPPLEMENT="train-artists"):
+            self.assertEqual(catalog.lessons(), [songs[0], extra[2]])
 
     def test_no_other_version_of_a_benchmark_song_teaches(self):
         song, held = a_song(artist="The Band", title="One"), isolated.held_back

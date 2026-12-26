@@ -18,7 +18,7 @@ from leadsheet.guitar import fingering, stringnet, tab
 from leadsheet.guitar.tuning import Guitar
 from leadsheet.sound import pitch, separate
 from models.common.folds import FOLDS, fold, held_artist
-from models.stringnet import data, stretch, train, whole
+from models.stringnet import data, songs, stretch, train, whole
 
 CACHE = data.FOLDER / "transcribed"
 
@@ -38,13 +38,16 @@ def material(song, held=None):
     result = run.analyze(song.id, {**models, "clues": "1", "string_model": "off", "cache_pictures": "1"})
     guitar = Guitar(tuple(result["meta"]["open"]), result["meta"]["capo"])
     found = result.get("heard", [])
+    cents = result["meta"]["cents_off"]
+    factor = pitch.speed(cents) if abs(cents) >= pitch.MIN_CENTS else 1.
+    if track.spans is not None:
+        keep = songs.inside(track.spans, run.heard_when(song.id, fit), [n["start"] * factor for n in found])
+        found = [n for n, ok in zip(found, keep) if ok]
     matches = {id(n): ref.string for ref, n in score.match(fit, main.notes, found)}
     if len(matches) < 20:
         return
     engine = fingering.string_costs(guitar.fretted(found), fingering.load(models["hand_model"]),
                                     [n["heard"] for n in found], guitar.strings)
-    cents = result["meta"]["cents_off"]
-    factor = pitch.speed(cents) if abs(cents) >= pitch.MIN_CENTS else 1.
     stem = out / "stems" / "htdemucs" / "mix" / separate.ALONE if factor == 1 else out / f"retuned{cents:+d}/alone.wav"
     sound, rate = sf.read(stem, dtype="float32", always_2d=True)
     if rate != stringnet.clips.RATE:
@@ -54,8 +57,6 @@ def material(song, held=None):
     i = np.lexsort((midi, start))
     fret = midi[i, None] - guitar.open
     i = i[((fret >= 0) & (fret <= tab.MAX_FRET)).any(1)]
-    if track.spans is not None:  # nothing is known of the notes outside its passages
-        i = i[run.taught(track, fit, [found[j]["start"] for j in i])]
     if not len(i):
         return
     clips = stringnet.pictures(sound.mean(1), start[i], end[i], midi[i])

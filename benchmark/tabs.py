@@ -495,8 +495,14 @@ def only(tab, number, spans):
     from .admission import passages
     main = tab.tracks[number - 1]
     away = [t for t in passages.rivals(tab) if t is not main]
-    within = lambda t: any(a + passages.EDGE <= t < b - passages.EDGE for a, b in spans)
-    kept = [replace(t, notes=[n for n in t.notes if within(n.start)]) for t in tab.tracks if not any(t is x for x in away)]
+    def clipped(notes):
+        for n in notes:
+            for a, b in spans:
+                if a + passages.EDGE <= n.start < b - passages.EDGE:
+                    yield replace(n, end=min(n.end, b))
+                    break
+
+    kept = [replace(t, notes=list(clipped(t.notes))) for t in tab.tracks if not any(t is x for x in away)]
     chords, names = [], []
     for (a, b, label), name in zip(tab.chords, tab.names):
         for x, y in spans:

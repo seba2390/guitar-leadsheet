@@ -1,5 +1,27 @@
 # Learning again with more songs
 
+## Rebuilding for the 92-song roster
+
+Run each preparation and training command in its own fresh workspace under
+`python -m experiments.expanded.guard COMMAND ...`. The guard checks the workspace
+and temporary storage before starting and every five seconds. It reserves the
+larger of 50 GiB and 10% of each volume, plus 30 GiB at launch and 10 GiB while running.
+Run cold feature extraction and passage preparation sequentially with three
+workers each. Six concurrent separations plus other inference exhausted GPU
+memory in the first attempt; none of its caches were reused.
+
+`python -m benchmark audio` now checks locally supplied recordings against
+their tabs. Without confirmation the scorer would have skipped four new train
+and two new validation songs. All six passed the alignment check.
+
+Use `LEADSHEET_SUPPLEMENT=train-artists` for this fit. Of 111 admitted parts,
+one shares a validation artist and eight share test artists. This leaves
+102 parts from 91 songs, 194 passages (about 89 minutes), alongside 41 whole
+train songs. The admission limits and the list of accepted parts are unchanged.
+Rechecking SynthTab against the full roster left 21,850 of 22,388 entries.
+
+## Earlier 43-song comparison
+
 26 December 2026. The [clean fit](../clean/README.md) (37 train songs) against the same with the [24 guitars that teach by passages](../passages/README.md), and against
 that with better training. 43 songs: 37 train, five-fold by artist, and 6 validation. Test songs were not scored. **None of this went into the app.**
 

@@ -28,6 +28,11 @@ def some_clips(n, artists, rng):
 
 
 class Clips(unittest.TestCase):
+    def test_the_whole_picture_must_fit_in_one_aligned_passage(self):
+        starts = [3.1, 3.4, 6.4, 6.9, 8.0, 9.4]
+        keep = songs.inside([(0, 2), (3, 5)], lambda t: 3 + 2 * t, starts)
+        self.assertEqual(keep.tolist(), [False, True, True, False, False, True])
+
     def test_finds_the_attack(self):
         sound, midi = a_note(at=0.5)
         at, rise = clips.attack(sound, 0.45, midi)

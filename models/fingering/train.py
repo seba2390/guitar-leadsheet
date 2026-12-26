@@ -75,6 +75,9 @@ def heard(song, second, held=None):
                                              "string_model": "off", "tempo_choice": "off", "tuning_ear": "off",
                                              "note_model": models["note_model"], "chord_model": models["chord_model"]}).get("heard", ())
              if min(guitar.open) <= n["pitch"] <= max(guitar.open) + MAX_FRET]
+    if tab.spans is not None:
+        inside = run.taught(tab, fit, [n["start"] for n in found])
+        found = [n for n, keep in zip(found, inside) if keep]
     strings = np.full(len(found), NOBODY)
     place = {id(n): i for i, n in enumerate(found)}
     for note, ours in score.match(fit, main.notes, found):

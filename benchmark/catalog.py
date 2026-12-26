@@ -109,6 +109,7 @@ def read_tab(sid):
         return tabs.read(file) if file else None
     rows = parts.load()
     part = parts.demand([sid], "this script", rows)[sid]
+    parts.same_file(sid, DATA / "parts" / f"{part.song}.guitars.json", "guide", rows)
     file = file_of(part.song, DATA / "parts")
     return tabs.only(tabs.read(parts.same_file(sid, file, "tab", rows)), part.track, part.spans) if file else None
 
@@ -128,7 +129,12 @@ def supplement():
 def lessons():
     """Everything a model may learn from note by note or chord by chord: the train songs, and the passages of others. What
     needs a whole song (key, meter, tempo) learns from `train_songs` alone."""
-    return train_songs() + supplement()
+    extra = supplement()
+    if os.environ.get("LEADSHEET_SUPPLEMENT") == "train-artists":
+        from .admission.isolated import who
+        held = {who(s.artist) for s in load() if s.split != "train"}
+        extra = [s for s in extra if who(s.artist) not in held]
+    return train_songs() + extra
 
 
 def load():

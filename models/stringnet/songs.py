@@ -27,6 +27,12 @@ OFF = 30                     # cents from the song's usual tuning
 ARRAYS = ("P", "M", "O", "near", "tuning")
 
 
+def inside(spans, when, starts):
+    """Reserve the attack search and the full overtone windows on both sides, in audio seconds."""
+    starts = np.asarray(starts)
+    return np.any([(starts >= when(a) + 0.25) & (starts < when(b) - 0.5) for a, b in spans], axis=0)
+
+
 def prepare(song, threads=4):
     """The song's guitar by itself and when each moment of its tab is heard, kept in stems/."""
     import torch
@@ -90,7 +96,14 @@ def cut(song):
     out = []
     for k, track in enumerate(guitars):
         kept = {}
-        for note in track.notes if len(track.tuning) == 6 else ():
+        if len(track.tuning) != 6:
+            continue
+        if tab.spans is not None:
+            safe = inside(tab.spans, heard, [heard(n.start) for n in track.notes])
+        for i, note in enumerate(track.notes):
+            if tab.spans is not None and not safe[i]:
+                no("passage edge")
+                continue
             start, end, midi = heard(note.start), heard(note.end), note.midi
             if end - start < SHORTEST or not 0 <= note.fret <= HIGHEST:
                 no("short")

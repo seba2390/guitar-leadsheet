@@ -1,4 +1,7 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -17,6 +20,16 @@ def a_song(n=300, seed=0, off=(0,) * 6):
 
 
 class Loans(unittest.TestCase):
+    def test_reader_eligibility_follows_its_own_upstream_transcription(self):
+        parts = [mock.Mock(id=i, artist="A") for i in ("song~1", "song~2")]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(found, "FOLDER", Path(d)), \
+                mock.patch.object(found.catalog, "lessons", return_value=parts):
+            (Path(d) / "fold2").mkdir()
+            (Path(d) / "song~1.npz").touch()
+            (Path(d) / "fold2" / "song~2.npz").touch()
+            self.assertEqual(found.known(2), {"song~2": "A"})
+            self.assertEqual(found.known(), {"song~1": "A"})
+
     def test_a_note_borrows_from_its_own_string_and_pitch(self):
         torch.manual_seed(0)
         songs = [a_song(seed=0), a_song(seed=1), a_song(seed=2, off=(-2, 0, 0, 0, 0, 0))]

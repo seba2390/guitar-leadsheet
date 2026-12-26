@@ -59,6 +59,9 @@ A song with several guitars fails rule 3 and is never scored. But where one of i
 Each guitar that has such passages is a **part**, `artist-title~TRACK`, with a row for each passage in `../passages.csv` and its song in
 `../supplement.csv`. Parts are for training only: `catalog.lessons()` gives the train songs and the parts, `catalog.load()` never gives a part,
 and `catalog.read_tab` gives only the notes and chords inside the admitted passages. LEADSHEET_SUPPLEMENT=off leaves the parts out.
+For an experiment reserving validation and test artists entirely, `LEADSHEET_SUPPLEMENT=train-artists` leaves those artists'
+parts out of `catalog.lessons()` without changing admission, the benchmark or the SynthTab exclusion list.
+Use the same setting throughout preparation and training in a fresh workspace.
 
 ```bash
 python -m benchmark passages             # check every waiting song with several guitars whose files or rules changed

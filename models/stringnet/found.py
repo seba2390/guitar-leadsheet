@@ -31,8 +31,9 @@ SHARDS = 24  # that SynthTab's songs are cut into, so that no process holds them
 NOBODY = 6  # the string of a note that isn't the guitarist's
 
 
-def known():
-    return {s.id: s.artist for s in catalog.lessons() if (FOLDER / f"{s.id}.npz").exists()}
+def known(held=None):
+    folder = FOLDER if held is None else FOLDER / f"fold{held}"
+    return {s.id: s.artist for s in catalog.lessons() if (folder / f"{s.id}.npz").exists()}
 
 
 def unseen(artist, folder=catalog.DATA):
@@ -174,7 +175,7 @@ def main():
     ask.add_argument("--score", action="store_true")
     ask.add_argument("--jobs", type=int, default=30)
     a = ask.parse_args()
-    artists = known()
+    artists = known(a.fold)
     if a.name == "bands":
         songs = pickle.loads((data.FOLDER / "synthtab.pkl").read_bytes())
         (data.FOLDER / "bands").mkdir(exist_ok=True)
@@ -184,7 +185,7 @@ def main():
     if a.name == "hear":
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
         with get_context("spawn").Pool(a.jobs) as pool:
-            return pool.map(hear, [(s, k, a.runs) for k in range(data.FOLDS) for s in artists], chunksize=1)
+            return pool.map(hear, [(s, k, a.runs) for k in range(data.FOLDS) for s in known(k)], chunksize=1)
     if a.save:
         return save(a.name, a.runs)
     if a.score:

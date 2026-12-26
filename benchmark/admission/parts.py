@@ -102,9 +102,9 @@ def demand(ids, what, rows=None):
 
 
 def same_file(pid, path, which, rows=None):
-    """Stop when a part hasn't passed, or its song's file (`which`: "tab" or "audio") isn't the one that was checked."""
+    """Stop when the tab, audio or guide is not the file that was checked."""
     rows = load() if rows is None else rows
     demand([pid], "this script", rows)
-    if {r[which] for r in admitted(rows)[pid]} != {passes.fingerprint(path)}:
+    if not path.is_file() or {r[which] for r in admitted(rows)[pid]} != {passes.fingerprint(path)}:
         raise passes.NotAdmitted(f"{pid}: its {which} isn't the file that was checked")
     return path
