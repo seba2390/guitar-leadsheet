@@ -5,10 +5,10 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Benchmark**: repeated runs can reuse overtone measurements. The note chooser now keeps held-out artists out of both training passes.
-- **Tuning and capo**: Leadsheet now also listens for the tuning with a network of its own, next to the search it already did. It finds the tuning of 107 of 150 train songs by artists it had not heard (was 90), and of 31 of 42 validation songs (was 30).
+- **Benchmark**: repeated runs can reuse overtone measurements. A [clean retraining baseline](experiments/clean/README.md) keeps held-out artists out of both note passes and the models trained on their predictions. It did not replace the app's models.
+- **Tuning and capo**: Leadsheet now also listens for the tuning with a network of its own, next to the search it already did.
 - A song with a string tuned very low no longer stops the engine while it looks for chord shapes.
-- **Tablature**: Leadsheet now listens for which string each note is played on: a thick string rings differently from a thin one. Over 84 songs, 57.5% of the matched notes are on the right string and fret (was 56.4%).
+- **Tablature**: Leadsheet now listens for which string each note is played on: a thick string rings differently from a thin one.
 - **Tablature**: a chord that comes back in a song is now played in the same place every time, and chords that follow each other stay on the same strings when they can, as guitarists do.
 - **Speed**: listening for the strings takes about a tenth of the time, with the same result. It uses all cores and the graphics card, on Mac and on Linux.
 

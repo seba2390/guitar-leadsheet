@@ -19,39 +19,65 @@ workers the 43 songs took 57 seconds filling the cache and 30 reusing it.
 All per-song scores, alignment tightness and reported key, tempo and meter
 matched the uncached run exactly. This does not measure laptop performance.
 
-## Historical baselines
+## Matched scores, 2026-12-26
 
-Both versions trained on material outside today's admitted list. Treat both
+Both historical versions trained on material outside today's admitted list. Treat both
 as contaminated. We used the current checklist and scorer, the same newly
 extracted audio features and the corresponding historical artist folds for
 train. For 0.1.7 the validation run used the chord and key folds as those
 models predate the split. No test songs were scored.
 
-| Metric (%) | Eligible | 0.1.7 | 1fe33c3 |
-|---|---:|---:|---:|
-| Chord root | 30 | 82.9 | 82.9 |
-| Major/minor | 30 | 79.5 | 79.1 |
-| Sevenths | 30 | 71.3 | 71.0 |
-| Key | 43 | 86.0 | 86.0 |
-| Meter | 43 | 81.4 | 81.4 |
-| Tempo | 43 | 81.4 | 81.4 |
-| Key or related | 43 | 89.3 | 88.8 |
-| Tempo including half/double | 43 | 90.7 | 90.7 |
-| Notes played | 36 | 70.1 | 69.9 |
-| Guitar notes found | 36 | 69.6 | 70.4 |
-| Beats F | 36 | 85.1 | 85.1 |
-| Bar lines F | 36 | 74.2 | 74.2 |
-| Notes F | 36 | 68.2 | 68.6 |
-| String | 15 | 59.7 | 61.3 |
-| Exact voicing | 8 | 32.3 | 32.3 |
-| Voicing pitches | 27 | 61.6 | 61.9 |
-| Sounding tuning | 43 | 60.5 | 67.4 |
-| Capo | 43 | 79.1 | 88.4 |
-| String and fret | 36 | 51.8 | 56.5 |
-| Exact shape, all tunings | 27 | 12.1 | 12.3 |
+The clean fit is a **baseline, not a replacement for the app weights**.
+All three runs scored the same 37 train and six validation songs with the
+same eligibility per metric. The last two columns split the clean mean
+by how we scored it: artist folds for train, the final fit for validation.
 
-Only one validation song contributes to string accuracy. Use the train
-artist folds for evidence of variation and report that limitation.
+| Metric (%) | Eligible | 0.1.7 | 1fe33c3 | Clean | Clean train | Clean validation |
+|---|---:|---:|---:|---:|---:|---:|
+| Chord root | 30 | 82.9 | 82.9 | 80.8 | 78.5 | 92.1 |
+| Major/minor | 30 | 79.5 | 79.1 | 58.5 | 57.4 | 63.5 |
+| Sevenths | 30 | 71.3 | 71.0 | 51.8 | 50.9 | 56.2 |
+| Key | 43 | 86.0 | 86.0 | 88.4 | 89.2 | 83.3 |
+| Meter | 43 | 81.4 | 81.4 | 81.4 | 81.1 | 83.3 |
+| Tempo | 43 | 81.4 | 81.4 | 81.4 | 83.8 | 66.7 |
+| Key or related | 43 | 89.3 | 88.8 | 91.6 | 92.2 | 88.3 |
+| Tempo including half/double | 43 | 90.7 | 90.7 | 90.7 | 89.2 | 100.0 |
+| Notes played | 36 | 70.1 | 69.9 | 69.6 | 69.5 | 70.3 |
+| Guitar notes found | 36 | 69.6 | 70.4 | 68.5 | 66.8 | 82.3 |
+| Beats F | 36 | 85.1 | 85.1 | 85.1 | 84.3 | 91.5 |
+| Bar lines F | 36 | 74.2 | 74.2 | 74.2 | 73.7 | 78.9 |
+| Notes F | 36 | 68.2 | 68.6 | 67.4 | 66.4 | 75.0 |
+| String | 15 | 59.7 | 61.3 | 58.5 | 56.8 | 82.4 |
+| Exact voicing | 8 | 32.3 | 32.3 | 29.8 | 27.4 | 47.0 |
+| Voicing pitches | 27 | 61.6 | 61.9 | 59.5 | 57.6 | 70.3 |
+| Sounding tuning | 43 | 60.5 | 67.4 | 60.5 | 56.8 | 83.3 |
+| Capo | 43 | 79.1 | 88.4 | 81.4 | 78.4 | 100.0 |
+| String and fret | 36 | 51.8 | 56.5 | 47.5 | 45.8 | 61.2 |
+| Exact shape, all tunings | 27 | 12.1 | 12.3 | 11.4 | 10.4 | 17.1 |
+
+Against 0.1.7 the clean fit got one more key and one more capo right,
+both on train. Tuning tied on each split. Major/minor and sevenths fell
+about 20 points on **both** splits. Against 1fe33c3, tuning and capo each
+fell 7.0 points overall and string and fret fell 9.0. Both comparisons
+failed the one-point regression check. This run changed training data and
+training procedures together; it does not isolate a cause.
+
+| Clean minus 0.1.7 (points) | Train change (SD), 95% artist interval | Validation change (SD), 95% artist interval |
+|---|---:|---:|
+| Major/minor | -20.7 (33.1) [-33.8, -7.6] | -22.7 (37.4) [-34.8, -0.2] |
+| Sevenths | -19.3 (33.4) [-32.5, -6.1] | -20.8 (36.8) [-31.7, -0.2] |
+| Notes F | -0.5 (5.7) [-2.6, +1.2] | -3.3 (4.0) [-6.7, -0.3] |
+| String | -0.9 (14.7) [-9.0, +5.3] | -4.4 (one song) |
+| Tuning | 0.0 (33.3) [-10.8, +10.8] | 0.0 (no changes) |
+| Capo | +2.7 (28.7) [-5.7, +12.5] | 0.0 (no changes) |
+| String and fret | -3.3 (28.6) [-13.1, +6.5] | -12.3 (8.9) [-19.6, -5.0] |
+
+Five validation songs by three artists contributed chord scores, four
+contributed notes and fret, and only one contributed string and exact
+voicing in standard tuning. Changes use unrounded means. Compare `v017`
+or `current` with `clean` using the commands below.
+
+### Historical change from 0.1.7 to 1fe33c3
 
 The tuning and capo gains are on train only. On validation both versions got
 5/6 tunings and 6/6 capos. Key went from 5/6 to 3/6. String and fret went
@@ -154,3 +180,18 @@ The tuning finder got 13/14 standard, 1/5 capo, 2/4 lower, 0/1 drop and
 2/8 open. The low-note network alone got 12/32 tunings right; combining it
 with the finder got 15/32, down from 18/32. This check does not include
 the ears, judges or final calibration.
+
+The judge alone got 8/32; with the finder it got 18/32, correcting one
+and losing one. The tuning listener took about 24 minutes including
+calibration. On held-out song clips the pitch-only string model scored
+73.4%, the first audio listener 74.2% and the evenly sampled one 71.1%.
+These are song averages before passage reading and hand placement, not
+the benchmark's string score.
+
+String training and preparation took about 31 minutes. All five folds
+checked the 37 train songs and produced inputs for 32 aligned recordings
+each. The final run took 69 seconds with ten workers and cached features.
+We checked the nine ledger entries against the admitted train list, the
+held-out predictions against their artist folds and all 40 fold files.
+The clean weights, ledger, roster and three results are archived together
+privately, separate from the app bundle and release scores.
