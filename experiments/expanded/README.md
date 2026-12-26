@@ -182,6 +182,59 @@ validation artists. The low-D unit test also found weaker separation of
 guitar and bass: a 0.09986 probability gap versus 0.1628 before (required
 above 0.10). This artificial tone is not a measurement of song accuracy.
 
+### Where the new tuning decisions go wrong
+
+`python -m experiments.expanded.diagnose` in the fit workspace replays
+`expanded92` and checks its choices against both saved runs. Of 20 errors,
+three tunings are missing from the 190 choices. **All 46 available answers
+survive the cut to 80. The other 17 errors are ranking errors.** On train,
+17/21 standard tunings are right but only 6/20 others: 2/5 capo, 2/4 lower,
+0/1 drop, 2/7 open, 0/3 unlisted. Six of those 14 misses are called standard.
+The right answer is in the first three on 32/41 train songs.
+
+| Stage (correct tunings) | Train, held-out artists | Validation, app |
+|---|---:|---:|
+| Finder alone | 25/41 | 4/8 |
+| Finder + listener prior and chroma | 25/41 | 4/8 |
+| Add low-note evidence | 20/41 | 6/8 |
+| Add judge (actual result) | 23/41 | 6/8 |
+
+The low-note vote fixes three train decisions but breaks eight. The judge
+then fixes six and breaks three. On validation it changes **no** winner.
+The net loss from the previous fit is one validation decision: neither
+finder was right but the old listener corrected it and the new one did not.
+Train gained one song and lost one. No individual validation analysis.
+
+**The judge overfits, and its vote is weighted differently in the folds
+and the app.** On the 33 aligned train songs with an available answer,
+give all five judges the same held-out input per song, including the ear
+and low-note features. Across all 190 tunings the four judges trained on
+each recording get 96/132 decisions right (73%); the unseen judge gets
+12/33 (36%; by fold 2/7, 1/7, 1/8, 3/5, 5/6). These are repeated decisions
+on the same songs, not 132 independent songs. The seen results are for
+diagnosis only. Exact tab notes without audio (`models.tuningnet.train
+big2 --perfect`) give only 4/36 held out; that also changes the input
+distribution and does not isolate note detection.
+
+`models.tuningnet.save.calibration` learns each fold's blend from that
+fold's own in-sample predictions on the other artists, giving the judge
+weights +0.224 to +0.327. The app uses out-of-fold predictions instead:
+its weight is **-0.016**. No held-out artist trained its own model, but
+the folds and the app do not place the same trust in the judge.
+
+| % | Automatic | Finder only (`finder92`) | Given tuning and capo (`oracle92`) |
+|---|---:|---:|---:|
+| Tuning | 59.2 | 59.2 | 100 |
+| Capo | 79.6 | 81.6 | 100 |
+| String | 64.4 | 68.0 | 68.0 |
+| String and fret | 52.2 | 47.8 | 77.6 |
+| Voicing pitches | 59.9 | 61.9 | 55.1 |
+| Exact shape | 12.8 | 12.3 | 15.6 |
+
+The whole listener fixes four tunings and breaks four. Removing it would
+cost 4.4 points on string and fret. The supplied tuning is a diagnostic,
+not an automatic score. No weights or scoring rules changed in this analysis.
+
 ### Recipe
 
 Use a separate workspace for the fit, with the checked benchmark feature
