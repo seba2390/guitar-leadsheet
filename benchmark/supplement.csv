@@ -1,0 +1,24 @@
+id,artist,title,genre,year,meter,key,bpm,tuning,capo,split,traits,unscored,part
+ben-howard-keep-your-head-up,Ben Howard,Keep Your Head Up,folk,2011,4/4,E minor,158,open/other,no,train,file,,even
+caifanes-afuera,Caifanes,Afuera,latin,1994,12/8,B minor,126,standard,no,train,file,,even
+caifanes-los-dioses-ocultos,Caifanes,Los Dioses Ocultos,latin,1988,4/4,E minor,128,standard,no,train,file,chords,even
+deana-carter-strawberry-wine,Deana Carter,Strawberry Wine,country,1996,6/8,C# major,41,standard,yes,train,file,chords,even
+dream-theater-metropolis-part-1-the-miracle-and-the-sleeper,Dream Theater,Metropolis Part 1 the Miracle and the Sleeper,metal,1992,mixed,E minor,117,standard,no,train,file,key,even
+elliott-smith-between-the-bars,Elliott Smith,Between the Bars,alt,1997,3/4,G minor,136,whole-step down,no,train,file,,even
+eslabon-armado-ella-baila-sola,Eslabon Armado,Ella Baila Sola,latin,2023,6/8,F minor,49,half-step down,no,train,file,,even
+flogging-molly-whats-left-of-the-flag,Flogging Molly,Whats Left of the Flag,punk,2002,mixed,G major,154,standard,no,train,file,,even
+iron-wine-flightless-bird-american-mouth,Iron & Wine,Flightless Bird American Mouth,folk,2007,6/8,Eb major,52,standard,yes,train,file,,even
+james-taylor-sweet-baby-james,James Taylor,Sweet Baby James,folk,1970,6/8,D major,47,standard,no,train,file,,even
+jethro-tull-aqualung,Jethro Tull,Aqualung,rock,1971,4/4,G minor,122,standard,yes,train,file,chords,extra
+joni-mitchell-a-case-of-you,Joni Mitchell,A Case of You,folk,1971,4/4,Db major,101,open/other,no,train,file,,even
+milky-chance-stolen-dance,Milky Chance,Stolen Dance,reggae,2013,4/4,G# minor,114,standard,no,train,file,,even
+old-crow-medicine-show-wagon-wheel,Old Crow Medicine Show,Wagon Wheel,country,2004,4/4,A major,73,standard,yes,train,file,,even
+opeth-ghost-of-perdition,Opeth,Ghost of Perdition,metal,2005,mixed,D minor,94,open/other,no,train,file,,even
+pink-floyd-comfortably-numb,Pink Floyd,Comfortably Numb,rock,1979,4/4,B minor,63,open/other,no,train,file,chords,extra
+radiohead-15-step,Radiohead,15 Step,alt,2007,mixed,G# minor,94,standard,no,train,file,,even
+radiohead-reckoner,Radiohead,Reckoner,alt,2007,4/4,E minor,104,standard,no,train,file,,extra
+simon-garfunkel-scarborough-fair,Simon & Garfunkel,Scarborough Fair,folk,1966,3/4,E minor,129,standard,yes,train,file,,even
+soda-stereo-signos,Soda Stereo,Signos,latin,1986,4/4,A minor,125,standard,no,train,file,chords,even
+sting-seven-days,Sting,Seven Days,jazz,1993,mixed,G major,92,standard,no,train,file,,even
+vince-hill-edelweiss,Vince Hill,Edelweiss,jazz,1967,3/4,Bb major,78,standard,no,train,file,,even
+whiskey-myers-stone,Whiskey Myers,Stone,country,2016,4/4,A minor,68,standard,no,train,file,,even
