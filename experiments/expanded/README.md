@@ -96,6 +96,15 @@ on classical guitar) and that repeated low notes should matter more than
 isolated ones. None improved first choices. No outside recordings or
 weights were used for these experiments.
 
+**Reject the extra prior.** `--prior-tag oldprior92` adds the log prior
+after shortlisting, then runs the rest of the engine unchanged. On 49 songs
+tuning rose from 61.2 to 65.3, capo from 79.6 to 85.7 and string from 63.0
+to 66.6. But voicing pitches fell from 62.7 to 60.7 (paired change -1.9),
+note recall fell 0.8 and exact shapes did not improve. Train tuning went
+from 23 to 26 of 41 (95% artist interval for the change -2.5 to +18.4
+points), while validation went from 7 to 6 of 8. Validation string and fret
+stayed at 49.2. This did not clear the regression check.
+
 ### Recipe
 
 Use a separate workspace for the fit, with the checked benchmark feature
