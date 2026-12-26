@@ -100,6 +100,12 @@ def find(song, row=None, data=catalog.DATA, search=search, download=download, al
     """(the song's new row for youtube.csv, one line to print). Keeps the audio when it is right."""
     if align is None:
         from .align import align
+    if row and row.get("confidence") == "given" and (audio := audio_of(song.id, data)):
+        fit = align(tabs.read(catalog.tab_of(song.id, data)), audio)
+        if not fit.sure:
+            return row, f"{song.id}: ! supplied recording does not fit the tab, score {fit.score:.1f}"
+        confirmed = dict(row, confidence="confirmed", why=f"fits the tab, score {fit.score:.1f}")
+        return confirmed, f"{song.id}: confirmed supplied recording, score {fit.score:.1f}"
     tab = tabs.read(catalog.file_of(song.id, data))
     artist = tab.artist if song.artist.startswith("Misc") and tab.artist else song.artist
     videos = []

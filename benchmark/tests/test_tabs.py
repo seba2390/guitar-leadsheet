@@ -248,6 +248,19 @@ class Tabs(unittest.TestCase):
         with self.assertRaises(recordings.Blocked):  # not "none": it is looked for again another day
             recordings.find(song, None, self.dir, lambda q: found, blocked, align)
 
+    def test_supplied_recording_needs_a_sure_alignment_without_redownloading(self):
+        song = next(s for s in catalog.load() if s.split == "train")
+        gp(self.dir / f"{song.id}.gp", [("4/4", "", 0, [G])] * 25)
+        audio = self.dir / f"{song.id}.m4a"
+        audio.touch()
+        given = {"id": song.id, "confidence": "given"}
+        for sure in (False, True):
+            def align(tab, path):
+                self.assertEqual(path, audio)
+                return type("Fit", (), {"sure": sure, "score": float(sure)})
+            row, _ = recordings.find(song, given, self.dir, self.fail, self.fail, align)
+            self.assertEqual(row["confidence"], "confirmed" if sure else "given")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,7 +25,7 @@ python -m benchmark missing     # songs whose files aren't in data/ yet
 python -m benchmark import DIR  # take in the .gp, .gpx and .json files of a folder and the folders in it
 python -m benchmark admit       # run the checklist on every song whose files or rules changed
 python -m benchmark prune       # take the songs that fail it off the list
-python -m benchmark audio       # find, check and keep the recording of each of them
+python -m benchmark audio       # check supplied recordings locally first, then find missing recordings
 python -m benchmark fetch       # get the recordings already found, on another machine
 python -m benchmark.run         # run the engine on the train and validation songs and score it
 benchmark/spark.sh HOST --jobs 14 --tag NAME   # the same on a DGX Spark
