@@ -35,7 +35,7 @@ def material(song, held=None):
     if main is None or len(main.tuning) != 6 or tight < score.TIGHT:
         return
     models = run.unseen(held or song.artist)
-    result = run.analyze(song.id, {**models, "clues": "1", "string_model": "off", "cache_pictures": "1"})
+    result = run.analyze(song.id, {**models, "clues": "strings", "string_model": "off", "cache_pictures": "1"})
     guitar = Guitar(tuple(result["meta"]["open"]), result["meta"]["capo"])
     found = result.get("heard", [])
     cents = result["meta"]["cents_off"]

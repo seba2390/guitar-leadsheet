@@ -101,8 +101,8 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     progress("3/5 transcribing guitar notes")
     separated = Path(guitar).resolve() != Path(mix).resolve()
     cents = options.get("cents")
-    low, alone = (separate.low_end(guitar), separate.alone(guitar)) if separated else (None, None)
-    apart = alone  # as it was separated, before any retuning
+    original = guitar
+    apart = alone = separate.alone(guitar) if separated else None
     mix, guitar, out, slower, cents = pitch.in_tune(mix, guitar, out, None if cents is None else int(cents))
     if alone is not None and slower != 1.0:
         alone = pitch.retune(alone, out / "alone.wav", cents)
@@ -167,11 +167,20 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
                 best_s, grid = s2, g2
     rh, beats, intervals, feats, bpb, phase, beat_pos, path, scores, nscore = grid
     faint = for_tuning = notes
+    asked = tuning.asked(options)
+    held = None
     if net.band is not None:  # the chords and the tempo were found with the notes that are surest; the tab gets those a player would write
         choose = lambda second, alone: notechooser.choose(guitar_net["all"], net.band, second, beats, beat_pos, alone,
                                                           options.get("note_model"), notechooser.HINT)
-        faint, for_tuning = choose(net.second, net.alone), choose(None, None)  # the tuning finder learned from the plainer notes
+        faint = choose(net.second, net.alone)
         notes = [n for n in faint if n["conf"] > float(options.get("keep_notes", notechooser.KEEP))]
+        if net.alone is not None and asked == (None, None) and options.get("tuning_ear") != "off":
+            from .guitar import resonance, tuningnet
+            trained = tuningnet.load(options.get("tuning_ear") or tuningnet.WEIGHTS)
+            if isinstance(trained, np.ndarray):
+                held = resonance.listen(net.alone, guitar_net["all"], net.band, trained)
+        if held is None and None in asked:
+            for_tuning = choose(None, None)  # the fallback finder learned from the plainer notes
     w_rep = float(options.get("w_rep", 0.5))
     if w_rep and len(beats) > 16:  # once the bars are settled: what the same place says in the other verses
         scores, nscore = chords.pooled(scores, nscore, w_rep)
@@ -187,16 +196,26 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     segs = [s for s in segs if s["root"] is not None]
     # ---- the guitar: from here on `by` is taken off the pitches to choose strings, frets and shapes
     # (see `tuning`), and put back on what comes out
-    deep, asked = low and (*low, slower), tuning.asked(options)
     cache = _opt(options, "cache_pictures", False, bool) and not fresh
-    if options.get("tuning_ear") == "off":
-        held = tuningfinder.find(for_tuning, deep, options.get("tuning_model"), *asked)
-    else:
-        from .guitar import tuningnet
-        held = tuningnet.find(for_tuning, deep, apart, alone or guitar, options.get("tuning_ear"), options.get("tuning_model"),
-                              *asked, options.get("nn_device"), out / "tuning_pictures.npz" if cache else None)
+    if held is None:
+        low = separate.low_end(original) if separated and None in asked else None
+        deep = low and (*low, slower)
+        if options.get("tuning_ear") == "off" or None not in asked:
+            held = tuningfinder.find(for_tuning, deep, options.get("tuning_model"), *asked)
+        else:
+            from .guitar import tuningnet
+            held = tuningnet.find(for_tuning, deep, apart, alone or guitar, options.get("tuning_ear"), options.get("tuning_model"),
+                                  *asked, options.get("nn_device"), out / "tuning_pictures.npz" if cache else None)
     by, strings = held.by, held.strings
     fretted, frets = held.fretted(notes), held.frets(fnet["frets"]) if fnet is not None else None
+    if options.get("clues") == "strings":
+        # The string reader needs the pre-placement notes, not chord diagrams or the finished sheet.
+        heard = held.sounding(fretted) if frets is not None else []
+        for n, note in zip(heard, fretted):
+            n["heard"] = fretnet.string_costs(note, frets, strings)
+            n["start"] /= slower
+            n["end"] /= slower
+        return {"heard": heard, "meta": {"open": list(held.open), "capo": held.capo, "cents_off": cents}}
     ringing = {**guitar_net, "note": held.heard(guitar_net["note"]), "onset": held.heard(guitar_net["onset"])}
     # ---- every note on a string, where FretNet hears it (without it: after the
     # chords, by what the hand can reach)

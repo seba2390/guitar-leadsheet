@@ -55,6 +55,16 @@ class Finding(unittest.TestCase):
             tuningnet.find([], None, None, "no such file")
         finder.assert_called_once()
 
+    def test_profile_bundle_leaves_a_partial_setting_to_the_finder(self):
+        notes, _ = song()
+        low = np.zeros(tuningfinder.WINDOW + 2)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "profiles.pt"
+            torch.save({"resonance": torch.zeros(48)}, path)
+            with mock.patch.object(tuningfinder, "find", return_value=Guitar()) as finder:
+                tuningnet.find(notes, (low, low, 1.), "alone", "guitar", path, capo=2)
+            finder.assert_called_once_with(notes, (low, low, 1.), None, None, 2)
+
     def test_every_way_has_a_guitar(self):
         for k in (0, tuningnet.KNOWN - 1, tuningnet.KNOWN, len(tuningnet.WAYS) - 1):
             self.assertEqual(tuningnet.guitar(k).open, tuple(tuningnet.WAYS[k]))

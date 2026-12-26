@@ -39,14 +39,15 @@ def folder(sid):
     return RUNS / parts.song_of(sid)
 
 
-def taught(tab, when, times):
+def taught(tab, when, times, duration=0.0):
     """Which of these seconds of the recording the tab may say something about: all of a whole song's, and of a part those
-    within its passages, with room for a note that is matched a tenth of a second away. `when`: the tab's Fit, on the clock of `times`."""
+    within a single passage, with room for a note matched a tenth of a second away.
+    `when`: the tab's Fit, on the clock of `times`. `duration`: length of each window on that clock."""
     t = np.asarray(times, float)
     if tab.spans is None:
-        return (t >= when(0.0) - 0.1) & (t <= when(tab.duration))
+        return (t >= when(0.0) - 0.1) & (t + duration <= when(tab.duration))
     room = passages.EDGE + 0.1
-    return np.any([(t >= when(a) + room) & (t < when(b) - room) for a, b in tab.spans] or [np.zeros(t.shape, bool)], axis=0)
+    return np.any([(t >= when(a) + room) & (t + duration < when(b) - room) for a, b in tab.spans] or [np.zeros(t.shape, bool)], axis=0)
 
 
 def lined_up(sid):

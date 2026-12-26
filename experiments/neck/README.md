@@ -47,3 +47,54 @@ Use `python -m experiments.expanded.guard python -u -m MODULE` for long runs.
   test artist matches). This is separate from backing-track isolation and
   from the artist folds of the recorded lessons. Do not describe the old
   shared symbolic pretraining as fully artist-disjoint.
+
+## A vote per second
+
+The idea: a player's open strings may keep ringing even when no single note
+is transcribed confidently. Pool each pitch over one second in both pitch
+networks on each of two stems. Look for several ringing strings, a convincing
+lower limit and evidence that survives separation. Try a capo only when it
+explains more than ordinary tuning. No song identity, tab or artist is an
+inference input. The interval families and penalties were developed on train;
+even the held-artist numbers below are development results.
+
+`experiments.neck.profiles` caches the four views for admitted lessons only.
+`experiments.neck.ranking` got 22/41 with whole songs, 24 with passages,
+28 with breadth, 30 with the floor and 32 with the combined early rules.
+`experiments.neck.relative` is the small shared-pitch neural alternative.
+The selected linear ranker has 48 coefficients and learns on the original 190
+answers. Fixed interval families (fourths, fifths and paired drones) extend
+the search to 380 distinct sounding guitars without extra learned classes.
+
+`experiments.neck.confirm` checked the installed folds against independent
+fits. Correct on train: rules alone 30/41, fitted on the original vocabulary
+35/41, extended search 37/41 (15 fixes and one loss against 23), capo 39/41.
+The folds gave 7/8, 7/8, 10/10, 4/6 and 9/9. First and second halves alone
+gave 30 and 33; alternating seconds gave 35 each. Leaving one normalized
+artist out at a time gave 36/41. Twenty fits keeping 80% of training artists
+got 35 to 37. These checks do not use validation songs.
+
+## Refit
+
+Start from the [expanded run](../expanded/README.md) with its fixed frame
+caches, checked acoustic clips, `first`, `habit` and computed stretch prior.
+Use a fresh workspace without old completion markers, transcriptions, bands
+or symbolic archives. Keep `LEADSHEET_SUPPLEMENT=train-artists` throughout.
+Run `experiments.neck.strict PATH_TO_TITLE_FILTERED_ARCHIVE` before refitting
+fingering and shapes. Excluding missing or overlapping normalized artists
+left 20,226 of 21,850 entries, including 26,973 standard guitar tracks.
+Refit fingering (folds and app) and shapes with the expanded recipe.
+
+Run `experiments.neck.rebuild inputs` then `experiments.neck.rebuild reader`
+under the disk guard. The fallback finder also needs the new archive. The
+profile fit used 134 lessons with supported targets and complete seconds,
+104/96/114/114/108 in the five training partitions. No second may bridge
+two admitted passages. The two string listeners omit the old synthetic band
+clips. The reader learns on strict symbolic practice and the new engine's
+transcriptions, each with its own upstream fold.
+
+For that preparation, stop after tuning and FretNet instead of building the
+whole sheet. On four train examples (whole/passage, original/retuned), the
+same notes, times, confidences, FretNet costs, tuning, capo and cents took
+4.49 s instead of 21.92 s. All 143 frame arrays and targets also matched the
+original cache after enforcing single-passage windows.

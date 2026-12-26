@@ -1,6 +1,7 @@
 """Finds the guitar's tuning by listening, and by trying every tuning on.
 
-Three networks do it (models/tuningnet has how they learned):
+New bundles use whole-recording pitch profiles (see resonance). Older
+bundles used three networks (models/tuningnet has how they learned):
 
 * `LowNet` looks at the raw spectrum of the guitar, of what is left without the bass, and of the bass, and says of every pitch
   whether the guitar plays it. The lowest notes tell a tuning best, and are most often the bass's;
@@ -283,8 +284,10 @@ def low_notes(heard):
 
 @lru_cache(maxsize=2)
 def load(path=WEIGHTS):
-    """The listeners, each with its own low-note network, ear and judge, and how much everything counts."""
+    """A vector for whole-song profiles, or the legacy listeners and their counts."""
     kept = torch.load(path, map_location="cpu", weights_only=True)
+    if "resonance" in kept:
+        return kept["resonance"].numpy()
 
     def net(made, state):
         made.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in state.items()})
@@ -331,6 +334,9 @@ def find(notes, low, alone, sound, path=None, finder_path=None, tuned=None, capo
     some = tuningfinder.possible(tuned, capo)
     if low is None or alone is None or len(low[0]) <= tuningfinder.WINDOW + 1 or len(notes) < tuningfinder.FEW or not some or (tuned and capo is not None):
         return tuningfinder.find(notes, low, finder_path, tuned, capo)
+    trained = load(path or WEIGHTS)
+    if isinstance(trained, np.ndarray):  # missing frames, or a partial manual setting
+        return tuningfinder.find(notes, low, finder_path, tuned, capo)
     rows = tuningfinder.table(sorted(notes, key=lambda n: (n["start"], n["pitch"])))
     loud = tuningfinder.loudness(rows, low)
     signs = np.zeros((len(rows), 11), np.float32)
@@ -343,7 +349,7 @@ def find(notes, low, alone, sound, path=None, finder_path=None, tuned=None, capo
     if rate != overtones.RATE:
         raise ValueError(f"Expected {overtones.RATE} Hz, got {rate}")
     heard = stringnet.pictures(own.mean(1), rows[:, 0], rows[:, 1], rows[:, 2].astype(int), cache)
-    says = anywhere(lambda where: judge(rows, signs, heard, x, faster, base, load(path or WEIGHTS), where), device)
+    says = anywhere(lambda where: judge(rows, signs, heard, x, faster, base, trained, where), device)
     if tuned is not None or capo is not None:  # among what the player's answer leaves
         which, usual, guitars = zip(*some)
         which = list(which)

@@ -54,6 +54,11 @@ def sound(*tracks, seconds=62, late=0.0, up=0, pan=None):
 
 
 class Finding(unittest.TestCase):
+    def test_a_pitch_window_cannot_bridge_two_admitted_passages(self):
+        tab = replace(two_guitars(), spans=[(0., 5.), (5.2, 10.)])
+        ok = run.taught(tab, lambda t: t, [3., 4.5, 6.], duration=1)
+        self.assertEqual(ok.tolist(), [True, False, True])
+
     def test_only_where_no_other_guitar_sounds_or_rings(self):
         got = passages.find(two_guitars(), guide((1, [(1, 10)]), (2, [(21, 30)])))
         self.assertEqual([(p.track, p.first) for p in got], [(1, 1), (2, 21)])
