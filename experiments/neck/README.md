@@ -216,3 +216,15 @@ chord root 82.9 to 82.6, major/minor 79.5 to 77.9, sevenths 71.3 to 70.0,
 note precision 70.1 to 69.1 and standard exact voicing 32.3 to 29.6 (eight
 songs). These include changes before this refit; they are not all effects
 of tuning. The chart subtracts the displayed one-decimal scores.
+
+### Packaged Mac timing
+
+With `49be591` copied by `app/script/copy-engine.sh`, the installed app
+Python on an M1 Pro took **118.49 s for 235.53 s of audio** (1.99 times
+real time). One confirmed train recording, timed only, not scored. Default
+settings, Metal for separation, installed model downloads, fresh process
+and empty song cache. Startup, extraction and separation took 36.98 s,
+network analysis 58.90 s, chords and voicings about 13.3 s, rendering
+through exit 9.29 s. All four pitch views were present. The eight-page
+PDF opened and the Markdown, tab and analysis outputs were nonempty.
+This measures local audio to sheet, not installation or a typical-song mean.
