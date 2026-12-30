@@ -45,7 +45,7 @@ pub enum Kind {
 const MB: u64 = 1_000_000;
 
 /// What setup puts into the engine's folder.
-pub const ENGINE: [Part; 11] = [
+pub const ENGINE: [Part; 13] = [
     Part {
         kind: Kind::Separation,
         name: "Demucs 4.1",
@@ -61,6 +61,22 @@ pub const ENGINE: [Part; 11] = [
         link: "https://huggingface.co/adefossez/HTDemucs",
         license: "MIT",
         size: Some(84 * MB),
+    },
+    Part {
+        kind: Kind::Model,
+        name: "Demucs, six stems",
+        note: "Hears the guitar by itself; downloaded from Hugging Face",
+        link: "https://huggingface.co/adefossez/HTDemucs-6s",
+        license: "MIT",
+        size: Some(55 * MB),
+    },
+    Part {
+        kind: Kind::Separation,
+        name: "Stem Fission v1-Small",
+        note: "Takes voice, drums and bass out before the guitar's notes are chosen (Meta, 2026)",
+        link: "https://github.com/facebookresearch/stem-fission",
+        license: "MIT",
+        size: Some(1774 * MB),
     },
     Part {
         kind: Kind::Rhythm,

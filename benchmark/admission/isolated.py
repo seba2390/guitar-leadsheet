@@ -60,7 +60,7 @@ def _split(sid):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
         mix = separate.extract_audio(files(sid)[1], folder / "mix.wav")
-        separate.separate(mix, folder / "stems", device="auto")
+        separate.separate(mix, folder / "stems", device="auto", cleaner=False)
         try:
             import torch
             torch.cuda.empty_cache()

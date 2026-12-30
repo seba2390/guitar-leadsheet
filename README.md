@@ -52,7 +52,7 @@ You can also play the result in the app: the recording, or a guitar playing the 
 
   Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).
 
-The first time you open it, Leadsheet downloads its models (about 1.6 GB on disk).
+The first time you open it, Leadsheet downloads its models (about 1.7 GB on disk, or 3.4 GB with an Apple chip or an NVIDIA card).
 
 ## How good is it?
 

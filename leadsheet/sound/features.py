@@ -138,13 +138,13 @@ def whole_band(wav: Path, out: Path, fresh=False, device=None):
     return {k: v.astype(np.float32) for k, v in heard.items()}
 
 
-def by_itself(wav: Path, out: Path, fresh=False, device=None):
-    """What the guitar network and Dettato hear in the guitar alone (separate.alone): their onsets and frames."""
+def by_itself(wav: Path, out: Path, fresh=False, device=None, name="alone"):
+    """What the guitar network and Dettato hear in the guitar alone (separate.alone or .clean): their onsets and frames."""
     from ..notes import dettato
     from ..notes import guitarnet as gn
-    net = _cache_npz(out / "feat_alone_guitarnet.npz", lambda: {k: v.astype(np.float16) for k, v in gn.predict(wav, device).items()
+    net = _cache_npz(out / f"feat_{name}_guitarnet.npz", lambda: {k: v.astype(np.float16) for k, v in gn.predict(wav, device).items()
                                                                 if k in ("onset", "frame")}, fresh)
-    heard = _cache_npz(out / "feat_alone_dettato.npz", lambda: {k: v.astype(np.float16) for k, v in dettato.predict(wav, device).items()
+    heard = _cache_npz(out / f"feat_{name}_dettato.npz", lambda: {k: v.astype(np.float16) for k, v in dettato.predict(wav, device).items()
                                                                 if k in ("onset", "onset2", "frame")}, fresh)
     return tuple({k: v.astype(np.float32) for k, v in x.items()} for x in (net, heard))
 

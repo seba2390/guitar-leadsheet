@@ -186,12 +186,74 @@ class Overlapped(unittest.TestCase):
                 for name in ("no_vocals.wav", separate.LOW):
                     (into / name).touch()
             with mock.patch.object(separate, "_demucs", demucs), \
-                    mock.patch.object(separate, "_only_guitar", side_effect=OSError("offline")) as tried:
+                    mock.patch.object(separate, "_only_guitar", side_effect=OSError("offline")) as tried, \
+                    mock.patch.object(separate, "_clean_guitar", side_effect=OSError("offline")) as cleaner:
                 guitar = separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems")["guitar"]
-            self.assertTrue(tried.called and guitar.exists())
-            self.assertIsNone(separate.alone(guitar))
-            (guitar.with_name(separate.ALONE)).touch()
-            self.assertEqual(separate.alone(guitar).name, separate.ALONE)
+                self.assertTrue(tried.called and guitar.exists() and not cleaner.called)
+                self.assertIsNone(separate.alone(guitar))
+                (guitar.with_name(separate.ALONE)).touch()
+                self.assertEqual(separate.alone(guitar).name, separate.ALONE)
+                separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems", device="cpu")
+                self.assertFalse(cleaner.called)  # it would take too long there
+                separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems", device="mps")
+                self.assertEqual(cleaner.call_count, 1)
+                self.assertIsNone(separate.clean(guitar))
+
+    def test_the_guitar_is_heard_in_what_stem_fission_leaves(self):
+        """As loud as it is there: turned down to 1 it is another sound."""
+        import numpy as np
+        import soundfile as sf
+        import torch
+        from leadsheet.sound import fission
+        y = np.random.default_rng(0).uniform(-1, 1, (fission.RATE, 2)).astype(np.float32)
+        shares = torch.tensor([.5, .25, 1.5, -.75])[:, None, None]  # drums, bass, other, vocals
+        heard = []
+
+        def guitar(source, path, device):
+            heard.append(sf.read(str(source), dtype="float32")[0])
+            Path(path).touch()
+        with tempfile.TemporaryDirectory() as tmp:
+            mix = Path(tmp) / "mix.wav"
+            sf.write(str(mix), y, fission.RATE, subtype="FLOAT")
+            with mock.patch.object(fission, "separate", lambda x, device: shares * x), \
+                    mock.patch.object(separate, "_only_guitar", guitar):
+                separate._clean_guitar(mix, Path(tmp) / separate.CLEAN, "cpu")
+            np.testing.assert_allclose(heard[0], 1.5 * y, atol=1e-6)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [separate.CLEAN, "mix.wav"])
+
+
+class Fission(unittest.TestCase):
+    def test_the_stretches_make_the_whole_song(self):
+        import torch
+        from leadsheet.sound import fission
+
+        class Encoder(torch.nn.Module):
+            def forward(self, y):
+                return y
+
+        class Separator(torch.nn.Module):
+            def forward(self, y, told):
+                return y[:, None] * torch.tensor([1 / 2, 1 / 3, 1 / 6, 0])[:, None, None]
+
+        with mock.patch.object(fission, "networks", lambda: (Encoder(), Separator())):
+            for seconds in (.5, 3, 8, 19.3):
+                y = torch.randn(2, int(seconds * fission.RATE))
+                for shift in (fission.LENGTH // 2, fission.SHIFT):
+                    drums, _, _, vocals = fission.separate(y, "cpu", shift)
+                    self.assertLess(float((drums - y / 2).abs().max()), 1e-5)
+                    self.assertEqual(float(vocals.abs().max()), 0)
+
+    def test_the_networks_run(self):
+        """With no training: that every part fits the next, for a stretch shorter than the rest too."""
+        import torch
+        from leadsheet.sound import fission
+        torch.manual_seed(0)
+        with mock.patch.object(fission, "LAYERS", 3), torch.inference_mode():
+            encoder, separator = fission.Encoder(), fission.Separator()
+            y = torch.randn(1, 2, fission.RATE)
+            out = separator(torch.nn.functional.pad(y, (0, fission.RATE)), encoder(y))
+        self.assertEqual(out.shape, (1, 4, 2, 2 * fission.RATE))
+        self.assertTrue(torch.isfinite(out).all())
 
 
 if __name__ == "__main__":

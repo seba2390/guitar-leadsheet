@@ -62,7 +62,7 @@ def _ask_before_the_threads():
     platform.processor()
 
 
-def listen(mix, guitar, out, options, fresh=False, alone=None):
+def listen(mix, guitar, out, options, fresh=False, alone=None, clean=None):
     """Every network's output for a recording, each from its cache if it is there. They get their sound ready side
     by side and take turns on the graphics card."""
     dev = options.get("nn_device")
@@ -81,9 +81,11 @@ def listen(mix, guitar, out, options, fresh=False, alone=None):
             heard.band = pool.submit(features.whole_band, guitar, out, fresh, dev)
             if alone is not None:
                 heard.alone = pool.submit(lambda: heard.band.result() and features.by_itself(alone, out, fresh, dev))
+                if clean is not None:
+                    heard.clean = pool.submit(lambda: heard.band.result() and features.by_itself(clean, out, fresh, dev, "clean"))
         if options.get("fretnet", "on") != "off":
             heard.fnet = pool.submit(features.fretnet, guitar, out, fresh, options.get("fn_device"))
-    net = SimpleNamespace(band=None, alone=None, fnet=None, second=second)
+    net = SimpleNamespace(band=None, alone=None, clean=None, fnet=None, second=second)
     for k, v in vars(heard).items():
         setattr(net, k, v.result())
     net.act = features.merge_beats(net.act, net.beats, float(options.get("w_beat_this", 0.5)))
@@ -103,10 +105,12 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     cents = options.get("cents")
     original = guitar
     apart = alone = separate.alone(guitar) if separated else None
+    clean = separate.clean(guitar) if separated and options.get("clean", "on") != "off" else None
     mix, guitar, out, slower, cents = pitch.in_tune(mix, guitar, out, None if cents is None else int(cents))
     if alone is not None and slower != 1.0:
         alone = pitch.retune(alone, out / "alone.wav", cents)
-    net = listen(mix, guitar, out, options, fresh, alone)
+        clean = clean and pitch.retune(clean, out / "clean.wav", cents)
+    net = listen(mix, guitar, out, options, fresh, alone, clean)
     act, crf, chroma, lv, keyp = net.act, net.crf, net.chroma, net.lv, net.keyp
     guitar_net, fnet = net.guitar, net.fnet
     notes = guitar_net["notes"]
@@ -172,7 +176,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
     if net.band is not None:  # the chords and the tempo were found with the notes that are surest; the tab gets those a player would write
         choose = lambda second, alone: notechooser.choose(guitar_net["all"], net.band, second, beats, beat_pos, alone,
                                                           options.get("note_model"), notechooser.HINT)
-        faint = choose(net.second, net.alone)
+        faint = choose(net.second, net.clean or net.alone)  # all else learned from, and hears, the guitar as Demucs parts it
         notes = [n for n in faint if n["conf"] > float(options.get("keep_notes", notechooser.KEEP))]
         if net.alone is not None and asked == (None, None) and options.get("tuning_ear") != "off":
             from .guitar import resonance, tuningnet

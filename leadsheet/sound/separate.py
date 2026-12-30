@@ -12,6 +12,7 @@ from ..device import best_device
 
 LOW, LOW_RATE = "low.wav", 4410  # the guitar without voice, drums and bass, and the bass, for what lies low (`low_end`)
 ALONE = "alone.wav"               # what the six-source model takes for the guitar (`alone`)
+CLEAN = "clean.wav"               # the same, heard in what Stem Fission leaves without voice, drums and bass (`clean`)
 
 
 def is_link(text: str) -> bool:
@@ -177,11 +178,12 @@ def extract_audio(src: Path, dst: Path, sr: int = 44100) -> Path:
     return dst
 
 
-def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htdemucs") -> dict:
+def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htdemucs", cleaner: bool = True) -> dict:
     """Isolate the guitar. Two-stem Demucs: for the 4-source models the voice is split
     off and everything else is "guitar" (right for a solo performer); the six-source
     model (htdemucs_6s) has a guitar source of its own, for band recordings. Beside it go LOW, for `low_end`, and ALONE:
-    that model's guitar has gaps, but tells the guitar's notes from the piano's and the strings'."""
+    that model's guitar has gaps, but tells the guitar's notes from the piano's and the strings'. And with `cleaner`, on a graphics
+    card, CLEAN, in which the guitar's notes are told from the others' a little better."""
     stem_dir = outdir / model / mix_wav.stem
     six = model.endswith("_6s")
     stem = "guitar" if six else "vocals"
@@ -195,6 +197,11 @@ def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htd
             _somewhere(device, lambda device: _only_guitar(mix_wav, stem_dir / ALONE, device))
         except Exception as e:  # its model can't be downloaded now, say: the notes are a little worse without
             print(f"the tab does without the guitar by itself: {e!r}", flush=True)
+    if cleaner and device != "cpu" and (stem_dir / ALONE).exists() and not (stem_dir / CLEAN).exists():
+        try:  # never on the processor, where it takes longer than all the rest together
+            _clean_guitar(mix_wav, stem_dir / CLEAN, device)
+        except Exception as e:
+            print(f"the notes do without Stem Fission: {e!r}", flush=True)
     return {"guitar": keep, "vocals": stem_dir / "vocals.wav"}
 
 
@@ -219,6 +226,12 @@ def alone(guitar: Path):
     """The guitar as the six-source model hears it; None if this isn't a separated guitar."""
     guitar = Path(guitar)
     path = guitar if guitar.name == "guitar.wav" else guitar.with_name(ALONE)
+    return path if path.exists() else None
+
+
+def clean(guitar: Path):
+    """The guitar as the six-source model hears it after Stem Fission; None where there is none."""
+    path = Path(guitar).with_name(CLEAN)
     return path if path.exists() else None
 
 
@@ -305,6 +318,27 @@ def _only_guitar(mix_wav, path, device):
     part = path.with_suffix(".part.wav")
     save_audio(sound * spread + middle, part, samplerate=net.samplerate)
     part.replace(path)
+
+
+def _clean_guitar(mix_wav, path, device):
+    """Writes the six-source model's guitar of what Stem Fission leaves without voice, drums and bass."""
+    import soundfile as sf
+    import torch
+
+    from . import fission
+
+    y = torch.from_numpy(sf.read(str(mix_wav), dtype="float32", always_2d=True)[0].T)
+    rest = fission.separate(y, device)[fission.SOURCES.index("other")]
+    if not torch.isfinite(rest).all():
+        raise RuntimeError(f"no sound came out on {device}")
+    if device != "cuda":  # a laptop needs the memory for what comes next
+        fission.networks.cache_clear()
+    between = path.with_suffix(".rest.wav")  # in floats, as it may be louder than 1
+    try:
+        sf.write(str(between), rest.numpy().T, fission.RATE, subtype="FLOAT")
+        _only_guitar(between, path, device)
+    finally:
+        between.unlink(missing_ok=True)
 
 
 def _overlapped(net, y, parts, device, together):

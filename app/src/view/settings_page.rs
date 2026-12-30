@@ -354,7 +354,7 @@ impl AppView {
                 vec![
                     setting_row(
                         concat!("Leadsheet ", env!("CARGO_PKG_VERSION")),
-                        "Demucs separates the guitar, madmom, Beat This! and lv-chordia hear \
+                        "Demucs and Stem Fission separate the guitar, madmom, Beat This! and lv-chordia hear \
                          beats, chords and key, a guitar network transcribes the notes, and \
                          Leadsheet picks the voicings and the tab from what it heard. LilyPond \
                          engraves the sheet.",

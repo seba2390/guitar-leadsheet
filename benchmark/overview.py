@@ -60,7 +60,7 @@ def text(songs, scores):
     out += ["", "# Scores by version", "", f"![Scores by version]({PROGRESS.name})", "",
             f"Percent right on the same {len(sc.songs())} train and validation songs in `progress.txt`. "
             "Not every song qualifies for every measure. The 0.1.3 control turns off the old song-trained tempo chooser. "
-            "It has enough matched notes to score string and fret on 34 songs, versus 36 for 0.1.7 and 0.1.8. "
+            "It has enough matched notes to score string and fret on 34 songs, versus 36 for the later ones. "
             "The 0.1.7 rerun used the new checklist for scoring, "
             "but its models learned from material that later failed. These are development scores, not release tests.", ""]
 
@@ -122,7 +122,7 @@ def progress(scores):
                 f'<text x="792" y="{y + 5}" font-weight="600">{new:.1f}%</text>',
                 f'<text x="876" y="{y + 5}" fill="{color}">{change}</text></g>']
     out.append(f'<text x="24" y="{height - 17}" font-size="13" fill="#586760">'
-               '0.1.3: tempo chooser off. String and fret: 34 eligible songs for 0.1.3, 36 for 0.1.7 and 0.1.8.</text>')
+               '0.1.3: tempo chooser off. String and fret: 34 eligible songs for 0.1.3, 36 for the later ones.</text>')
     return "\n".join([*out, "</svg>"]) + "\n"
 
 

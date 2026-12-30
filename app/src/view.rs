@@ -362,7 +362,7 @@ impl AppView {
                 .gap_4()
                 .child(
                     div().text_sm().text_color(p.muted).line_height(px(21.)).child(format!(
-                        "{}Leadsheet listens with open-source models: Demucs, madmom, Beat This!, \
+                        "{}Leadsheet listens with open-source models: Demucs, Stem Fission, madmom, Beat This!, \
                          lv-chordia and a guitar transcriber. They are downloaded once (about {} on disk) into a private Python \
                          environment in Leadsheet's own folder, and everything runs on this \
                          computer. You can remove it again in Settings.",

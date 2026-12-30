@@ -29,7 +29,7 @@ def hear(tab, song, video, audio, folder, separate=None):
     main = tabs.main_guitar(tab)
     mix = separate.extract_audio(audio, folder / "mix.wav")
     if not (alone := next(folder.glob(f"stems/**/{separate.ALONE}"), None)):
-        separate.separate(mix, folder / "stems", device="auto")
+        separate.separate(mix, folder / "stems", device="auto", cleaner=False)
         alone = next(folder.glob(f"stems/**/{separate.ALONE}"))
     whole, guitar = recording.levels(mix), recording.levels(alone)
     heard = align.audio_features(mix)
