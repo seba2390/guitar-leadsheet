@@ -43,14 +43,14 @@ def fetch(url, path, sha256):
 
 
 def main():
-    from .device import best_device
+    from .device import best_device, roomy
     from .notes import dettato, guitarnet
     from .rhythm import beatnet
     from .sound import fission
     for net in (guitarnet, dettato, beatnet):
         print("Successfully downloaded", net.fetch().name, flush=True)
-    try:  # it runs on a graphics card only
-        for path in fission.fetch() if best_device() != "cpu" else ():
+    try:  # it runs on a graphics card with room for it only
+        for path in fission.fetch() if roomy(best_device()) else ():
             print("Successfully downloaded", path.name, flush=True)
     except (OSError, RuntimeError) as e:  # large, and songs work without: the next one tries again
         print(f"Stem Fission isn't there yet: {e}", flush=True)

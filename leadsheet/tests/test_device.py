@@ -20,6 +20,12 @@ class TestDevice(unittest.TestCase):
                 got = hear(net.to("mps"), x.to("mps")).cpu()
             self.assertLess(float((right - got).abs().max()), 1e-2 * float(right.abs().max()))
 
+    def test_there_is_room_for_the_largest_network(self):
+        from unittest import mock
+        for gigabytes, room in ((8, False), (16, True)):
+            with mock.patch.object(device.os, "sysconf", {"SC_PAGE_SIZE": 2 ** 14, "SC_PHYS_PAGES": gigabytes * 2 ** 16}.get):
+                self.assertEqual([device.roomy(x) for x in ("cpu", "mps", "cuda")], [False, room, True])
+
     def test_only_metal_is_changed(self):
         from unittest import mock
         import torch.nn.functional as F

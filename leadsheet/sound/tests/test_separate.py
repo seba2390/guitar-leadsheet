@@ -180,6 +180,7 @@ class Overlapped(unittest.TestCase):
                 self.assertLess(float((rest - y * 2 / 3).abs().max()), 1e-5)
 
     def test_a_song_does_without_the_guitar_by_itself_when_it_must(self):
+        room = True
         with tempfile.TemporaryDirectory() as tmp:
             def demucs(mix, into, *_):
                 into.mkdir(parents=True)
@@ -187,7 +188,8 @@ class Overlapped(unittest.TestCase):
                     (into / name).touch()
             with mock.patch.object(separate, "_demucs", demucs), \
                     mock.patch.object(separate, "_only_guitar", side_effect=OSError("offline")) as tried, \
-                    mock.patch.object(separate, "_clean_guitar", side_effect=OSError("offline")) as cleaner:
+                    mock.patch.object(separate, "_clean_guitar", side_effect=OSError("offline")) as cleaner, \
+                    mock.patch.object(separate, "roomy", lambda device: device != "cpu" and room):
                 guitar = separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems")["guitar"]
                 self.assertTrue(tried.called and guitar.exists() and not cleaner.called)
                 self.assertIsNone(separate.alone(guitar))
@@ -195,6 +197,9 @@ class Overlapped(unittest.TestCase):
                 self.assertEqual(separate.alone(guitar).name, separate.ALONE)
                 separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems", device="cpu")
                 self.assertFalse(cleaner.called)  # it would take too long there
+                separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems", device="mps")
+                self.assertEqual(cleaner.call_count, 1)
+                room = False  # a Mac with little memory
                 separate.separate(Path(tmp) / "mix.wav", Path(tmp) / "stems", device="mps")
                 self.assertEqual(cleaner.call_count, 1)
                 self.assertIsNone(separate.clean(guitar))

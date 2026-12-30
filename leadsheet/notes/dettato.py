@@ -199,20 +199,20 @@ def predict(audio_path, device=None, batch=None):
     import librosa
     import torch
 
-    from ..device import best_device, one_at_a_time
+    from ..device import anywhere
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
-    device = device or best_device()
-    batch = batch or (16 if device == "cuda" else 4)
     each = SR // FPS
     frames, long = -(-len(y) // each), WINDOW // each
     starts = np.arange(0, len(y) + WINDOW // 2, STEP) - WINDOW // 2
     y = np.concatenate([np.zeros(WINDOW // 2, np.float32), y, np.zeros(2 * WINDOW, np.float32)])
-    total, weight = np.zeros((len(MAPS), frames, 88), np.float32), np.full(frames, 1e-6, np.float32)
     taper = np.hanning(long + 2)[1:-1].astype(np.float32)
-    with one_at_a_time, torch.inference_mode():
-        net = _model(device)
-        for i in range(0, len(starts), batch):
-            some = starts[i:i + batch]
+
+    @torch.inference_mode()
+    def hear(device):
+        total, weight = np.zeros((len(MAPS), frames, 88), np.float32), np.full(frames, 1e-6, np.float32)
+        net, many = _model(device), batch or (16 if device == "cuda" else 4)
+        for i in range(0, len(starts), many):
+            some = starts[i:i + many]
             x = np.stack([y[s + WINDOW // 2:s + WINDOW // 2 + WINDOW] for s in some])
             for s, heard in zip(some, net(torch.from_numpy(x).to(device)).cpu().numpy()):
                 a = s // each
@@ -220,7 +220,8 @@ def predict(audio_path, device=None, batch=None):
                 if hi > lo:
                     total[:, lo:hi] += heard[:, lo - a:hi - a] * taper[lo - a:hi - a, None]
                     weight[lo:hi] += taper[lo - a:hi - a]
-    return dict(zip(MAPS, total / weight[:, None]))
+        return total / weight[:, None]
+    return dict(zip(MAPS, anywhere(hear, device)))  # it is the first that a Mac with little memory has no room for
 
 
 def _between(x, t, k):

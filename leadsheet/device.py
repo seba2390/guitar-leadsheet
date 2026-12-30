@@ -1,4 +1,5 @@
 """The graphics card or the processor: which there is, and taking turns on it."""
+import os
 import threading
 
 one_at_a_time = threading.RLock()  # networks take turns on the graphics card, while others get their sound ready
@@ -29,6 +30,11 @@ def add_apart():
     apart.in_one_step = linear
     F.linear = apart  # nn.Linear and the attention of PyTorch both look it up here
     torch.backends.mha.set_fastpath_enabled(False)  # which would do it in one step by itself
+
+
+def roomy(device):
+    """Whether the largest network, Stem Fission, may run there. A Mac shares its memory with the graphics: with 7 GB it ran out."""
+    return device == "cuda" or device == "mps" and os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") > 15 * 2 ** 30
 
 
 def anywhere(work, device=None):

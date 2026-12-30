@@ -117,6 +117,9 @@ engine always adds the bias by itself on Metal (`leadsheet/device.py`, for all n
 precision to 54 dB (voice) and 58 dB (other) on GitHub's Mac, as closely as on the NVIDIA card the scores come from, and takes 1.7
 seconds. The songs were not scored on a Mac.
 
+A Mac shares its memory with the graphics. GitHub's has 7 GB: there Stem Fission ran out of it, or left too little for the networks after
+it. So it runs from 16 GB on, and hands its memory back; a Mac with less chooses the notes as 0.1.8 did.
+
 ## To repeat it
 
 `separate.py` runs in Stem Fission's own environment, the rest in the engine's:

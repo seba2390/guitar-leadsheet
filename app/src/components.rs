@@ -73,7 +73,7 @@ pub const ENGINE: [Part; 13] = [
     Part {
         kind: Kind::Separation,
         name: "Stem Fission v1-Small",
-        note: "Takes voice, drums and bass out before the guitar's notes are chosen (Meta, 2026)",
+        note: "Takes voice, drums and bass out before the guitar's notes are chosen (Meta, 2026); not on Macs with under 16 GB",
         link: "https://github.com/facebookresearch/stem-fission",
         license: "MIT",
         size: Some(1774 * MB),

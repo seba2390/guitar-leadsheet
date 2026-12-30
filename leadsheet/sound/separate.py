@@ -8,7 +8,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from ..device import add_apart, best_device
+from ..device import add_apart, best_device, roomy
 
 LOW, LOW_RATE = "low.wav", 4410  # the guitar without voice, drums and bass, and the bass, for what lies low (`low_end`)
 ALONE = "alone.wav"               # what the six-source model takes for the guitar (`alone`)
@@ -199,11 +199,18 @@ def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htd
             _somewhere(device, lambda device: _only_guitar(mix_wav, stem_dir / ALONE, device))
         except Exception as e:  # its model can't be downloaded now, say: the notes are a little worse without
             print(f"the tab does without the guitar by itself: {e!r}", flush=True)
-    if cleaner and device != "cpu" and (stem_dir / ALONE).exists() and not (stem_dir / CLEAN).exists():
+    if cleaner and roomy(device) and (stem_dir / ALONE).exists() and not (stem_dir / CLEAN).exists():
         try:  # never on the processor, where it takes longer than all the rest together
             _clean_guitar(mix_wav, stem_dir / CLEAN, device)
         except Exception as e:
             print(f"the notes do without Stem Fission: {e!r}", flush=True)
+        finally:
+            if device == "mps":  # the networks that come next need what it held
+                import torch
+                from . import fission
+                fission.networks.cache_clear()
+                if torch.backends.mps.is_available():
+                    torch.mps.empty_cache()
     return {"guitar": keep, "vocals": stem_dir / "vocals.wav"}
 
 
