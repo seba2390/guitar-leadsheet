@@ -5,6 +5,8 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-30
+
 - **Release test**: on 43 held-out songs, the note F-score rose from 69.0% to 70.0% and the right string and fret from 53.3% to 54.1% (35 eligible songs). Sounding tuning (25 songs, 58.1%), capo (36, 83.7%), key, tempo and time signature are the same as in 0.1.8, and no score fell by more than 0.1. These songs were scored twice: a first candidate that followed the fretting hand failed the test and was not released.
 - **Notes**: Leadsheet now takes the voice, drums and bass out with Meta's new Stem Fission before it chooses the guitar's notes. On the 43 train and validation songs of the chart, the note score rose from 69.3% to 70.5%; the right string and fret, tuning and chords stayed the same. In standard tuning without a capo, exact chord shapes fell from 29.6% to 28.7% (eight songs) and the right string from 62.2% to 61.5% (15 songs). It needs an NVIDIA card, or an Apple chip with at least 16 GB of memory; without one, Leadsheet chooses the notes as before. [What was tried](experiments/fission/README.md).
 - **Setup**: after this update Leadsheet sets up its engine again, once. Where Stem Fission runs, that downloads 1.8 GB more than before.
@@ -128,7 +130,8 @@ The accuracy measurements, and how they were made, are in the README.
 
 First release. Turn a recording, a YouTube link or an Instagram link into a guitar lead sheet.
 
-[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/seba2390/guitar-leadsheet/compare/v0.1.5...v0.1.6
