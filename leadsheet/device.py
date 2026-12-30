@@ -25,7 +25,10 @@ def add_apart():
     linear = F.linear
 
     def apart(x, weight, bias=None):
-        return linear(x, weight, bias) if bias is None or x.device.type != "mps" else linear(x, weight) + bias
+        if bias is None or x.device.type != "mps":
+            return linear(x, weight, bias)
+        y = linear(x, weight)
+        return y + bias if y.requires_grad or bias.requires_grad else y.add_(bias)  # in its place, for the memory
 
     apart.in_one_step = linear
     F.linear = apart  # nn.Linear and the attention of PyTorch both look it up here

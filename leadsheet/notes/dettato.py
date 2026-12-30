@@ -199,7 +199,7 @@ def predict(audio_path, device=None, batch=None):
     import librosa
     import torch
 
-    from ..device import anywhere
+    from ..device import anywhere, roomy
     y, _ = librosa.load(str(audio_path), sr=SR, mono=True)
     each = SR // FPS
     frames, long = -(-len(y) // each), WINDOW // each
@@ -210,7 +210,7 @@ def predict(audio_path, device=None, batch=None):
     @torch.inference_mode()
     def hear(device):
         total, weight = np.zeros((len(MAPS), frames, 88), np.float32), np.full(frames, 1e-6, np.float32)
-        net, many = _model(device), batch or (16 if device == "cuda" else 4)
+        net, many = _model(device), batch or (16 if device == "cuda" else 4 if roomy(device) else 1)
         for i in range(0, len(starts), many):
             some = starts[i:i + many]
             x = np.stack([y[s + WINDOW // 2:s + WINDOW // 2 + WINDOW] for s in some])
@@ -221,7 +221,7 @@ def predict(audio_path, device=None, batch=None):
                     total[:, lo:hi] += heard[:, lo - a:hi - a] * taper[lo - a:hi - a, None]
                     weight[lo:hi] += taper[lo - a:hi - a]
         return total / weight[:, None]
-    return dict(zip(MAPS, anywhere(hear, device)))  # it is the first that a Mac with little memory has no room for
+    return dict(zip(MAPS, anywhere(hear, device)))
 
 
 def _between(x, t, k):
