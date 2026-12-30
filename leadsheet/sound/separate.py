@@ -8,7 +8,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from ..device import best_device
+from ..device import add_apart, best_device
 
 LOW, LOW_RATE = "low.wav", 4410  # the guitar without voice, drums and bass, and the bass, for what lies low (`low_end`)
 ALONE = "alone.wav"               # what the six-source model takes for the guitar (`alone`)
@@ -190,6 +190,8 @@ def separate(mix_wav: Path, outdir: Path, device: str = "cpu", model: str = "htd
     keep = stem_dir / ("guitar.wav" if six else "no_vocals.wav")
     if device == "auto":
         device = best_device()
+    elif device == "mps":
+        add_apart()
     if not (keep.exists() and (stem_dir / LOW).exists()):
         _somewhere(device, lambda device: _demucs(mix_wav, stem_dir, model, stem, device))
     if not (six or (stem_dir / ALONE).exists()):

@@ -52,11 +52,11 @@ You can also play the result in the app: the recording, or a guitar playing the 
 
   Or download the files yourself from [Releases](https://github.com/seba2390/guitar-leadsheet/releases).
 
-The first time you open it, Leadsheet downloads its models (about 1.6 GB on disk).
+The first time you open it, Leadsheet downloads its models (about 1.7 GB on disk, or 3.4 GB with an Apple chip or an NVIDIA card).
 
 ## How good is it?
 
-**0.1.8 on 43 held-out songs:** Leadsheet got the sounding tuning right on 25 songs (58.1%) and the capo on 36 (83.7%). On 35 songs with enough matched notes, it put 53.3% of those notes on the right string and fret. Check the tuning before relying on the tab.
+**0.1.9 on 43 held-out songs:** Leadsheet got the sounding tuning right on 25 songs (58.1%) and the capo on 36 (83.7%). On 35 songs with enough matched notes, it put 54.1% of those notes on the right string and fret. Check the tuning before relying on the tab.
 
 ![Scores on the same 43 train and validation songs](benchmark/progress.svg)
 

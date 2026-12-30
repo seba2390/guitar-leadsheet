@@ -5,11 +5,13 @@ update. `app/script/release.sh` dates the Unreleased section when it releases it
 
 ## [Unreleased]
 
-- **Notes**: Leadsheet now takes the voice, drums and bass out with Meta's new Stem Fission before it chooses the guitar's notes. The note score rose from 69.8% to 70.8% on 36 train songs and from 73.7% to 75.8% on six validation songs. The right string and fret, tuning and chords stayed the same or rose slightly. It needs an Apple chip or an NVIDIA card; without one, Leadsheet works as before. [What was tried](experiments/fission/README.md).
-- **Setup**: after this update Leadsheet sets up its engine again, once. With an Apple chip or an NVIDIA card that downloads 1.8 GB more than before (3.4 GB on disk in all; the README must say so on release).
+- **Release test**: on 43 held-out songs, the note F-score rose from 69.0% to 70.0% and the right string and fret from 53.3% to 54.1% (35 eligible songs). Sounding tuning (25 songs, 58.1%), capo (36, 83.7%), key, tempo and time signature are the same as in 0.1.8, and no score fell by more than 0.1. These songs were scored twice: a first candidate that followed the fretting hand failed the test and was not released.
+- **Notes**: Leadsheet now takes the voice, drums and bass out with Meta's new Stem Fission before it chooses the guitar's notes. On the 43 train and validation songs of the chart, the note score rose from 69.3% to 70.5%; the right string and fret, tuning and chords stayed the same. In standard tuning without a capo, exact chord shapes fell from 29.6% to 28.7% (eight songs) and the right string from 62.2% to 61.5% (15 songs). It needs an Apple chip or an NVIDIA card; without one, Leadsheet works as before. [What was tried](experiments/fission/README.md).
+- **Setup**: after this update Leadsheet sets up its engine again, once. With an Apple chip or an NVIDIA card that downloads 1.8 GB more than before.
+- **Mac**: PyTorch can get a step of the networks wrong on Apple graphics without saying so; we saw it on a virtual Mac, not on an M1 Pro. The engine now does that step another way, so what it hears no longer depends on it.
 - **Research**: A [second guitar listener](experiments/discovery/README.md) found missed notes, but its extra guesses cost more precision than it gained in recall. No change to the app.
 - **Research**: Added a [train-only comparison of guitar fingerprints, mixtures and hand placement](experiments/attribution/README.md). The app keeps its current transcription models.
-- **Tablature**: Leadsheet follows the fretting hand through a song, using the isolated guitar's range and open strings in the chord diagrams. Correct string and fret rose from 70.9% to 78.7% on 42 eligible development recordings. On the six eligible validation recordings it rose from 72.7% to 75.1%, with note recall down 0.3 points. [Measurements and limits](experiments/attacks/README.md#following-the-fretting-hand).
+- **Research**: following the fretting hand through a song gained 9 points in string and fret on the development songs, but [a release test](experiments/fission/README.md#the-release-tests-of-2026-12-30) with it fell by 6. It is left out: notes are placed as in 0.1.8.
 - **Benchmark**: Guitar Pro tabs with a marked pickup no longer start the first full bar late.
 
 ## [0.1.8] - 2026-12-26

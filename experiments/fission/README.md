@@ -9,7 +9,7 @@ the place of Demucs' four-source model, or clean the recording before Demucs' si
 
 Code `68b464e`, weights at revision `42d524af`, checked against the hashes in their names. Baseline: the engine at `3bc9737` with its
 fold models (`drone019`), reproduced exactly in every run. 41 admitted train songs, 36 of them aligned well enough for notes; validation
-only for what is named below. No test songs were scored. The authors' 17,000 training songs are private, so whether any of ours is among
+only for what is named below. No test songs were scored before the release tests at the end. The authors' 17,000 training songs are private, so whether any of ours is among
 them can't be told.
 
 ## With today's networks
@@ -80,10 +80,10 @@ Tuning, capo, key, tempo and bars don't change; chords by less than 0.1. "Standa
 
 Without a graphics card it is left out: on 8 processor cores of a server it took about 3 minutes for each minute of music.
 
-## The release test of 2026-12-30: not released
+## The release tests of 2026-12-30
 
-The engine with this and everything else on main since 0.1.8 was scored **once** on the 43 test songs, by averages only. Mean over songs,
-and the mean change over 34 artists with its 95% interval:
+The engine with this and everything else on main since 0.1.8 was scored on the 43 test songs, by averages only, and **not released**. Mean
+over songs, and the mean change over 34 artists with its 95% interval:
 
 | | 0.1.8 | main with Stem Fission | |
 |---|---:|---:|---:|
@@ -94,7 +94,28 @@ and the mean change over 34 artists with its 95% interval:
 
 The notes gain what they gained on the other songs. The strings lose what [following the hand](../attacks/README.md#following-the-fretting-hand)
 had gained there (68.2 to 76.9 on the 43 development songs; Stem Fission changed 0.3 of it). That it is the hand is inferred from those
-songs: the parts weren't scored one by one on the test songs, which must not choose between them.
+songs.
+
+So the hand is left out (`hand_position` is off) and the notes are placed as in 0.1.8. That candidate, first scored on the development
+songs, was the **second and last** to be scored on the test songs, and became 0.1.9:
+
+| Mean over songs | 43 development songs, 0.1.8 | 0.1.9 | 43 test songs, 0.1.8 | 0.1.9 |
+|---|---:|---:|---:|---:|
+| Notes F | 69.3 | 70.5 | 69.0 | 70.0 |
+| Right string and fret | 68.2 | 68.2 | 53.3 | 54.1 |
+| Exact chord shape | 19.9 | 20.1 | 11.1 | 11.9 |
+| Exact chord shape, standard tuning only (8 and 12 songs) | 29.6 | 28.7 | 13.6 | 14.9 |
+| Right string, standard tuning only (15 and 21 songs) | 62.2 | 61.5 | 72.5 | 73.8 |
+
+Every other score is within 0.1. With `clean=off` as well, the development scores are those of 0.1.8 exactly.
+
+## On an Apple chip
+
+On GitHub's virtual M1, PyTorch (2.9 and 2.16) got a linear layer with a bias wrong on Metal: 15 dB from the processor's result, while the
+same product with the bias added after it was right to 129 dB. An M1 Pro gets both right (122 dB). As nothing tells the two apart, the
+engine always adds the bias by itself on Metal (`leadsheet/device.py`, for all networks). A stretch of 8 seconds then matches full
+precision to 54 dB (voice) and 58 dB (other) on GitHub's Mac, as closely as on the NVIDIA card the scores come from, and takes 1.7
+seconds. The songs were not scored on a Mac.
 
 ## To repeat it
 

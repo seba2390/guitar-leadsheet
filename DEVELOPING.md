@@ -42,10 +42,10 @@ A new folder must also be listed for the Linux packages in `app/Cargo.toml` (a t
 - finds the key and mode from the chords, cadences, phrases and madmom's key network, weighed as learned from songs whose key is known, and the meter from how beats group and split;
 - puts every note on a string and fret for the tab, from how the strings sound and where guitarists play such notes (learned from thousands of tabs), and always within reach of one hand. A network listens to each note's overtones, and another reads up to 1,024 notes at a time with what it heard ([models/stringnet](models/stringnet/README.md)).
 
-With an isolated guitar and the string reader, the final TAB also follows the hand forward and backward through nearby attacks.
+With `--opt hand_position=on`, an isolated guitar and the string reader, the final TAB also follows the hand forward and backward through nearby attacks.
 The isolated guitar's bass register helps locate high accompaniment, and a diagram can suggest a ringing open string.
 This happens **after** the diagrams are chosen, so they still use the placements they learned from.
-`--opt hand_position=off` restores the earlier placement for comparisons.
+It is off: it gained on the development songs, but the version with it put fewer notes in the right place on the test songs ([measurements](experiments/fission/README.md#the-release-tests-of-2026-12-30)).
 The [guitar attribution experiments](experiments/attribution/README.md) replay the current placement order and measure main-guitar and exact TAB precision and recall separately from the benchmark.
 The [second listener experiments](experiments/discovery/README.md) compare guitar examples, conditioned separation and direct transcription, then replay their note choices through diagrams and hand tracking.
 

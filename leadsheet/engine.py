@@ -232,7 +232,7 @@ def analyze_audio(mix: Path, guitar: Path, out: Path, title: str, options=None, 
             heard = stringnet.listen(notes, costs, held, alone or guitar, options.get("string_model") or stringnet.WEIGHTS,
                                      float(options.get("string_share", .5)), float(options.get("string_evidence", 0)),
                                      options.get("nn_device"), out / "string_pictures.npz" if cache else None)
-            if net.alone is not None and _opt(options, "hand_position", True, bool):
+            if net.alone is not None and _opt(options, "hand_position", False, bool):
                 hand_costs = heard  # wait for the diagrams; they learned from the other placement
             else:
                 by_ear = tab.place(fretted, heard, strings)

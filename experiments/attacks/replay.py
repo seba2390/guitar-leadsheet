@@ -169,8 +169,7 @@ def measure(job, *, current=False):
             out, wide = inputs(song, "blend" if mode == "blend" else "sum")
         unchanged = mode == "base" or current and (mode.endswith("+place") or mode in ("habit", "timbre"))
         options = dict(opts, cents=cents, cache_pictures="1" if unchanged else "0")
-        if not current:
-            options["hand_position"] = "off"
+        options["hand_position"] = "on" if current else "off"
         if mode == "off":
             options["string_model"] = "off"
         t = perf_counter()

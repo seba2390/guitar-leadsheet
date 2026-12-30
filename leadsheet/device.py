@@ -8,7 +8,27 @@ def best_device():
     import torch
     if torch.cuda.is_available():
         return "cuda"
-    return "mps" if torch.backends.mps.is_available() else "cpu"
+    if not torch.backends.mps.is_available():
+        return "cpu"
+    add_apart()
+    return "mps"
+
+
+def add_apart():
+    """On Metal, has every network multiply first and add the bias after it. In one step PyTorch can get it wrong there without
+    a word (2.9 and 2.16 on GitHub's virtual M1, not on an M1 Pro): Demucs then heard another guitar than on the processor."""
+    import torch
+    import torch.nn.functional as F
+    if hasattr(F.linear, "in_one_step"):
+        return
+    linear = F.linear
+
+    def apart(x, weight, bias=None):
+        return linear(x, weight, bias) if bias is None or x.device.type != "mps" else linear(x, weight) + bias
+
+    apart.in_one_step = linear
+    F.linear = apart  # nn.Linear and the attention of PyTorch both look it up here
+    torch.backends.mha.set_fastpath_enabled(False)  # which would do it in one step by itself
 
 
 def anywhere(work, device=None):
